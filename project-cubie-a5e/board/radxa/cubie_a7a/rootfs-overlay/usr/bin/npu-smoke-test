@@ -1,9 +1,9 @@
 #!/bin/sh
 set -eu
 
-echo "[npu-smoke-test] Mainline Etnaviv + Mesa Teflon NPU smoke test"
+echo "[npu-smoke-test] Mainline Etnaviv + Mesa Teflon NPU Checkout Suite"
 
-echo "[1/3] Kernel /dev/dri/renderD128 check"
+echo "[1/4] Kernel /dev/dri/renderD128 check"
 if [ -e /dev/dri/renderD128 ]; then
     echo "  OK: /dev/dri/renderD128 present"
 else
@@ -11,7 +11,7 @@ else
     exit 1
 fi
 
-echo "[2/3] Userspace Teflon delegate & TFLite library checks"
+echo "[2/4] Userspace Teflon delegate & TFLite library checks"
 for lib in /usr/lib/libteflon.so /usr/lib/libtensorflow-lite.so; do
     if [ -e "$lib" ]; then
         echo "  OK: found $lib"
@@ -21,11 +21,13 @@ for lib in /usr/lib/libteflon.so /usr/lib/libtensorflow-lite.so; do
     fi
 done
 
-echo "[3/3] Running TFLite INT8/UINT8 inference (CPU vs Teflon NPU delegate)"
+echo "[3/4] Running TFLite INT8/UINT8 NPU Checkout (IRQ proof + Cosine Similarity + Max Diff)"
 python3 - "$@" <<'PY'
 import base64
 import ctypes
+import math
 import os
+import struct
 import sys
 import time
 
@@ -59,6 +61,23 @@ CONV_MODEL_B64 = (
     "BAAIAAwAAAAUAAAABAAAAAEAAACAAAAAAAAAAAEAAACBgIA7BQAAAGlucHV0AAAABAAAAAEAAAAIAAAA"
     "CAAAAAMAAAABAAAAEAAAAAwADAAHAAAAAAAIAAwAAAAAAAADAwAAAA=="
 )
+
+
+def make_conv2d_model(in_h, in_w, in_c, kh, kw, stride, out_c=4):
+    """Synthesize a valid TFL3 quantized CONV_2D flatbuffer from the 880B template."""
+    w_bytes = out_c * kh * kw * in_c
+    if out_c != 4 or w_bytes > 108:
+        raise ValueError("Template supports out_c=4 and out_c*kh*kw*in_c <= 108")
+    out_h = (in_h + stride - 1) // stride
+    out_w = (in_w + stride - 1) // stride
+    buf = bytearray(base64.b64decode(CONV_MODEL_B64))
+    struct.pack_into("<I", buf, 0x07C, w_bytes)
+    struct.pack_into("<II", buf, 0x194, stride, stride)
+    struct.pack_into("<IIII", buf, 0x220, 1, out_h, out_w, out_c)
+    struct.pack_into("<IIII", buf, 0x2CC, out_c, kh, kw, in_c)
+    struct.pack_into("<IIII", buf, 0x340, 1, in_h, in_w, in_c)
+    return bytes(buf)
+
 
 tflite = ctypes.CDLL("/usr/lib/libtensorflow-lite.so")
 teflon = ctypes.CDLL("/usr/lib/libteflon.so")
@@ -106,6 +125,40 @@ teflon.tflite_plugin_create_delegate.restype = ctypes.c_void_p
 teflon.tflite_plugin_destroy_delegate.argtypes = [ctypes.c_void_p]
 
 
+def read_npu_irqs():
+    total = 0
+    try:
+        with open("/proc/interrupts", "r", encoding="utf-8") as f:
+            for line in f:
+                if ".npu" in line or "etnaviv" in line:
+                    parts = line.split()
+                    for tok in parts[1:]:
+                        if tok.isdigit():
+                            total += int(tok)
+                        else:
+                            break
+    except OSError:
+        pass
+    return total
+
+
+def cosine_similarity(a_bytes, b_bytes, zero_point=128):
+    dot = 0.0
+    norm_a = 0.0
+    norm_b = 0.0
+    for x, y in zip(a_bytes, b_bytes):
+        ax = float(x) - zero_point
+        by = float(y) - zero_point
+        dot += ax * by
+        norm_a += ax * ax
+        norm_b += by * by
+    if norm_a == 0.0 and norm_b == 0.0:
+        return 1.0
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 0.0
+    return dot / (math.sqrt(norm_a) * math.sqrt(norm_b))
+
+
 def run_model(model_bytes, use_npu, runs=5):
     buf = ctypes.create_string_buffer(model_bytes, len(model_bytes))
     model = tflite.TfLiteModelCreate(buf, len(model_bytes))
@@ -138,6 +191,8 @@ def run_model(model_bytes, use_npu, runs=5):
         if tflite.TfLiteTensorCopyFromBuffer(tensor, in_buf, nbytes) != 0:
             raise RuntimeError("TfLiteTensorCopyFromBuffer failed")
 
+    irq_before = read_npu_irqs()
+
     # Warmup
     if tflite.TfLiteInterpreterInvoke(interp) != 0:
         raise RuntimeError("TfLiteInterpreterInvoke warmup failed")
@@ -147,6 +202,8 @@ def run_model(model_bytes, use_npu, runs=5):
         if tflite.TfLiteInterpreterInvoke(interp) != 0:
             raise RuntimeError("TfLiteInterpreterInvoke failed")
     dt_ms = (time.monotonic() - t0) * 1000.0 / runs
+
+    irq_delta = read_npu_irqs() - irq_before
 
     outputs = []
     out_count = tflite.TfLiteInterpreterGetOutputTensorCount(interp)
@@ -163,35 +220,52 @@ def run_model(model_bytes, use_npu, runs=5):
     if delegate:
         teflon.tflite_plugin_destroy_delegate(delegate)
     tflite.TfLiteModelDelete(model)
-    return outputs, dt_ms
+    return outputs, dt_ms, irq_delta
 
 
 models = []
 if len(sys.argv) > 1:
     for path in sys.argv[1:]:
         with open(path, "rb") as f:
-            models.append((os.path.basename(path), f.read()))
+            models.append((os.path.basename(path), f.read(), True))
 else:
     models = [
-        ("quantized_add_8x8x3 (NN engine)", base64.b64decode(ADD_MODEL_B64)),
-        ("quantized_conv2d_8x8x3x4 (TP+NN engine)", base64.b64decode(CONV_MODEL_B64)),
+        ("quantized_add_8x8x3 (delegate partition / CPU fallback on HW_V83)", base64.b64decode(ADD_MODEL_B64), False),
+        ("conv2d_3x3_s1_8x8x3x4 (3x3 stride-1 CONV_2D)", make_conv2d_model(8, 8, 3, 3, 3, 1), True),
+        ("conv2d_3x3_s1_16x16x3x4 (3x3 stride-1 multi-tile 16x16 CONV_2D)", make_conv2d_model(16, 16, 3, 3, 3, 1), True),
+        ("conv2d_3x3_s2_16x16x3x4 (3x3 stride-2 reshuffle CONV_2D)", make_conv2d_model(16, 16, 3, 3, 3, 2), True),
+        ("conv2d_1x1_pw_8x8x16x4 (1x1 pointwise 16->4 CONV_2D)", make_conv2d_model(8, 8, 16, 1, 1, 1), True),
+        ("conv2d_1x1_pw_8x8x27x4 (1x1 pointwise 27->4 CONV_2D)", make_conv2d_model(8, 8, 27, 1, 1, 1), True),
     ]
 
-for name, data in models:
-    cpu_out, cpu_ms = run_model(data, use_npu=False)
-    npu_out, npu_ms = run_model(data, use_npu=True)
+for name, data, require_npu_irq in models:
+    cpu_out, cpu_ms, _ = run_model(data, use_npu=False)
+    npu_out, npu_ms, irq_delta = run_model(data, use_npu=True)
     diffs = [abs(a - b) for a, b in zip(cpu_out[0], npu_out[0])]
     max_diff = max(diffs) if diffs else 0
+    mae = (sum(diffs) / len(diffs)) if diffs else 0.0
     exact = sum(1 for d in diffs if d == 0)
+    cos = cosine_similarity(cpu_out[0], npu_out[0])
     print(f"  Model: {name}")
-    print(f"    CPU: {cpu_ms:.3f} ms | NPU (Teflon): {npu_ms:.3f} ms")
-    print(f"    Output bytes: {len(npu_out[0])}, exact match: {exact}/{len(npu_out[0])}, max_abs_diff: {max_diff}")
+    print(f"    CPU: {cpu_ms:.3f} ms | NPU (Teflon): {npu_ms:.3f} ms | NPU IRQs fired: {irq_delta}")
+    print(f"    Bytes: {len(npu_out[0])} | Exact: {exact}/{len(npu_out[0])} | max_diff: {max_diff} | MAE: {mae:.4f} | Cosine: {cos:.6f}")
     print(f"    Sample CPU[:8]: {list(cpu_out[0][:8])}")
     print(f"    Sample NPU[:8]: {list(npu_out[0][:8])}")
-    if max_diff > 2:
-        print(f"  FAIL: max_abs_diff {max_diff} > 2")
+    if require_npu_irq and irq_delta <= 0:
+        print(f"  FAIL: NPU IRQ count did not increment (irq_delta={irq_delta}) — silent CPU fallback!")
+        sys.exit(4)
+    if max_diff > 2 or cos < 0.99:
+        print(f"  FAIL: accuracy check failed (max_diff={max_diff} > 2 or cosine={cos:.6f} < 0.99)")
         sys.exit(3)
 PY
+
+echo "[4/4] Path B Vivante PPU Compute Shader & Zero-Copy DMA-BUF checks"
+if [ -x /usr/bin/npu-ppu-test ]; then
+    /usr/bin/npu-ppu-test
+fi
+if [ -x /usr/bin/npu-v4l2-dmabuf-test ]; then
+    /usr/bin/npu-v4l2-dmabuf-test --cma
+fi
 
 echo "[npu-smoke-test] PASS"
 exit 0

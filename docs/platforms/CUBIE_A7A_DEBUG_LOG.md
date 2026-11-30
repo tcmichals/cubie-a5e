@@ -1944,3 +1944,122 @@ Board: Radxa Cubie A7A (`cubie-a7a-flight`), Linux 7.1.0 #5 PREEMPT_RT.
   - CSI CCU VIPP0 gate (`0x0580000c`): `0x00010101` (`VIPP0_CLK_EN` enabled).
   - VIPP (`0x05910000`) verified accessible without bus fault.
 
+
+---
+
+## 14. Milestone 25: Radxa 5.15 Vendor BSP NPU Oracle Dump & `HW_V83` NN Engine Root-Cause Analysis (Nov 25, 2026)
+
+Board: Radxa Cubie A7A (`/dev/ttyUSB1`, `192.168.3.2`), booted from official Radxa Bullseye image (`radxa-a733_bullseye_kde_r6.output_512.img.xz`, kernel `5.15.147-21-a733 #21 SMP PREEMPT`, `vipcore.ko` `VIPLite driver version 2.0.3.0-AW-2024-05-29`). Full raw tables saved in [`logs/a7a-npu-oracle-20261125/ORACLE_DIFF.md`](../../logs/a7a-npu-oracle-20261125/ORACLE_DIFF.md).
+
+### 1. Buildroot `bld.a7a` `BR2_GLOBAL_PATCH_DIR` Fix
+- `bld.a7a/.config` had `BR2_GLOBAL_PATCH_DIR=""` (stale relative to `cubie_a7a_defconfig`), causing Buildroot to skip `board/radxa/cubie_a7a/patches/packages/` (`libcamera` `sun60i-isp` pipeline/IPA patch and `mesa3d` Teflon patches).
+- Removed `bld.a7a/build/libcamera-v0.7.1`, reloaded `cubie_a7a_defconfig`, and ran `make -C bld.a7a`: exited `0`, producing `bld.a7a/images/sdcard.img` with `/usr/lib/libcamera/ipa/ipa_sun60i_isp.so` and `libteflon.so`.
+
+### 2. Clocks, Resets, Regulator & NSI Master 18 on Radxa 5.15
+- **`CCU_NPU` (`0x02002b00..0x02002b04`)**: `0x02002b00 = 0x80000000` (`pll-npu` / `npu` at `1008 MHz`), `0x02002b04 = 0x000f0001` (all 4 resets `BIT(16..19)` deasserted, `bus_npu` gate `BIT(0)` enabled).
+- **`regulator_summary`**: `axp8191-dcdc2 = 800 mV` (`960 mV` target at `1008 MHz` OPP).
+- **`NSI_NPU_M18` (`0x02022400..0x020224fc`)**: `+0x00 = 0x3`, `+0x04 = 0x1`, `+0x08 = 0x40`, `+0x18 = 0x1`, `+0x1c = 0x4`, `+0x20 = 0x8`, `+0x24 = 0xc`, `+0x3c = 0x1f`, `+0x58 = 0xf`, `+0x64 = 0xf`, `+0x70 = 0x2`, `+0x8c = 0x1`, `+0xfc = 0x12`.
+- **MMIO bus-hang note**: Sweeping unimplemented offsets inside `0x03600000..0x03600600` (or reading `0x03600000` without `/dev/vipcore` open) locks the AXI/AHB bus. Reading only the known Vivante register offsets while holding `/dev/vipcore` open succeeds cleanly.
+
+### 3. Live `VIPDRV_INTRFACE_INIT` (`ioctl 0x7530`) Post-Init Register State (`0x03600000`)
+Triggered `VIPDRV_INTRFACE_INIT` (`cmd = 0x7530`, `command = 0`, `video_mem_size = 0x200000`, `version = 0x00020003` → `ret = 0, status = 0`) on live 5.15 silicon and compared against Linux 7.1 `etnaviv`:
+
+| Offset | Register | Pre-Init (`open`) | Post-Init (`ioctl 0x7530`) | Linux 7.1 `etnaviv` |
+| :--- | :--- | :--- | :--- | :--- |
+| `+0x0000` | `HI_CLOCK_CONTROL` | `0x00070100` | `0x00070005` (idle) | `0x00000100` |
+| `+0x0014` | `HI_INTR_ENBL` | `0x00000000` | `0xffffffff` | `0xffffffff` |
+| `+0x0080` | `HI_AXI_CONFIG` | `0x00000000` | **`0x00000000`** | `AWCACHE(2)\|ARCACHE(2)` |
+| `+0x0090` | `HI_COMPRESSION_FLAGS` | `0x00000381` | **`0x000003c1`** (`\|= BIT(6)`) | `\|= BIT(6)` |
+| `+0x0100` | `PM_POWER_CONTROLS` | `0x00140020` | **`0x00140021`** | Overwrites `0x00140020` |
+| `+0x0104` | `PM_MODULE_CONTROLS` | `0x00000000` | **`0x00000000`** | Sets `RA_HZ`/`RA_EZ` |
+| `+0x010c` | `PM_PULSE_EATER` | `0x015b0880` | **`0x015a0880` → `0x015a0802`** (`& ~BIT(16) \| BIT(17)`) | Hardcodes **`0x01590880`** |
+| `+0x0388` | `MMUv2_SEC_CONTROL` | `0x00000000` | **`0x00000021`** | `0x00000021` |
+| `+0x03a8` | `MMUv2_AHB_CONTROL` | `0x00000000` | **`0x00000012`** (writes `0x2`) | `\|= 0x2` |
+| `+0x03b4` | `MMUv2_PD_ENTRY` | `0x00000000` | **`0x0041c081`** (`((mtlb>>12)<<4)\|1`) | Matches (`MODE4_K` bit 0 = 0) |
+| `+0x0414` | `MC_BUS_CONFIG` | `0x3c000000` | **`0x3c000000`** (`& ~BIT(0)`) | Untouched |
+| `+0x055c` | `MC_L2_CACHE_CONFIG` | `0x00ff0a05` | **`0x00ffffff`** | `0x00ffffff` |
+| `+0x0664` | `FE_DMA_ADDRESS` | `0x00000000` | **`0x01002090`** | — |
+
+### 4. Live MMUv2 MTLB/STLB Dump & `vipcore.ko` Disassembly Findings
+1. **Virtual Address Collision with On-Chip VIP SRAM (`MTLB[0]` vs `etnaviv_iommu_v2.c:317`)**:
+   - In `vipcore.ko` (`vipdrv_mmu_page_init` at `0xd724`), `MTLB[0]` (`VA 0x00000000..0x00ffffff`, 16 MB) is configured in **1 MB page mode (`0x41d00009`)** with **`STLB[0..5] = 0x00000005`** (`Present | Writable` covering `VA 0x00000000..0x005fffff`), and `VIVS_GL_SRAM_REMAP_ADDRESS` (`0x03938`) is set to **`0x00400000`**. All DRAM allocations start in **`MTLB[1]` (`VA 0x01000000+`)** (`0x01000000` = MMU flush trampoline, `0x01002000` = `initcmd`).
+   - In mainline `etnaviv_iommu_v2.c:317`, `drm_mm_init(&context->mm, SZ_4K, ...)` starts allocating at **`VA 0x00001000`** while `0x03938` defaults to **`0x00000000`** (`512 KB` window `0x00000000..0x0007ffff`). That places `cmdbuf` (`0x00001000`) and all small NN buffers (`nn_config`, `coefficients`, `input`, `output` at `0x00041000..0x00045000`) directly inside the 512 KB on-chip VIP SRAM window!
+2. **Missing FE Startup Init Command (`vipdrv_device_prepare_initcmd` at `0x2ae4`)**:
+   - `vipcore.ko` submits a 36-word (`0x90`-byte) `initcmd` buffer (`VA 0x01002000..0x01002090`) that `etnaviv` never sends:
+     - `0x0A28 = 0x00000011`, `0x384C = 0x00000002`, `0x3848 = 0x18010000`
+     - **`0x3954 = 0x03010000 .. 0x03010007`** (8 writes, one per NN core `0..7`)
+     - `0x3884 = 0x00020000`, `0x3808 = 0x00000701` + `SEM/STALL(0x48000000, 0x00000701)`
+     - `0x08B0 = 0x0000001f`, **`0x3938 = 0x00400000`** (`VIVS_GL_SRAM_REMAP_ADDRESS`)
+     - `0x3808 = 0x30000701` + `SEM/STALL(0x48000000, 0x30000701)`
+
+### 5. Why This Was Missed in Earlier Debugging
+1. **CPU Fallback Disguised `quantized_add_8x8x3` as an NPU Pass**: `0002-etnaviv-teflon-add-hw-v83-and-no-tp-support.patch` sets `supported = false` for `ADD`/`SUBTRACT` when `ETNA_FEATURE_NN_TENSOR_ADD_EXT_CMD` is set (`0x9202`), so TFLite silently executed `quantized_add_8x8x3` on the CPU (`192/192` exact), making it appear that NN DRAM reads worked for `ADD` and only failed for `conv2d`.
+2. **Testing `0x03938` Alone Without `SZ_16M` IOVA Start & `MTLB[0]` `0x5` Entries**: Remapping `0x03938` to `0x00400000` without populating `Present | Writable` (`0x5`) STLB entries for `0x00400000` hits `MMUv2_PTE_EXCEPTION` (`0x2`), while leaving `0x03938 = 0` collides with `drm_mm_init(..., SZ_4K, ...)` allocations at `0x00041000..0x00045000`.
+3. **`etnaviv_gpu_hw_init()` Overwrote `0x00100`, `0x00104`, and `0x0010C` with 3D-GPU Defaults**: Without `PIPE_3D`, `etnaviv_gpu_setup_pulse_eater()` wrote `0x01590880` to `0x0010C` (clearing `BIT(17)` and `BIT(19)`) instead of `(read(0x0010C) & ~BIT(16)) | BIT(17)` (`0x015a0880`).
+
+---
+
+## 15. Milestone 26: Kernel `#27` `MODE1_K` + `initcmd` Silicon Isolation & Remaining `vipcore.ko` Diffs (Nov 26, 2026)
+
+Board: Radxa Cubie A7A (`6 GiB` DRAM `0x40000000..0x1_bfffffff`, `/dev/ttyUSB1`, `192.168.3.2`), booted on Linux `7.1.0 #27 PREEMPT_RT` (`linux-cubie` branch `a7a_remoteproc_camera_usb`, uncommitted WIP edits in `drivers/gpu/drm/etnaviv/`).
+
+### 1. Open-Source `etnaviv` Changes Booted in Kernel `#27` & Smoke-Test Hardening
+- **`etnaviv_mmu.h`, `etnaviv_mmu.c`, `etnaviv_iommu_v2.c`**:
+  - Switched `0x9000` (`rev >= 0x9100`) PDMODE (`0x003b4 = ((mtlb_dma >> 12) << 4) | 0x1`) to true **`MODE1_K` geometry**: `256` MTLB entries × `16 MB` (`MMUv2_MODE1K_MTLB_SHIFT = 24`, `4,096`-entry `SZ_16K` STLBs for `MTLB[1..255]`).
+  - Reserved `MTLB[0]` (`VA 0x00000000..0x00ffffff`) in `1 MB` page mode (`stlb0_dma | 0x9`) with `STLB[0][0..5] = 0x5` (`Present | Writeable`) for the `512 KB` VIP SRAM at `0x00400000`, and started `drm_mm_init()` DRAM VAs at `SZ_16M` (`0x01000000`).
+  - Set `MMUv2_PTE_EXCEPTION` (`BIT(1)`) on valid DRAM 4 KB PTEs (`0x3` RO / `0x7` RW) matching `mmu_fill_stlb` (`0xc680`).
+- **`etnaviv_gpu.c` & `etnaviv_buffer.c`**:
+  - Programmed `VIVS_PM_POWER_CONTROLS = 0x00140021`, `VIVS_PM_MODULE_CONTROLS = 0x00000000`, `VIVS_PM_PULSE_EATER = (read & ~BIT(16)) | BIT(17)`, and `VIVS_MC_DEBUG_MEMORY &= ~BIT(0)`.
+  - Emitted the 36-word VIP9000 `initcmd` (`0x0a28 = 0x11`, `0x384c = 0x2`, `0x3848 = 0x18010000`, `0x3954 = 0x03010000..7`, `0x3884 = 0x20000`, `0x08b0 = 0x1f`, `0x3938 = 0x00400000`) in `etnaviv_buffer_init()` and `0x0184 = 0xffffff7f` in `etnaviv_buffer_queue()`.
+- **`/usr/bin/npu-smoke-test` (`cubie_a7a`, `cubie_a5e`, `cubie_a7z` overlays)**:
+  - Hardened checkout gate: tracks `/proc/interrupts` `etnaviv` IRQ delta per model (`irq_delta > 0` required on `Conv2D` models so CPU fallbacks cannot masquerade as NPU passes), enforces `max_diff <= 2` and `cosine >= 0.99`, and adds 4 multi-channel/strided/depthwise `Conv2D` models (`6` built-in models total).
+
+### 2. Live Silicon Isolation (`v3/lenet.nb` Layer 0 + DWARF-Verified `pd_sections`)
+- Compiled `ZIFENG278/ai-sdk/tools/nbinfo` with `-g -O0` and dumped all `42` `struct _nbg_desc_patch` entries of `v3/lenet.nb`, confirming 100% match with our Layer 0 address patches (`nn0+0x08` output, `nn0+0x14` input, `nn0+0x28` kernel header, `cmd+0x34` `0x10a0 = va_nn | 1`, `cmd+0x14..0x24` VIP SRAM `0x00400000` / `0x00451440`).
+- On live Kernel `#27` (`PD_ENTRY 0x3b4 = 0x00423521`, `SEC_CONTROL 0x388 = 0x21`, `SEC_STATUS 0x384 = 0`, `AXI_STATUS 0x00c = 0`, `HI_INTR_ACK 0x010 = 0` — **zero MMU faults or AXI errors**):
+  - `nn0` executes on hardware, fires `GIC_SPI 65`, and writes **all `2,880` output bytes** (`20 × 12 × 12`) to DRAM while leaving guard bytes `2880..3071` (`0xaa`) untouched.
+  - Across the 20 output channels, `ch[07] == 0`, `ch[11] == 0`, `ch[19] == 67`, `ch[05] == [64,64,64,65,65,65,...]` — **even when `coeff0[64:]` (`0x040..0x3bf`) is XOR'd with `0xFF` (`Diff = 0 / 2880`) and even when `va_in` is `0x00` vs `0xFF` at fresh VAs (`0x04000000..0x04080000`) with `64 KB` BO padding**.
+  - **Root-Cause Narrowing**: `coeff0[0:64]` (`etna_nn_header_v8` at `0x04020000..0x0402003f`) contains `symbol_map = 0x13240567` and per-core bit lengths `stream_size[0..7] = [0x2ac, 0x29a, 0x298, 0x2a1, 0x1c4, 0x1ce, 0x1c5, 0x1b9]`. The **NN Top Controller** reads `va_nn` and `va_comp[0:64]` from DRAM accurately, whereas **every read issued by the 8 NN Core streamers** (`va_comp[64:]` starting at `0x04020040` in the **exact same 4 KB DRAM page**, plus `va_in`) returns **`0xFFFFFFFF` (`11111111...`)**.
+
+### 3. SoC DTB & TrustZone Audit Against Bullseye 5.15
+- Extracted and decompiled the exact Bullseye 5.15 A733 DTB from `radxa-a733_bullseye_kde_r6.output_512.img.xz`:
+  - `npu@3600000` uses identical CCU clocks, resets, `pck-600@7060000` (`pd_npu@4`), and `dcdc2` (`800 mV`).
+  - `mmu_aw: iommu@3900000` `masters` list (`USB, CSI, ISP, VE_ENC, dummy04, dummy05, VE_DEC0, VE_DEC1, DE0, DI, G2D, EINK, DEBUG_MODE`) **does not include NPU**.
+- Disassembled `check_smc_set_freq` (`0x22c30..0x22cd0` in `vipcore.ko`): only logs `1.2 GHz` (`0x47868c00`) via `vipdrv_os_print` — **zero SMC / ATF / TrustZone calls** exist in `vipcore.ko`.
+
+### 4. Remaining `vipcore.ko` vs `etnaviv` Hardware Differences to Test First on Next Boot (Kernel `#28`)
+Full disassembly of `vipdrv_hw_trigger` (`0x1bb0`), `mmu_alloc_page_info` (`0xcb24`), `vipdrv_mmu_map` (`0xdd90`), and `.rodata+0xb68` isolated **4 remaining hardware-level differences**:
+1. **Non-Secure `VIVS_FE_COMMAND_CONTROL` (`0x0658`) Write in `etnaviv_gpu_start_fe()` (`etnaviv_gpu.c:708`)**:
+   - `vipdrv_hw_trigger()` (`0x1bb0`) writes **only** `0x0654` (`VIVS_FE_COMMAND_ADDRESS`) and `0x03a4` (`VIVS_MMUv2_SEC_COMMAND_CONTROL = 0x0001ffff`), **never** `0x0658`.
+   - `etnaviv_gpu_start_fe()` writes non-secure `0x0658` **before** secure `0x03a4` while `0x03a8 = 0x2` (`NONSEC_ACCESS`) is set, risking starting/latching downstream NN core DMA masters in a mismatched security attribute.
+2. **Unmapped STLB Slot Initialization in `mmu_alloc_page_info` (`0xce84..0xcfc8`)**:
+   - `etnaviv_iommuv2_ensure_stlb()` fills unmapped 4 KB STLB entries with `MMUv2_PTE_EXCEPTION` (`0x00000002`).
+   - `vipcore.ko` (`0xce84..0xcfc8`) **never** writes `0x2` to 4 KB STLB slots: it fills all `4,096` slots with **`(safe_page_pa_low & 0xfffff000) | ((safe_page_pa_high & 0xff) << 4) | 0x7`** (`Present | Exception | Writable` pointing to `bad_page_dma`), and `0x5` for 1 MB / 64 KB STLBs, plus flushes page-table memory (`dma_wmb()`) before ring submission.
+3. **3D Pipe & Tile-Status Ring Commands on a 3D-Less NPU (`etnaviv_buffer_queue()`)**:
+   - `etnaviv_buffer_queue()` emits `VIVS_GL_FLUSH_CACHE (0x380c)`, `VIVS_GL_PIPE_SELECT (0x3800 = 0, ETNA_PIPE_3D)`, and `VIVS_TS_FLUSH_CACHE (0x1650 = 1)` — registers `vipcore.ko` never touches — and stalls `FE -> PE (0x0701)` instead of `0x30000701` (`NN + TP + PE` in `vipdrv_mmu_init` `0xdac8`) after `0x0184 = 0xffffff7f`.
+4. **`1 MB` (`mode 2`, `MTLB | 0x9`) vs `4 KB` (`mode 4`, `MTLB | 0x1`) STLB Page Mode (`vipdrv_mmu_map` `0xde90`, `.rodata+0xb68`)**:
+   - `.rodata+0xb68` defines 4 STLB page modes in `PDMODE`: `mode 1` (`16 MB`, `MTLB | 0xd`), `mode 2` (`1 MB`, 16 entries, `MTLB | 0x9`), `mode 3` (`64 KB`, 256 entries, `MTLB | 0x5`), `mode 4` (`4 KB`, 4096 entries, `MTLB | 0x1`). `vipdrv_mmu_map` defaults user/video-heap tensor mappings to `mode 2` (`1 MB`) / `mode 3` (`64 KB`) when aligned, using `mode 4` (`4 KB`) only for unaligned buffers and internal `flush_mmu`/`initcmd`.
+
+
+---
+
+## §16. A733 NPU NN Core DRAM-Read Root Cause Found & Fixed (`SYSCTRL 0x03000008` Bit 1, 2026-11-30)
+
+### 1. Definitive MMU-OFF Bisection & Live Radxa Bullseye 5.15 Oracle Proof
+- **MMU-OFF bisection (`Kernel #31`)**: Running `conv2d` directly on 32-bit physical `dma_alloc_wc` buffers with MMU OFF (`0x0388 = 0`) still produced identical constant output across `orig`, `in=0x00`, `in=0xff`, and `comp[64:]=0x00`, proving Vivante MMUv2 was **not** the cause.
+- **Live Radxa Bullseye 5.15 oracle (`5.15.147-21-a733`, `/dev/vipcore`)**: Ran `v3/lenet.nb` natively via `libNBGlinker.so` + `libVIPhal.so`:
+  - Baseline (`SYSCTRL 0x03000008 = 0x00000000`): `out(orig) = [0, 60, 0, ...]`, `out(0x00) = [103, 46, ...]`, `out(0xff) = [0, 0, ...]` (**100% working**).
+  - Every NPU MMIO register (`0x03600000..0x0664`) and `NSI M18` (`0x02022400`) matched Linux 7.1 identically.
+  - **The single SoC register diff**: `SYSCTRL 0x03000008` = `0x00000000` on Bullseye 5.15 vs **`0x00000002`** on Linux 7.1!
+  - **Bidirectional live proof on Bullseye 5.15**: Writing `0x03000008 = 0x00000002` immediately broke/hung `lenet.nb` (`VIPDRV_WAIT_TASK` timeout); restoring `0x03000008 = 0x00000000` immediately restored 100% working inference.
+  - **Hardware mechanism**: `SYSCTRL+0x08` bit 1 switches the A733's 512 KB shared NPU VIP SRAM between CPUX/E902 (`1`, hardware reset default) and the NPU (`0`). Because mainline U-Boot + Linux 7.1 left bit 1 set, the 8 NN Core streamers had no VIP SRAM while PPU shaders (which don't use VIP SRAM) still passed.
+
+### 2. Clean Mainline Linux 7.1 Fix (`Kernel #32`) & Cold-Boot Verification
+- Added `allwinner,sun60i-a733-system-control` (`sun60i_a733_sramc_variant`, `has_npu_sram = true`) in `drivers/soc/sunxi/sunxi_sram.c` + `arch/arm64/boot/dts/allwinner/sun60i-a733-cubie-a7a.dts` to clear `SYSCTRL+0x08` bit 1 at boot.
+- Cleaned up `drivers/gpu/drm/etnaviv/` (`MODE1_K` PDMODE, `initcmd`, `etnaviv_open()` `priv->mmu_global` NULL guard, removed temporary `vip_nommu` debugfs and `MTLB[3]` test hacks).
+- **Cold-boot verification on `192.168.3.4` (`Linux 7.1.0 #32 SMP PREEMPT_RT`, `SYSCTRL 0x03000008 = 0x00000000`)**:
+  - `/usr/bin/npu-smoke-test`: **6/6 PASS 100% bit-exact** (`max_diff = 0`, `MAE = 0.0000`, `Cosine = 1.000000`, `6–7` real NPU IRQs per `Conv2D` model, `0.095–0.134 ms`).
+  - `mobilenetv2/000.tflite`: **401,408/401,408 exact** (`max_diff = 0`, `Cosine = 1.000000`, 7 IRQs).
+  - `ad_large_int8.tflite`: **8/8 exact** (`max_diff = 0`, `Cosine = 1.000000`, 1 IRQ).
+  - `npu-ppu-test`: **5/5 exact** (`0.073 ms`); `npu-v4l2-dmabuf-test`: **PASS** (`0.803 ms`, V4L2 `/dev/video0` → PRIME → `etnaviv`).
+  - Rebuilt `bld.a7a/images/sdcard.img`.

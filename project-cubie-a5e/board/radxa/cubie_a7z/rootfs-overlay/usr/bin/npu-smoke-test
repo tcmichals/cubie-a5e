@@ -1,57 +1,271 @@
 #!/bin/sh
 set -eu
 
-echo "[npu-smoke-test] Cubie A7A TIM-VX delegate smoke test"
+echo "[npu-smoke-test] Mainline Etnaviv + Mesa Teflon NPU Checkout Suite"
 
-echo "[1/4] Kernel/device checks"
-if [ -e /dev/galcore ]; then
-    echo "  OK: /dev/galcore present"
+echo "[1/4] Kernel /dev/dri/renderD128 check"
+if [ -e /dev/dri/renderD128 ]; then
+    echo "  OK: /dev/dri/renderD128 present"
 else
-    echo "  WARN: /dev/galcore missing (galcore/NPU kernel device not detected)"
+    echo "  FAIL: /dev/dri/renderD128 missing (etnaviv NPU DRM render node not detected)"
+    exit 1
 fi
 
-echo "[2/4] Delegate/runtime library checks"
-FOUND_LIB=0
-for pattern in \
-    "/usr/lib/libvx_delegate.so*" \
-    "/usr/lib/libtim-vx.so*" \
-    "/usr/lib/libovxlib.so*" \
-    "/usr/lib/libOpenVX.so*"
-do
-    set +e
-    ls $pattern >/dev/null 2>&1
-    rc=$?
-    set -e
-    if [ $rc -eq 0 ]; then
-        echo "  OK: found $pattern"
-        FOUND_LIB=1
+echo "[2/4] Userspace Teflon delegate & TFLite library checks"
+for lib in /usr/lib/libteflon.so /usr/lib/libtensorflow-lite.so; do
+    if [ -e "$lib" ]; then
+        echo "  OK: found $lib"
+    else
+        echo "  FAIL: missing $lib"
+        exit 2
     fi
 done
 
-if [ "$FOUND_LIB" -eq 0 ]; then
-    echo "  FAIL: no known TIM-VX/OpenVX delegate libs found under /usr/lib"
-    echo "        Provide BR2_PACKAGE_TIMVX_DELEGATE_PREBUILT_DIR with lib/*.so artifacts"
-    exit 2
-fi
+echo "[3/4] Running TFLite INT8/UINT8 NPU Checkout (IRQ proof + Cosine Similarity + Max Diff)"
+python3 - "$@" <<'PY'
+import base64
+import ctypes
+import math
+import os
+import struct
+import sys
+import time
 
-echo "[3/4] TensorFlow Lite runtime presence"
-if command -v benchmark_model >/dev/null 2>&1; then
-    echo "  OK: benchmark_model found at $(command -v benchmark_model)"
-else
-    echo "  WARN: benchmark_model not found (this may be fine depending on package set)"
-fi
+ADD_MODEL_B64 = (
+    "DAAAAFRGTDMAAAAApv///wMAAAAMAgAARAAAACwAAAAEAAAABAAAABwAAAAUAAAADAAAAAQAAAAQ/v//"
+    "FP7//xj+//8c/v//DQAAAHF1YW50aXplZF9hZGQAAAABAAAAFAAAAAAADgAYAAQACAAMABAAFAAOAAAA"
+    "eAAAAGgAAABcAAAAFAAAAAQAAAAEAAAAbWFpbgAAAAABAAAAFAAAAAAADgAUAAAACAAMAAcAEAAOAAAA"
+    "AAAACxgAAAAMAAAABAAAAJz+//8BAAAAAgAAAAIAAAAAAAAAAQAAAAEAAAACAAAAAgAAAAAAAAABAAAA"
+    "AwAAAMgAAABgAAAABAAAAFL///8AAAADPAAAAAMAAAAsAAAABAAAAET///8YAAAABAAAAAEAAAAAAAAA"
+    "AAAAAAAAAAABAAAAgYCAOwMAAABvdXQABAAAAAEAAAAIAAAACAAAAAMAAACq////AAAAAzgAAAACAAAA"
+    "KAAAAAQAAACc////FAAAAAQAAAABAAAAAAAAAAAAAAABAAAAgYCAOwMAAABpbjEABAAAAAEAAAAIAAAA"
+    "CAAAAAMAAAAAAA4AGAAIAAcADAAQABQADgAAAAAAAANIAAAAAQAAADgAAAAQAAAADAAMAAAAAAAEAAgA"
+    "DAAAABgAAAAEAAAAAQAAAAAAAAAAAAAAAAAAAAEAAACBgIA7AwAAAGluMAAEAAAAAQAAAAgAAAAIAAAA"
+    "AwAAAAEAAAAIAAAABAAEAAQAAAA="
+)
 
-echo "[4/4] Python import checks"
-if command -v python3 >/dev/null 2>&1; then
-    python3 - <<'PY'
-import importlib.util
-mods = ["tensorflow", "tflite_runtime"]
-for m in mods:
-    print(f"  {'OK' if importlib.util.find_spec(m) else 'WARN'}: python module {m}")
+CONV_MODEL_B64 = (
+    "EAAAAFRGTDMAAAAAAAAAAOr+//8DAAAAOAMAAAABAADkAAAABAAAAAUAAADUAAAAyAAAAEAAAAAMAAAA"
+    "BAAAAET////W////BAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGAAgABAAGAAAA"
+    "BAAAAGwAAAB7gomQl36FjJN6gYiPln2Ei5J5gIeOlXyDipF4f4aNlHuCiZCXfoWMk3qBiI+WfYSLknmA"
+    "h46VfIOKkXh/ho2Ue4KJkJd+hYyTeoGIj5Z9hIuSeYCHjpV8g4qReH+GjZR7gomQl36FjJN6gYgAAAAA"
+    "AAAAAAAAAAD8////BAAEAAQAAAAQAAAAcXVhbnRpemVkX2NvbnYyZAAAAAABAAAAFAAAAAAADgAYAAQA"
+    "CAAMABAAFAAOAAAAjAAAAIAAAAB0AAAAFAAAAAQAAAAEAAAAbWFpbgAAAAABAAAAFAAAAAAADgAWAAAA"
+    "CAAMAAcAEAAOAAAAAAAAASwAAAAgAAAAEAAAAAAACgAMAAAABAAIAAoAAAABAAAAAQAAAAEAAAADAAAA"
+    "AwAAAAAAAAABAAAAAgAAAAEAAAADAAAAAQAAAAAAAAAEAAAAJAEAALQAAABgAAAABAAAAPr+//8AAAAD"
+    "PAAAAAQAAAAoAAAABAAAAOz+//8UAAAABAAAAAEAAACAAAAAAAAAAAEAAACBgIA7BgAAAG91dHB1dAAA"
+    "BAAAAAEAAAAIAAAACAAAAAQAAABS////AAAAAkAAAAADAAAALAAAAAQAAABE////GAAAAAQAAAABAAAA"
+    "AAAAAAAAAAAAAAAAAQAAAIMBgTcEAAAAYmlhcwAAAAABAAAABAAAAKL///8AAAADQAAAAAIAAAAsAAAA"
+    "BAAAAJT///8YAAAABAAAAAEAAACAAAAAAAAAAAAAAAABAAAAgYCAOwcAAAB3ZWlnaHRzAAQAAAAEAAAA"
+    "AwAAAAMAAAADAAAAAAAOABgACAAHAAwAEAAUAA4AAAAAAAADSAAAAAEAAAA0AAAAEAAAAAwADAAAAAAA"
+    "BAAIAAwAAAAUAAAABAAAAAEAAACAAAAAAAAAAAEAAACBgIA7BQAAAGlucHV0AAAABAAAAAEAAAAIAAAA"
+    "CAAAAAMAAAABAAAAEAAAAAwADAAHAAAAAAAIAAwAAAAAAAADAwAAAA=="
+)
+
+
+def make_conv2d_model(in_h, in_w, in_c, kh, kw, stride, out_c=4):
+    """Synthesize a valid TFL3 quantized CONV_2D flatbuffer from the 880B template."""
+    w_bytes = out_c * kh * kw * in_c
+    if out_c != 4 or w_bytes > 108:
+        raise ValueError("Template supports out_c=4 and out_c*kh*kw*in_c <= 108")
+    out_h = (in_h + stride - 1) // stride
+    out_w = (in_w + stride - 1) // stride
+    buf = bytearray(base64.b64decode(CONV_MODEL_B64))
+    struct.pack_into("<I", buf, 0x07C, w_bytes)
+    struct.pack_into("<II", buf, 0x194, stride, stride)
+    struct.pack_into("<IIII", buf, 0x220, 1, out_h, out_w, out_c)
+    struct.pack_into("<IIII", buf, 0x2CC, out_c, kh, kw, in_c)
+    struct.pack_into("<IIII", buf, 0x340, 1, in_h, in_w, in_c)
+    return bytes(buf)
+
+
+tflite = ctypes.CDLL("/usr/lib/libtensorflow-lite.so")
+teflon = ctypes.CDLL("/usr/lib/libteflon.so")
+
+tflite.TfLiteModelCreate.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+tflite.TfLiteModelCreate.restype = ctypes.c_void_p
+tflite.TfLiteModelDelete.argtypes = [ctypes.c_void_p]
+
+tflite.TfLiteInterpreterOptionsCreate.restype = ctypes.c_void_p
+tflite.TfLiteInterpreterOptionsDelete.argtypes = [ctypes.c_void_p]
+tflite.TfLiteInterpreterOptionsSetNumThreads.argtypes = [ctypes.c_void_p, ctypes.c_int32]
+tflite.TfLiteInterpreterOptionsAddDelegate.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+
+tflite.TfLiteInterpreterCreate.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+tflite.TfLiteInterpreterCreate.restype = ctypes.c_void_p
+tflite.TfLiteInterpreterDelete.argtypes = [ctypes.c_void_p]
+tflite.TfLiteInterpreterAllocateTensors.argtypes = [ctypes.c_void_p]
+tflite.TfLiteInterpreterAllocateTensors.restype = ctypes.c_int
+tflite.TfLiteInterpreterInvoke.argtypes = [ctypes.c_void_p]
+tflite.TfLiteInterpreterInvoke.restype = ctypes.c_int
+
+tflite.TfLiteInterpreterGetInputTensorCount.argtypes = [ctypes.c_void_p]
+tflite.TfLiteInterpreterGetInputTensorCount.restype = ctypes.c_int32
+tflite.TfLiteInterpreterGetInputTensor.argtypes = [ctypes.c_void_p, ctypes.c_int32]
+tflite.TfLiteInterpreterGetInputTensor.restype = ctypes.c_void_p
+tflite.TfLiteInterpreterGetOutputTensorCount.argtypes = [ctypes.c_void_p]
+tflite.TfLiteInterpreterGetOutputTensorCount.restype = ctypes.c_int32
+tflite.TfLiteInterpreterGetOutputTensor.argtypes = [ctypes.c_void_p, ctypes.c_int32]
+tflite.TfLiteInterpreterGetOutputTensor.restype = ctypes.c_void_p
+
+tflite.TfLiteTensorByteSize.argtypes = [ctypes.c_void_p]
+tflite.TfLiteTensorByteSize.restype = ctypes.c_size_t
+tflite.TfLiteTensorCopyFromBuffer.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t]
+tflite.TfLiteTensorCopyFromBuffer.restype = ctypes.c_int
+tflite.TfLiteTensorCopyToBuffer.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t]
+tflite.TfLiteTensorCopyToBuffer.restype = ctypes.c_int
+
+teflon.tflite_plugin_create_delegate.argtypes = [
+    ctypes.POINTER(ctypes.c_char_p),
+    ctypes.POINTER(ctypes.c_char_p),
+    ctypes.c_size_t,
+    ctypes.c_void_p,
+]
+teflon.tflite_plugin_create_delegate.restype = ctypes.c_void_p
+teflon.tflite_plugin_destroy_delegate.argtypes = [ctypes.c_void_p]
+
+
+def read_npu_irqs():
+    total = 0
+    try:
+        with open("/proc/interrupts", "r", encoding="utf-8") as f:
+            for line in f:
+                if ".npu" in line or "etnaviv" in line:
+                    parts = line.split()
+                    for tok in parts[1:]:
+                        if tok.isdigit():
+                            total += int(tok)
+                        else:
+                            break
+    except OSError:
+        pass
+    return total
+
+
+def cosine_similarity(a_bytes, b_bytes, zero_point=128):
+    dot = 0.0
+    norm_a = 0.0
+    norm_b = 0.0
+    for x, y in zip(a_bytes, b_bytes):
+        ax = float(x) - zero_point
+        by = float(y) - zero_point
+        dot += ax * by
+        norm_a += ax * ax
+        norm_b += by * by
+    if norm_a == 0.0 and norm_b == 0.0:
+        return 1.0
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 0.0
+    return dot / (math.sqrt(norm_a) * math.sqrt(norm_b))
+
+
+def run_model(model_bytes, use_npu, runs=5):
+    buf = ctypes.create_string_buffer(model_bytes, len(model_bytes))
+    model = tflite.TfLiteModelCreate(buf, len(model_bytes))
+    if not model:
+        raise RuntimeError("TfLiteModelCreate failed")
+
+    opts = tflite.TfLiteInterpreterOptionsCreate()
+    tflite.TfLiteInterpreterOptionsSetNumThreads(opts, 1)
+
+    delegate = None
+    if use_npu:
+        delegate = teflon.tflite_plugin_create_delegate(None, None, 0, None)
+        if not delegate:
+            raise RuntimeError("tflite_plugin_create_delegate failed")
+        tflite.TfLiteInterpreterOptionsAddDelegate(opts, delegate)
+
+    interp = tflite.TfLiteInterpreterCreate(model, opts)
+    if not interp:
+        raise RuntimeError("TfLiteInterpreterCreate failed")
+
+    if tflite.TfLiteInterpreterAllocateTensors(interp) != 0:
+        raise RuntimeError("TfLiteInterpreterAllocateTensors failed")
+
+    in_count = tflite.TfLiteInterpreterGetInputTensorCount(interp)
+    for idx in range(in_count):
+        tensor = tflite.TfLiteInterpreterGetInputTensor(interp, idx)
+        nbytes = tflite.TfLiteTensorByteSize(tensor)
+        pattern = bytes([((i * 13 + idx * 17 + 10) % 64) + 16 for i in range(nbytes)])
+        in_buf = ctypes.create_string_buffer(pattern, nbytes)
+        if tflite.TfLiteTensorCopyFromBuffer(tensor, in_buf, nbytes) != 0:
+            raise RuntimeError("TfLiteTensorCopyFromBuffer failed")
+
+    irq_before = read_npu_irqs()
+
+    # Warmup
+    if tflite.TfLiteInterpreterInvoke(interp) != 0:
+        raise RuntimeError("TfLiteInterpreterInvoke warmup failed")
+
+    t0 = time.monotonic()
+    for _ in range(runs):
+        if tflite.TfLiteInterpreterInvoke(interp) != 0:
+            raise RuntimeError("TfLiteInterpreterInvoke failed")
+    dt_ms = (time.monotonic() - t0) * 1000.0 / runs
+
+    irq_delta = read_npu_irqs() - irq_before
+
+    outputs = []
+    out_count = tflite.TfLiteInterpreterGetOutputTensorCount(interp)
+    for idx in range(out_count):
+        tensor = tflite.TfLiteInterpreterGetOutputTensor(interp, idx)
+        nbytes = tflite.TfLiteTensorByteSize(tensor)
+        out_buf = ctypes.create_string_buffer(nbytes)
+        if tflite.TfLiteTensorCopyToBuffer(tensor, out_buf, nbytes) != 0:
+            raise RuntimeError("TfLiteTensorCopyToBuffer failed")
+        outputs.append(out_buf.raw)
+
+    tflite.TfLiteInterpreterDelete(interp)
+    tflite.TfLiteInterpreterOptionsDelete(opts)
+    if delegate:
+        teflon.tflite_plugin_destroy_delegate(delegate)
+    tflite.TfLiteModelDelete(model)
+    return outputs, dt_ms, irq_delta
+
+
+models = []
+if len(sys.argv) > 1:
+    for path in sys.argv[1:]:
+        with open(path, "rb") as f:
+            models.append((os.path.basename(path), f.read(), True))
+else:
+    models = [
+        ("quantized_add_8x8x3 (delegate partition / CPU fallback on HW_V83)", base64.b64decode(ADD_MODEL_B64), False),
+        ("conv2d_3x3_s1_8x8x3x4 (3x3 stride-1 CONV_2D)", make_conv2d_model(8, 8, 3, 3, 3, 1), True),
+        ("conv2d_3x3_s1_16x16x3x4 (3x3 stride-1 multi-tile 16x16 CONV_2D)", make_conv2d_model(16, 16, 3, 3, 3, 1), True),
+        ("conv2d_3x3_s2_16x16x3x4 (3x3 stride-2 reshuffle CONV_2D)", make_conv2d_model(16, 16, 3, 3, 3, 2), True),
+        ("conv2d_1x1_pw_8x8x16x4 (1x1 pointwise 16->4 CONV_2D)", make_conv2d_model(8, 8, 16, 1, 1, 1), True),
+        ("conv2d_1x1_pw_8x8x27x4 (1x1 pointwise 27->4 CONV_2D)", make_conv2d_model(8, 8, 27, 1, 1, 1), True),
+    ]
+
+for name, data, require_npu_irq in models:
+    cpu_out, cpu_ms, _ = run_model(data, use_npu=False)
+    npu_out, npu_ms, irq_delta = run_model(data, use_npu=True)
+    diffs = [abs(a - b) for a, b in zip(cpu_out[0], npu_out[0])]
+    max_diff = max(diffs) if diffs else 0
+    mae = (sum(diffs) / len(diffs)) if diffs else 0.0
+    exact = sum(1 for d in diffs if d == 0)
+    cos = cosine_similarity(cpu_out[0], npu_out[0])
+    print(f"  Model: {name}")
+    print(f"    CPU: {cpu_ms:.3f} ms | NPU (Teflon): {npu_ms:.3f} ms | NPU IRQs fired: {irq_delta}")
+    print(f"    Bytes: {len(npu_out[0])} | Exact: {exact}/{len(npu_out[0])} | max_diff: {max_diff} | MAE: {mae:.4f} | Cosine: {cos:.6f}")
+    print(f"    Sample CPU[:8]: {list(cpu_out[0][:8])}")
+    print(f"    Sample NPU[:8]: {list(npu_out[0][:8])}")
+    if require_npu_irq and irq_delta <= 0:
+        print(f"  FAIL: NPU IRQ count did not increment (irq_delta={irq_delta}) — silent CPU fallback!")
+        sys.exit(4)
+    if max_diff > 2 or cos < 0.99:
+        print(f"  FAIL: accuracy check failed (max_diff={max_diff} > 2 or cosine={cos:.6f} < 0.99)")
+        sys.exit(3)
 PY
-else
-    echo "  WARN: python3 not found"
+
+echo "[4/4] Path B Vivante PPU Compute Shader & Zero-Copy DMA-BUF checks"
+if [ -x /usr/bin/npu-ppu-test ]; then
+    /usr/bin/npu-ppu-test
+fi
+if [ -x /usr/bin/npu-v4l2-dmabuf-test ]; then
+    /usr/bin/npu-v4l2-dmabuf-test --cma
 fi
 
-echo "[npu-smoke-test] complete"
+echo "[npu-smoke-test] PASS"
 exit 0
