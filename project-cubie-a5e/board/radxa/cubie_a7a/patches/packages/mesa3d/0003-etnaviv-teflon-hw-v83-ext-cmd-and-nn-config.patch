@@ -1,0 +1,55 @@
+From: Tim Michals <tcmichals@gmail.com>
+Subject: [PATCH 3/3] etnaviv/teflon: emit HW_V83 192-byte NN descriptor and 0x3930/0x3968 state
+
+On VeriSilicon VIP9000Nano-DI (0x9202, HW_V83), NN commands use the
+192-byte extended descriptor (w27=0x00015000, w28=0, w31=4, w35=0x07ffffff)
+and require VIVS_GL_NN_CONFIG (0x3930) = 0x0493e040, 0x3968 = 0x00451440,
+and VIVS_PS_NN_INST_ADDR (0x10a0) = va_nn | 1.
+
+---
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c	2026-11-30 18:56:28.193470743 -0600
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c	2026-11-30 18:56:28.206843055 -0600
+@@ -179,6 +179,7 @@
+    FIELD(further6, 32)
+    FIELD(further7, 32)
+    FIELD(further8, 32)
++   uint32_t ext_pad[14];
+ };
+ 
+ static void
+@@ -1080,6 +1081,13 @@
+    map->further6 = 0x0;
+    map->further7 = 0x0;
+    map->further8 = 0x0;
++   if (has_fp_post_scale) {
++      map->further2 = 0x00015000;
++      map->further3 = 0x00000000;
++      map->further6 = 0x00000004;
++      memset(map->ext_pad, 0, sizeof(map->ext_pad));
++      map->ext_pad[1] = 0x07ffffff;
++   }
+ 
+    struct pipe_resource *input = etna_ml_get_resource(subgraph, operation->input_tensors[0]);
+    unsigned offset = etna_ml_get_offset(subgraph, operation->input_tensors[0]);
+@@ -1334,6 +1342,21 @@
+ {
+    struct etna_context *ctx = etna_context(pctx);
+    struct etna_cmd_stream *stream = ctx->stream;
++   struct etna_core_info *info = etna_gpu_get_core_info(subgraph->screen->npu);
++
++   if (etna_core_has_feature(info, ETNA_FEATURE_FP_INIMAGE_POST_SCALE)) {
++      etna_set_state(stream, VIVS_GL_OCB_REMAP_START, 0x0);
++      etna_set_state(stream, VIVS_GL_OCB_REMAP_END, 0x0);
++      etna_set_state(stream, VIVS_GL_NN_CONFIG, 0x0493e040);
++      etna_set_state(stream, 0x03968, 0x00451440);
++      etna_set_state_reloc(stream, VIVS_PS_NN_INST_ADDR, &(struct etna_reloc) {
++         .bo = operation->configs[0],
++         .flags = ETNA_RELOC_READ,
++         .offset = 1,
++      });
++      return;
++   }
++
+    unsigned offset = idx + 1;
+    unsigned nn_config = VIVS_GL_NN_CONFIG_NN_CORE_COUNT(0x0); /* This disables power control of NN cores and enables all of them */
+ 

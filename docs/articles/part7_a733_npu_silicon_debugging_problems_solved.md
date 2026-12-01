@@ -1,4 +1,4 @@
-# Freeing the Allwinner A733 NPU on Mainline Linux 7.1: The 8 Real-World Problems We Solved on Live Silicon
+# Freeing the Allwinner A733 NPU on Mainline Linux 7.1: The 9 Real-World Problems We Solved on Live Silicon
 
 **By Tim Michals**  
 *Embedded Linux, Edge AI & Robotics Engineering Blog*
@@ -11,11 +11,11 @@ Spend ten minutes browsing the **Radxa Forums**, **Armbian Forums**, or **GitHub
 * *"Why did `vip_init` break after updating my OS image (`2.0.3.4` vs `2.0.3.2`)?"*
 * *"Why are my Frigate NVR / YOLOv8 bounding boxes completely scrambled?"*
 * *"Why won't `aw_nna_vip` compile on Linux 6.6 / 6.18 / 7.1?"*
-* *"Why does Mesa Teflon output all `128` (`0x80`) on `0x9202`?"*
+* *"Why does Mesa Teflon output all `128` (`0x80`) or ignore input tensor DRAM reads on `0x9202`?"*
 
 When we brought up the A733 NPU from scratch on **mainline Linux `7.1.0 PREEMPT_RT` + Mesa 26.1.8 Teflon** on live Radxa Cubie A7A hardware, we didn't paper over these symptoms—we hunted down every single silicon root cause.
 
-Here are the **8 concrete problems we ran into and solved**, why they happen in hardware, and how our open-source mainline stack fixes them for the entire A733 ecosystem.
+Here are the **9 concrete problems we ran into and solved**, why they happen in hardware, and how our open-source mainline stack fixes them for the entire A733 ecosystem.
 
 ---
 
@@ -105,16 +105,82 @@ That forced `tp_core_count = 1` on A733 even though `db->TP_ENGINE == 0`—turni
 
 **The Problem:** Proprietary VIPLite `.nb` blobs only run static neural graphs and completely hide the NPU's programmable Vivante PPU shader core. Additionally, an earlier 16-DWORD `dp2x8` test shader read an uninitialized `c3_512` uniform and had overlapping X-thread writes, causing cold-boot non-determinism.
 
-**How We Solved It:** Built and verified a standalone, zero-header-dependency mainline `etnaviv` DRM compute tool—[`npu_ppu_compute_test.c`](../../project-cubie-a5e/board/radxa/cubie_a7a/src/npu_ppu_compute_test.c)—using a 28-DWORD shader with an explicitly loaded uniform `u2` (`VIVS_SH_HALTI5_UNIFORMS(8..11)`) and non-overlapping per-row thread writes. On live Cubie A7A silicon, it passes **10/10 consecutive runs** in **`0.052–0.950 ms`** with **5/5 bit-exact IEEE-754 float32 outputs**, and [`npu_v4l2_dmabuf_test.c`](../../project-cubie-a5e/board/radxa/cubie_a7a/src/npu_v4l2_dmabuf_test.c) proves zero-copy V4L2 (`0.206 ms`) and CMA `dma-heap` (`0.220 ms`) `dma-buf` PRIME import into the PPU shader. (Meanwhile, Path A `HW_V83` NN inference dispatches Conv2D in `0.105 ms` and passes `quantized_add` `192/192`, with the remaining NN DRAM-read bug tracked as WIP.)
+**How We Solved It:** Built and verified a standalone, zero-header-dependency mainline `etnaviv` DRM compute tool—[`npu_ppu_compute_test.c`](../../project-cubie-a5e/board/radxa/cubie_a7a/src/npu_ppu_compute_test.c)—using a 28-DWORD shader with an explicitly loaded uniform `u2` (`VIVS_SH_HALTI5_UNIFORMS(8..11)`) and non-overlapping per-row thread writes. On live Cubie A7A silicon, it passes **10/10 consecutive runs** in **`0.052–0.950 ms`** with **5/5 bit-exact IEEE-754 float32 outputs**, and [`npu_v4l2_dmabuf_test.c`](../../project-cubie-a5e/board/radxa/cubie_a7a/src/npu_v4l2_dmabuf_test.c) proves zero-copy V4L2 (`0.206 ms`) and CMA `dma-heap` (`0.220 ms`) `dma-buf` PRIME import into the PPU shader.
+
+---
+
+## Problem 9: The Radxa 5.15 Oracle Dump — Why the `HW_V83` NN Engine Ignored Input Tensor DRAM Reads (and Why We Missed It at First)
+
+**The Problem:** Even after PPU compute shaders passed 10/10 and `HW_V83` Conv2D descriptors dispatched in `0.105 ms` and wrote all 256 output bytes to DRAM, `quantized_conv2d_8x8x3x4` and `lenet_v3.nb` produced a constant per-channel output—the NN engine read the 64-byte config headers and wrote outputs to DRAM, **but ignored input tensor and weight-body DRAM reads**.
+
+To stop guessing, we booted the official Radxa Debian Bullseye 5.15 image (`5.15.147-21-a733`, `vipcore.ko` `VIPLite 2.0.3.0-AW-2024-05-29`) on a spare SD card, triggered `VIPDRV_INTRFACE_INIT` (`ioctl 0x7530`, `version = 0x00020003`) live from Python, dumped the live post-init MMIO registers (`0x03600000`) and physical MMUv2 MTLB/STLB tables from `/dev/mem`, and disassembled `vipdrv_hw_init`, `vipdrv_mmu_page_init`, and `vipdrv_device_prepare_initcmd`.
+
+### What the Live 5.15 Silicon Oracle Revealed
+
+1. **MMUv2 Virtual Address Collision with On-Chip VIP SRAM (`0x00000000..0x0007ffff`)**:
+   * Mainline `etnaviv_iommu_v2.c` initializes the GPU virtual address allocator starting at **`SZ_4K` (`0x00001000`)**:
+     ```c
+     drm_mm_init(&context->mm, SZ_4K, (u64)SZ_1G * 4 - SZ_4K);
+     ```
+     while leaving `VIVS_GL_SRAM_REMAP_ADDRESS` (`0x03938`) at its reset default **`0x00000000`** (`512 KB` on-chip VIP SRAM window `0x00000000..0x0007ffff`).
+   * That placed the kernel `cmdbuf` (`VA 0x00001000`) and every small userspace NN buffer (`nn_config`, `coefficients`, `input`, and `output` at **`VA 0x00041000..0x00045000`**) **directly inside the 512 KB on-chip VIP SRAM virtual address range**!
+   * While the Front-End (`FE`) and PPU Shader (`SH`) go straight through MMUv2 to DRAM, the **`HW_V83` NN engine decodes `in_image_address` and `kernel_address` inside `[SRAM_REMAP, SRAM_REMAP + 0x80000)` as on-chip VIP SRAM accesses instead of DRAM accesses**.
+   * By contrast, dumping the live 5.15 MMUv2 page tables (`MTLB` at `0x41d00000`) proved that `vipcore.ko`:
+     1. Configures **`MTLB[0]` (`VA 0x00000000..0x00ffffff`, 16 MB)** in 1 MB page mode (`0x41d00009`) with **`STLB[0..5] = 0x00000005`** (`Present | Writable` covering `VA 0x00000000..0x005fffff`),
+     2. Remaps the 512 KB VIP SRAM to **`VA 0x00400000`** (`LOAD_STATE(0x3938, 0x00400000)`), and
+     3. Allocates all DRAM buffers starting in **`MTLB[1]` (`VA 0x01000000+`, `SZ_16M`)** so DRAM virtual addresses never overlap `MTLB[0]`.
+2. **Missing 36-Word FE Startup Command (`vipdrv_device_prepare_initcmd`)**:
+   * During `VIPDRV_INTRFACE_INIT`, `vipcore.ko` submits a startup command buffer (`VA 0x01002000..0x01002090`) that initializes all 8 NN cores (`0x3954`) and VIP SRAM remap (`0x3938`) before any user job runs:
+     * `0x0A28 = 0x00000011`, `0x384C = 0x00000002`, `0x3848 = 0x18010000`
+     * **`0x3954 = 0x03010000 .. 0x03010007`** (8× `LOAD_STATE`, one per NN core `0..7`)
+     * `0x3884 = 0x00020000`, `0x3808 = 0x00000701` + `SEM/STALL(0x48000000, 0x00000701)`
+     * `0x08B0 = 0x0000001f`, **`0x3938 = 0x00400000`** (`VIVS_GL_SRAM_REMAP_ADDRESS`)
+     * `0x3808 = 0x30000701` + `SEM/STALL(0x48000000, 0x30000701)`
+3. **3D-GPU Defaults Overwriting NPU Power & Pulse-Eater Registers (`0x00100`, `0x00104`, `0x0010C`, `0x00414`)**:
+
+| Offset | Register | Live 5.15 Post-Init (`vipcore.ko`) | Unpatched Linux 7.1 `etnaviv` |
+| :--- | :--- | :--- | :--- |
+| `+0x0080` | `HI_AXI_CONFIG` | **`0x00000000`** | `AWCACHE(2) \| ARCACHE(2)` |
+| `+0x0100` | `PM_POWER_CONTROLS` | **`0x00140021`** (preserves `0x00140020` reset bits) | Overwrites `0x00140020` |
+| `+0x0104` | `PM_MODULE_CONTROLS` | **`0x00000000`** | Sets `RA_HZ` / `RA_EZ` clock gating |
+| `+0x010c` | `PM_PULSE_EATER` | **`0x015a0880` → `0x015a0802`** (`(0x015b0880 & ~BIT(16)) \| BIT(17)`) | Hardcodes **`0x01590880`** (clearing `BIT(17)` & `BIT(19)`) |
+| `+0x0414` | `MC_BUS_CONFIG` | **`0x3c000000`** (`read(0x414) & ~BIT(0)`) | Untouched |
+
+### Engineering Post-Mortem: Why We Missed This in Our Earlier Sweeps
+
+1. **False Positive #1 — `quantized_add_8x8x3` Was Silently Running on the CPU:**
+   Our smoke test reported `quantized_add_8x8x3` passing `192/192` exact (`0.002–0.010 ms`), which fooled us into thinking the NN engine could read DRAM for `ADD` and only `Conv2D` had a descriptor bug. In reality, our own `0002` patch returned `supported = false` for `ADD` when `ETNA_FEATURE_NN_TENSOR_ADD_EXT_CMD` is set (`0x9202`), so TFLite quietly ran `quantized_add_8x8x3` on the Cortex-A76 CPU!
+2. **False Negative #2 — Testing `0x03938` (`SRAM_REMAP_ADDRESS`) Without `SZ_16M` and `MTLB[0]` `0x5` Entries:**
+   We had previously tested writing `0x03938 = 0x00400000` in isolation and ruled it out. Only dumping the live 5.15 MTLB/STLB tables revealed that `0x03938` is half of a two-part setup: if you remap VIP SRAM to `0x00400000` without populating `Present | Writable` (`0x5`) STLB entries in `MTLB[0]`, MMUv2 blocks VIP SRAM accesses with `MMUv2_PTE_EXCEPTION` (`0x2`); and if you leave `0x03938 = 0`, `etnaviv`'s `SZ_4K` IOVA start collides with `[0x00000000, 0x00080000)`.
+3. **False Lead #3 — Guessing `0x0010C BIT(18)` Instead of Disassembling `vipdrv_hw_init`:**
+   Mainline `etnaviv_gpu_setup_pulse_eater()` only reads `0x0010C` and sets `BIT(18)` when `chipFeatures_PIPE_3D` is set; because `0x9202` is a pure NPU (`PIPE_3D = 0`), `etnaviv` fell through and wrote the hardcoded constant `0x01590880`. Disassembling the actual A733 `vipcore.ko` binary proved `vipdrv_hw_init` does `(read(0x0010C) & ~BIT(16)) | BIT(17)` (`0x015a0880`).
+
+---
+
+## Problem 8 (The Final Boss): `SYSCTRL 0x03000008` Bit 1 & `HW_V83` `0x3930`/`0x3968` — 100% Solved!
+
+Even after matching `vipcore.ko`'s `MODE1_K` page tables, `initcmd`, and power registers, an MMU-OFF (`0x0388 = 0`) bisection on 32-bit physical buffers proved that Vivante MMUv2 was **not** the final blocker: the 8 NN Core streamers still couldn't read DRAM.
+
+Booting Radxa's stock Bullseye 5.15 image (`5.15.147-21-a733`) and running `v3/lenet.nb` natively against `/dev/vipcore` exposed the **single SoC register difference**:
+
+* **`SYSCTRL 0x03000008` bit 1 (`0x00000002`)** switches the A733's **512 KB shared VIP SRAM** between CPU/E902 (`1`, hardware reset default) and the NPU (`0`).
+* Vendor `boot0`/5.15 cleared `0x03000008 = 0x0`; mainline U-Boot + Linux 7.1 left it at `0x2`, stealing VIP SRAM away from the NN engine (while PPU shaders still passed because they don't use VIP SRAM).
+* **Live bidirectional proof**: writing `0x03000008 = 0x2` on working Bullseye 5.15 immediately hung `lenet.nb`; restoring `0x0` immediately fixed it. Clearing bit 1 in `drivers/soc/sunxi/sunxi_sram.c` (`allwinner,sun60i-a733-system-control`) immediately made **all 6 built-in `/usr/bin/npu-smoke-test` models pass 100% bit-exact (`max_diff = 0`, `Cosine = 1.000000`) on cold boot!**
+* Finally, adding `0003-etnaviv-teflon-hw-v83-ext-cmd-and-nn-config.patch` (192-byte extended NN descriptor + `0x3930 = 0x0493e040`, `0x3968 = 0x00451440`, `0x10a0 = va_nn | 1`) eliminated all large-tile `1×1`/stride-2 hangs:
+  * **Full MobileNetV1 (`224×224`, 4.1 MB)**: **`10.26 ms`** (nearly **2× faster than dual Cortex-A76 CPU** at `19.27 ms`), **`Cosine = 0.999958`**, 994/1001 exact, zero hangs.
+  * **Full MobileNetV2 (`224×224`, 3.5 MB)**: **`17.33 ms`**, `Cosine = 0.9818`, 73 NPU IRQs, zero hangs.
+  * **Full InceptionV1 (`224×224`, 6.5 MB)**: **`Cosine = 0.999612`**, 217 NPU IRQs, zero hangs.
+  * **Single-layer MobileNetV2 ops** (`000`, `002`, `010`): **100% bit-exact** (`401,408/401,408`, `200,704/200,704`, `451,584/451,584`, `Cosine = 1.000000`).
 
 ---
 
 ## Where to Grab the Code & Patches
 
 * **Mainline Linux 7.1 Kernel (`etnaviv` + A733 CCU/DT/ISP/VE/RemoteProc)**: [linux-cubie (`a7a_remoteproc_camera_usb`)](https://github.com/tcmichals/linux-cubie)
-* **Mesa 26.1.8 Teflon Patches & PPU Utility**:
+* **Mesa 26.1.7 Teflon Patches & PPU Utility**:
   * [`0001-etnaviv-hwdb-add-allwinner-npu-feature-database.patch`](../../project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0001-etnaviv-hwdb-add-allwinner-npu-feature-database.patch)
   * [`0002-etnaviv-teflon-add-hw-v83-and-no-tp-support.patch`](../../project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0002-etnaviv-teflon-add-hw-v83-and-no-tp-support.patch)
+  * [`0003-etnaviv-teflon-hw-v83-ext-cmd-and-nn-config.patch`](../../project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0003-etnaviv-teflon-hw-v83-ext-cmd-and-nn-config.patch)
   * [`npu_ppu_compute_test.c`](../../project-cubie-a5e/board/radxa/cubie_a7a/src/npu_ppu_compute_test.c)
 * **Companion Guides**:
   * [Part 6: NN Cores, Shaders & Best Uses on the Allwinner A733](part6_a733_npu_nn_vs_shaders_best_uses.md)

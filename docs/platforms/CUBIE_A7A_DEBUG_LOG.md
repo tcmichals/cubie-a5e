@@ -2063,3 +2063,14 @@ Full disassembly of `vipdrv_hw_trigger` (`0x1bb0`), `mmu_alloc_page_info` (`0xcb
   - `ad_large_int8.tflite`: **8/8 exact** (`max_diff = 0`, `Cosine = 1.000000`, 1 IRQ).
   - `npu-ppu-test`: **5/5 exact** (`0.073 ms`); `npu-v4l2-dmabuf-test`: **PASS** (`0.803 ms`, V4L2 `/dev/video0` → PRIME → `etnaviv`).
   - Rebuilt `bld.a7a/images/sdcard.img`.
+
+### 3. Mesa Teflon `HW_V83` Extended Descriptor & `0x3930`/`0x3968` Fix (`0003-etnaviv-teflon-hw-v83-ext-cmd-and-nn-config.patch`, 2026-11-30)
+- **Hang Bisection**: Single-layer `1×1` pointwise Conv2D (`w=56, ic=16, oc=4`) passed 6/6 for `h ≤ 32`, alternated `PASS → HANG → PASS → HANG` for `h = 36..48`, and hung on run 0 for `h = 56` (`002.tflite`, `010.tflite`) at ~1,442 NN cycles (`IDLE = 0x7FFBFFF6`, `MMU = 0`, `AXI = 0`).
+- **Fix**: Added `project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0003-etnaviv-teflon-hw-v83-ext-cmd-and-nn-config.patch` emitting the `HW_V83` 192-byte extended NN descriptor (`w27 = 0x00015000`, `w28 = 0`, `w31 = 4`, `w35 = 0x07ffffff`) and `VIVS_GL_NN_CONFIG (0x3930) = 0x0493e040`, `0x3968 = 0x00451440`, `VIVS_PS_NN_INST_ADDR (0x10a0) = va_nn | 1`.
+- **Live Silicon Results (zero hangs across every layer and full network)**:
+  - `mobilenetv2/002.tflite` (`112×112×32 → 112×112×16`): **200,704/200,704 exact** (`8.934 ms`, `Cosine = 1.000000`, 7 IRQs).
+  - `mobilenetv2/004.tflite` (`112×112×96 → 56×56×96` s2 DW): **294,841/301,056 exact** (`max_diff = 1`, `Cosine = 0.999999`, 7 IRQs).
+  - `mobilenetv2/010.tflite` (`56×56×24 → 56×56×144`): **451,584/451,584 exact** (`11.121 ms`, `Cosine = 1.000000`, 7 IRQs).
+  - Full `mobilenet_v1_1_224_quant.tflite` (4.1 MB, 224×224): **`10.258 ms`** (vs `19.272 ms` CPU), `994/1001` exact, **`Cosine = 0.999958`** (13 IRQs).
+  - Full `mobilenet_v2_tflite_1_0_224_quantized_v1.tflite` (3.5 MB, 224×224): **`17.332 ms`**, **`Cosine = 0.9818`** (73 IRQs).
+  - Full `inception_v1_224_quant.tflite` (6.5 MB, 224×224): **`Cosine = 0.999612`** (217 IRQs); `yolox_nano_full_integer_quant.tflite` (6.9 MB): **`Cosine = 0.9385`** (133 IRQs).
