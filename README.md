@@ -24,11 +24,11 @@ This platform stack powers [AbstractX](https://github.com/tcmichals/AbstractX). 
 | **Camera, ISP & VPU** | Pending (OV5647 MIPI CSI-2 + ISP 602 backport) | **OV5647 1080p30** (`sun6i-mipi-csi2` → `sun6i-csi` → **Hardware ISP 602** `sun60i-isp` + `libcamera` pipeline/IPA) → **zero-copy Cedrus H.264 & H.265** (`v4l2-compliance` 49/49) |
 | **Wi-Fi 6 (AIC8800D80)** | **SDIO**: `aic8800-rfcv3` (`aic8800_bsp` + `aic8800_fdrv`) | **USB**: `aic8800-rfcv3` + `aic_load_fw` (`a69c:8d80` → `8d81`), 5 GHz Wi-Fi 6 (`80 MHz`) + DHCP verified |
 | **USB, Ethernet & LEDs** | USB, Ethernet, standard DT peripherals | USB 2.0 High-Speed + FE1.1S hub; active-low green LED (`PJ26`); `WDT_SRST_REG` reset; GMAC210 TX DMA fix pending |
-| **Audio DSP / NPU** | Cadence HiFi4 DSP (`dsp-hifi4/`) + **2.0 TOPS NPU (`VIP9000Nano-SI+` `0x9003`, 6 NN + 2 TP + 1 PPU)** on shared mainline `etnaviv` + Mesa Teflon stack | **3.0 TOPS NPU (`npu@3600000`, `VIP9000Nano-DI` `0x9202`, `HW_V83`, 8 NN + 0 TP + 1 PPU)**: mainline `etnaviv` DRM live (`GIC_SPI 65`); **Path B PPU shader verified** (`0.052–0.950 ms`, 10/10 cold-boot deterministic PASS); **V4L2/CMA `dma-buf` PRIME → NPU verified** (`0.206 ms` / `0.220 ms` PASS); **Path A (`HW_V83` NN + Mesa Teflon)** WIP (`quantized_add` 192/192 exact; `quantized_conv2d` 0.105 ms dispatch, NN DRAM-read bug open) |
+| **Audio DSP / NPU** | Cadence HiFi4 DSP (`dsp-hifi4/`) + **2.0 TOPS NPU (`VIP9000Nano-SI+` `0x9003`, 6 NN + 2 TP + 1 PPU)** on shared mainline `etnaviv` + Mesa Teflon stack | **3.0 TOPS NPU (`npu@3600000`, `VIP9000Nano-DI` `0x9202`, `HW_V83`, 8 NN + 0 TP + 1 PPU @ `1008 MHz`)**: mainline `etnaviv` DRM + Mesa 26.1.7 Teflon **fully working** (0 hangs, `42.5 °C`): **6/6 `npu-smoke-test` 100% bit-exact** (`0.099–0.141 ms`), **65/65 `MobileNetV2` layers PASS**, `MobileNetV1` **4.92 ms (203 FPS)** (`Cosine 0.999958`), `MobileNetV2` **5.37 ms (186 FPS)**, `InceptionV1` **18.66 ms (53.6 FPS)** (`Cosine 0.9996`), **PPU shader** (`0.073 ms`, 5/5 bit-exact), and **V4L2/CMA `dma-buf` PRIME → NPU** (`0.803 ms`, zero-copy) |
 
 ### Next Priorities
 
-- **Cubie A7A**: Resolve remaining Path A `HW_V83` NN engine DRAM-read bug (`quantized_conv2d` / `lenet_v3.nb`); root-cause 1-second Linux-side RPMsg stall & `stress_rpmsg` drops ([TODO.md §2](TODO.md)); add `sun50i-cpufreq-nvmem` multi-bin (`vfXXXX`) selection; fix GMAC210 TX DMA timeout; build A733 BL31 from source; upstream `sun60i-isp` RFC to `linux-media`.
+- **Cubie A7A**: Upstream `sunxi_sram` + `etnaviv` GC9000 + Mesa 26.1.7 Teflon `HW_V83` patches; root-cause 1-second Linux-side RPMsg stall & `stress_rpmsg` drops ([TODO.md §2](TODO.md)); add `sun50i-cpufreq-nvmem` multi-bin (`vfXXXX`) selection; fix GMAC210 TX DMA timeout; build A733 BL31 from source; upstream `sun60i-isp` RFC to `linux-media`.
 - **Cubie A5E**: Port v4 remoteproc/msgbox fixes to `cubie-linux-7.1`, run full v4 board sweep + KUnit, and submit v4; re-test `aic8800-rfcv3` SDIO on board; add CPU CCU/OPP/cooling; bring up OV5647 + backport ISP 602.
 
 > [!NOTE]
@@ -55,16 +55,16 @@ OV5647 1080p30 runs end-to-end on mainline `sun6i-mipi-csi2` → `sun6i-csi` →
 
 ## 🧠 Mainline Open-Source NPU Stack: Allwinner T527 (A5E) & A733 (A7A)
 
-A single flexible, **100% open-source mainline Linux 7.1 `etnaviv` DRM + Mesa 26.1.8 Teflon + PPU Shader** stack replaces proprietary vendor `galcore`/VIPLite/ACUITY blobs across **both** Allwinner VIP9000 platforms — letting you run standard `.tflite` models directly, swap kernels freely, share zero-copy `dma-buf` frames with V4L2/ISP/Cedrus H.264/H.265, and dispatch custom PPU compute shaders via `/dev/dri/renderD128`:
+A single flexible, **100% open-source mainline Linux 7.1 `etnaviv` DRM + Mesa 26.1.7 Teflon + PPU Shader** stack replaces proprietary vendor `galcore`/VIPLite/ACUITY blobs across **both** Allwinner VIP9000 platforms — letting you run standard `.tflite` models directly, swap kernels freely, share zero-copy `dma-buf` frames with V4L2/ISP/Cedrus H.264/H.265, and dispatch custom PPU compute shaders via `/dev/dri/renderD128`:
 
 | Platform / Silicon | Compute Engines | Key Mainline Bring-Up Milestones |
 | :--- | :--- | :--- |
 | **Cubie A5E — Allwinner T527 / A527**<br>`VIP9000Nano-SI+` (`0x9000` rev `0x9003`, `0x10000016`, **2.0 TOPS**) | **6 NN cores**, **2 TP cores**, **1 PPU shader**, 512 KB VIP SRAM | Standard MMUv2 PTA (`0x00388..0x003a8`); shares mainline `etnaviv` + Mesa Teflon stack with feature-gated A733 patches |
-| **Cubie A7A — Allwinner A733**<br>`VIP9000Nano-DI` (`0x9000` rev `0x9202`, `0x1000003b`, `HW_V83`, **3.0 TOPS**) | **8 NN cores**, **`TP_ENGINE = 0`**, **1 PPU shader**, 512 KB VIP SRAM | Live on Linux 7.1 `PREEMPT_RT` (`GIC_SPI 65`, `35.9 °C`): **Path B (PPU shaders)** verified (`0.052–0.950 ms`, 10/10 cold-boot deterministic PASS); **V4L2/CMA `dma-buf` PRIME → NPU** verified (`0.206 ms` / `0.220 ms` PASS); **Path A (`HW_V83` NN + Mesa Teflon)** WIP (`quantized_add` 192/192 exact in `0.002 ms`; `quantized_conv2d` `0.105 ms` dispatch, `max_abs_diff = 31` due to open NN DRAM-read bug) |
+| **Cubie A7A — Allwinner A733**<br>`VIP9000Nano-DI` (`0x9000` rev `0x9202`, `0x1000003b`, `HW_V83`, **3.0 TOPS**) | **8 NN cores**, **`TP_ENGINE = 0`**, **1 PPU shader**, 512 KB VIP SRAM | **Fully working** on Linux 7.1 `PREEMPT_RT` @ **`1008 MHz`** (`GIC_SPI 65`, `42.5 °C`, 0 hangs): `SYSCTRL 0x03000008` bit 1 cleared in `sunxi_sram.c`, `MODE1_K` PDMODE + `MTLB[0]` VIP SRAM + 36-word `initcmd`, Mesa `HW_V83` 192-byte extended NN descriptor + cached NEON 8×8 transpose. **6/6 `npu-smoke-test` bit-exact**, **65/65 `MobileNetV2` layers PASS**, **`MobileNetV1` 4.92 ms (203 FPS, `Cosine 0.999958`)**, **`MobileNetV2` 5.37 ms (186 FPS)**, **`InceptionV1` 18.66 ms (53.6 FPS, `Cosine 0.9996`)**, **PPU compute** (`0.073 ms`, 5/5 bit-exact), and **V4L2 `/dev/video0` → PRIME → NPU** (`0.803 ms`, zero-copy) |
 
-### What Is Not Working Yet (Actively In Progress)
-- **A733 Path A — `HW_V83` NN `conv2d` Engine (`/usr/bin/npu-smoke-test`)**: `quantized_add_8x8x3` passes (`192/192` exact), but **`quantized_conv2d_8x8x3x4` (`max_abs_diff = 31`) and `lenet_v3.nb` fail** because the NN core ignores input/weight-body DRAM reads (64B header reads and output writes work). Actively isolating remaining `0x00100`/`0x0010C`/`#[NNCmd]` differences against VIPLite captures.
-- **`etnaviv.ko` `rmmod` / `insmod` Reload (`PD_NPU`)**: Unloading `etnaviv` powers off `PD_NPU` (`PCK-600`), causing a subsequent `insmod` to probe `GC0, revision: 0` (and `etnaviv_open` to oops on `priv->mmu_global == NULL`). Built-in / boot-time load works cleanly; `PD_NPU` re-init and `etnaviv_open` guard are in progress.
+### Remaining Optional NPU Follow-Ups
+- **Mesa Teflon Bonus Optimizations**: Enable 512 KB VIP SRAM caching on `HW_V83` and add `HW_V83` extended-command `ADD` lowering (currently falls back cleanly to CPU between residual blocks).
+- **`etnaviv.ko` `rmmod` / `insmod` Reload (`PD_NPU`)**: Built-in / boot-time load works cleanly (with `etnaviv_open` NULL guard in place); unloading `etnaviv` powers off `PD_NPU`, requiring `PD_NPU` re-init on module reload.
 - **Python `tflite_runtime` in Default A7A Rootfs**: C/C++ `libtensorflow-lite.so` + `libteflon.so` are preinstalled; `python3-tflite-runtime` is not yet packaged in the default rootfs.
 - **Cubie A5E (T527) Live Teflon Run**: Shares the same mainline `etnaviv` + Mesa Teflon stack (`0x9003`), pending live A5E board verification.
 
@@ -72,8 +72,8 @@ A single flexible, **100% open-source mainline Linux 7.1 `etnaviv` DRM + Mesa 26
 - **General NPU Subsystem Guide (T527 & A733 — Architecture, Build/Test & Radxa Forum Fixes)**: [docs/common/NPU_ACCELERATION_GUIDE.md](docs/common/NPU_ACCELERATION_GUIDE.md)
 - **Hackster.io Flagship (Flexible Linux 7.1 + Mesa Teflon + Zero-Copy Vision Pipeline How-To)**: [docs/articles/hackster_a733_vip9000_npu_etnaviv_teflon.md](docs/articles/hackster_a733_vip9000_npu_etnaviv_teflon.md)
 - **Blog Part 6 (Use Cases — NN Cores vs. PPU Shaders vs. ARM NEON vs. RISC-V E902)**: [docs/articles/part6_a733_npu_nn_vs_shaders_best_uses.md](docs/articles/part6_a733_npu_nn_vs_shaders_best_uses.md)
-- **Blog Part 7 (Silicon Debugging War Stories & Community Issues Solved)**: [docs/articles/part7_a733_npu_silicon_debugging_problems_solved.md](docs/articles/part7_a733_npu_silicon_debugging_problems_solved.md)
-- **Mesa 26.1.8 Teflon Patches**: [0001-etnaviv-hwdb](project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0001-etnaviv-hwdb-add-allwinner-npu-feature-database.patch) • [0002-hw-v83-and-no-tp](project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0002-etnaviv-teflon-add-hw-v83-and-no-tp-support.patch)
+- **Blog Part 7 (203 FPS MobileNetV1 & the 10 Driver and Software Bugs We Solved)**: [docs/articles/part7_a733_npu_silicon_debugging_problems_solved.md](docs/articles/part7_a733_npu_silicon_debugging_problems_solved.md)
+- **Mesa 26.1.7 Teflon Patches**: [0001-etnaviv-hwdb](project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0001-etnaviv-hwdb-add-allwinner-npu-feature-database.patch) • [0002-hw-v83-and-no-tp](project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0002-etnaviv-teflon-add-hw-v83-and-no-tp-support.patch) • [0003-hw-v83-ext-cmd](project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0003-etnaviv-teflon-hw-v83-ext-cmd-and-nn-config.patch) • [0004-cached-neon-tp](project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0004-etnaviv-teflon-fast-cached-neon-tp-cpu.patch)
 - **Standalone PPU Compute Tool**: [npu_ppu_compute_test.c](project-cubie-a5e/board/radxa/cubie_a7a/src/npu_ppu_compute_test.c)
 - **Zero-Copy V4L2/CMA `dma-buf` PRIME → NPU Tool**: [npu_v4l2_dmabuf_test.c](project-cubie-a5e/board/radxa/cubie_a7a/src/npu_v4l2_dmabuf_test.c)
 
@@ -208,7 +208,7 @@ cubie-a5e/
 - **[Linux RemoteProc and Mailbox Driver Guide](docs/architecture/LINUX_REMOTEPROC_AND_MAILBOX_DRIVER_GUIDE.md)** — Lifecycle state machines, SMP concurrency, and MMIO mapping.
 - **[Allwinner A733 Camera & Hardware ISP Guide](docs/common/CAMERA_V4L2_GUIDE.md)** — MIPI CSI-2, V4L2 Media Controller, zero-copy CMA, and ISP 602 (`sun60i-isp`) + `libcamera`.
 - **[Allwinner A733 Video Encoding Guide](docs/common/A733_VE_ENCODER_GUIDE.md)** — Cedrus H.264/H.265 encoder (`0x01c10000`) and zero-copy CSI → VE `dma-buf` pipelines.
-- **[Allwinner A733 / T527 3.0 TOPS NPU Guide](docs/common/NPU_ACCELERATION_GUIDE.md)** — Mainline `etnaviv` DRM, Mesa 26.1.8 Teflon (`HW_V83` / `TP_ENGINE=0`), Vivante PPU compute shaders, and community troubleshooting.
+- **[Allwinner A733 / T527 3.0 TOPS NPU Guide](docs/common/NPU_ACCELERATION_GUIDE.md)** — Mainline `etnaviv` DRM, Mesa 26.1.7 Teflon (`HW_V83` / `TP_ENGINE=0`, `1008 MHz`), Vivante PPU compute shaders, and community troubleshooting.
 - **[AIC8800 Wi-Fi 6 Subsystem Guide](docs/common/WIFI_AIC8800_GUIDE.md)** — `aic8800-rfcv3` SDIO/USB architecture and `aic_load_fw` firmware lifecycle.
 - **[CPUFreq / DVFS Plan](docs/common/CPUFREQ_DVFS_PLAN.md)** — A733 AXP8191 & A527 OPP/speed-binning roadmap.
 
@@ -233,7 +233,7 @@ cubie-a5e/
 | **Feature** | **Turning an 8-Core Desktop Processor into a Real-Time Robotics & Industrial Engine** — *E902/E906 unlock, `scp.fex` discovery, 16 KB SRAM trap, sub-15 µs IPC, H.265 & NPU roadmap.* | A7A & A5E | [Local](docs/articles/hackster_a733_e902_remoteproc.md) |
 | **Feature (NPU)** | **Freeing the 3.0 TOPS NPU on the Allwinner A733 (`etnaviv` + Mesa Teflon + Zero-Copy Video)** — *8× NN cores vs. PPU shaders vs. `TP_ENGINE=0`, MMUv2 PDMODE, `HW_V83` silicon findings, community Q&A & 3 SVG diagrams.* | Cubie A7A | [Local](docs/articles/hackster_a733_vip9000_npu_etnaviv_teflon.md) |
 | **Blog 7** | **Inside an Edge AI Chip: NN Cores, Shaders, and Why You Need Both** — *Plain-English guide to NN MAC arrays, 256-thread PPU shaders, and best-use workload mapping across NPU, ISP, VE, CPU & RISC-V.* | Cubie A7A | [Local](docs/articles/part6_a733_npu_nn_vs_shaders_best_uses.md) |
-| **Blog 8** | **Freeing the Allwinner A733 NPU on Mainline Linux 7.1: The 8 Real-World Problems We Solved** — *T527 vs. A733 `.nb` breaks, VIPLite drift, `0x03600000` clocks/resets, PDMODE `MODE4_K` + `0xffffff7f` flush, Frigate/YOLO `TP_ENGINE=0`, `HW_V83` scales & strides.* | Cubie A7A | [Local](docs/articles/part7_a733_npu_silicon_debugging_problems_solved.md) |
+| **Blog 8** | **Freeing the Allwinner A733 3.0 TOPS NPU on Mainline Linux 7.1: 203 FPS MobileNetV1 & the 10 Driver and Software Bugs We Solved** — *`SYSCTRL 0x03000008` VIP SRAM ownership, `MODE1_K` PDMODE, `1008 MHz` clocks, `HW_V83` 192-byte extended descriptors, 6.3× cached NEON `TP_ENGINE=0` transpose, PPU shaders & V4L2 PRIME.* | Cubie A7A | [Local](docs/articles/part7_a733_npu_silicon_debugging_problems_solved.md) |
 
 ---
 
