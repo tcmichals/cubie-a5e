@@ -1,0 +1,176 @@
+From: Tim Michals <tcmichals@gmail.com>
+Subject: [PATCH 4/4] etnaviv/teflon: stage TP_ENGINE=0 fallback through cached RAM with NEON 8x8 transpose
+
+When TP_ENGINE == 0, etna_ml_execute_operation_tp_cpu() previously did
+strided 1-byte reads/writes directly on uncached ETNA_BO_WC buffers,
+stalling the memory bus on every byte. Stage via linear memcpy into
+cached RAM and run an AArch64 NEON 8x8 transpose before writing back
+with linear write-combining bursts.
+
+---
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml_tp.c	2026-11-30 19:10:44.505421792 -0600
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml_tp.c	2026-11-30 19:10:44.521486544 -0600
+@@ -11,6 +11,9 @@
+ #include "etnaviv_emit.h"
+ #include "etnaviv_ml.h"
+ #include "etnaviv_ml_tp.h"
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
+ 
+ #define DIMS3(w, h, c) (input_width == w && input_height == h && input_channels == c)
+ #define FIELD(field, bits) uint32_t field : bits;
+@@ -1467,6 +1470,60 @@
+    etna_set_state(stream, VIVS_PS_UNK10A4, parallel ? idx + 1 : 0x0);
+ }
+ 
++static void
++transpose_2d_u8(const uint8_t *src, uint8_t *dst, unsigned rows, unsigned cols)
++{
++   /* Transpose rows x cols -> cols x rows in cached RAM */
++   unsigned r = 0;
++#if defined(__aarch64__)
++   for (; r + 8 <= rows; r += 8) {
++      unsigned c = 0;
++      for (; c + 8 <= cols; c += 8) {
++         uint8x8_t r0 = vld1_u8(src + (r + 0) * cols + c);
++         uint8x8_t r1 = vld1_u8(src + (r + 1) * cols + c);
++         uint8x8_t r2 = vld1_u8(src + (r + 2) * cols + c);
++         uint8x8_t r3 = vld1_u8(src + (r + 3) * cols + c);
++         uint8x8_t r4 = vld1_u8(src + (r + 4) * cols + c);
++         uint8x8_t r5 = vld1_u8(src + (r + 5) * cols + c);
++         uint8x8_t r6 = vld1_u8(src + (r + 6) * cols + c);
++         uint8x8_t r7 = vld1_u8(src + (r + 7) * cols + c);
++
++         uint8x8x2_t t0 = vtrn_u8(r0, r1);
++         uint8x8x2_t t1 = vtrn_u8(r2, r3);
++         uint8x8x2_t t2 = vtrn_u8(r4, r5);
++         uint8x8x2_t t3 = vtrn_u8(r6, r7);
++
++         uint16x4x2_t u0 = vtrn_u16(vreinterpret_u16_u8(t0.val[0]), vreinterpret_u16_u8(t1.val[0]));
++         uint16x4x2_t u1 = vtrn_u16(vreinterpret_u16_u8(t0.val[1]), vreinterpret_u16_u8(t1.val[1]));
++         uint16x4x2_t u2 = vtrn_u16(vreinterpret_u16_u8(t2.val[0]), vreinterpret_u16_u8(t3.val[0]));
++         uint16x4x2_t u3 = vtrn_u16(vreinterpret_u16_u8(t2.val[1]), vreinterpret_u16_u8(t3.val[1]));
++
++         uint32x2x2_t v0 = vtrn_u32(vreinterpret_u32_u16(u0.val[0]), vreinterpret_u32_u16(u2.val[0]));
++         uint32x2x2_t v1 = vtrn_u32(vreinterpret_u32_u16(u1.val[0]), vreinterpret_u32_u16(u3.val[0]));
++         uint32x2x2_t v2 = vtrn_u32(vreinterpret_u32_u16(u0.val[1]), vreinterpret_u32_u16(u2.val[1]));
++         uint32x2x2_t v3 = vtrn_u32(vreinterpret_u32_u16(u1.val[1]), vreinterpret_u32_u16(u3.val[1]));
++
++         vst1_u8(dst + (c + 0) * rows + r, vreinterpret_u8_u32(v0.val[0]));
++         vst1_u8(dst + (c + 1) * rows + r, vreinterpret_u8_u32(v1.val[0]));
++         vst1_u8(dst + (c + 2) * rows + r, vreinterpret_u8_u32(v2.val[0]));
++         vst1_u8(dst + (c + 3) * rows + r, vreinterpret_u8_u32(v3.val[0]));
++         vst1_u8(dst + (c + 4) * rows + r, vreinterpret_u8_u32(v0.val[1]));
++         vst1_u8(dst + (c + 5) * rows + r, vreinterpret_u8_u32(v1.val[1]));
++         vst1_u8(dst + (c + 6) * rows + r, vreinterpret_u8_u32(v2.val[1]));
++         vst1_u8(dst + (c + 7) * rows + r, vreinterpret_u8_u32(v3.val[1]));
++      }
++      for (; c < cols; c++) {
++         for (unsigned rr = 0; rr < 8; rr++)
++            dst[c * rows + r + rr] = src[(r + rr) * cols + c];
++      }
++   }
++#endif
++   for (; r < rows; r++) {
++      for (unsigned c = 0; c < cols; c++)
++         dst[c * rows + r] = src[r * cols + c];
++   }
++}
++
+ void
+ etna_ml_execute_operation_tp_cpu(struct pipe_context *pctx,
+                                  struct etna_vip_instruction *operation)
+@@ -1479,38 +1536,33 @@
+    unsigned out_size = operation->tp_cpu.output_width *
+                        operation->tp_cpu.output_height *
+                        operation->tp_cpu.output_channels;
+-   const uint8_t *src = pipe_buffer_map_range(pctx, operation->input,
+-                                              operation->input_offset, in_size,
+-                                              PIPE_MAP_READ, &src_xfer);
+-   uint8_t *dst = pipe_buffer_map_range(pctx, operation->output,
+-                                        operation->output_offset, out_size,
+-                                        PIPE_MAP_WRITE, &dst_xfer);
++   const uint8_t *src_wc = pipe_buffer_map_range(pctx, operation->input,
++                                                 operation->input_offset, in_size,
++                                                 PIPE_MAP_READ, &src_xfer);
++   uint8_t *dst_wc = pipe_buffer_map_range(pctx, operation->output,
++                                           operation->output_offset, out_size,
++                                           PIPE_MAP_WRITE, &dst_xfer);
++   assert(src_wc && dst_wc);
++
++   /* Stage uncached ETNA_BO_WC buffers through cached RAM with linear bursts */
++   uint8_t *src = malloc(in_size);
++   uint8_t *dst = malloc(out_size);
+    assert(src && dst);
++   memcpy(src, src_wc, in_size);
+ 
+    unsigned W = operation->tp_cpu.input_width;
+    unsigned H = operation->tp_cpu.input_height;
+    unsigned C = operation->tp_cpu.input_channels;
++   unsigned N = W * H;
+ 
+    switch (operation->tp_type) {
+    case ETNA_ML_TP_TRANSPOSE:
+-      /* NHWC [W][H][C] -> NCHW [C][W][H] */
+-      for (unsigned c = 0; c < C; c++) {
+-         for (unsigned w = 0; w < W; w++) {
+-            for (unsigned h = 0; h < H; h++) {
+-               dst[c * W * H + w * H + h] = src[w * H * C + h * C + c];
+-            }
+-         }
+-      }
++      /* NHWC [N][C] -> NCHW [C][N] */
++      transpose_2d_u8(src, dst, N, C);
+       break;
+    case ETNA_ML_TP_DETRANSPOSE:
+-      /* NCHW [C][W][H] -> NHWC [W][H][C] */
+-      for (unsigned c = 0; c < C; c++) {
+-         for (unsigned w = 0; w < W; w++) {
+-            for (unsigned h = 0; h < H; h++) {
+-               dst[w * H * C + h * C + c] = src[c * W * H + w * H + h];
+-            }
+-         }
+-      }
++      /* NCHW [C][N] -> NHWC [N][C] */
++      transpose_2d_u8(src, dst, C, N);
+       break;
+    case ETNA_ML_TP_RESHUFFLE: {
+       unsigned S = operation->tp_cpu.stride;
+@@ -1532,14 +1584,20 @@
+          for (unsigned dw = 0; dw < S; dw++) {
+             for (unsigned dh = 0; dh < S; dh++) {
+                unsigned out_c = c * S * S + dw * S + dh;
++               uint8_t *dst_plane = dst + out_c * out_W * out_H;
++               const uint8_t *src_plane = src + c * W * H;
+                for (unsigned ow = 0; ow < out_W; ow++) {
++                  int iw = (int)(ow * S + dw) - pad_w;
++                  uint8_t *dst_row = dst_plane + ow * out_H;
++                  if (iw < 0 || iw >= (int)W) {
++                     memset(dst_row, operation->tp_cpu.input_zero_point, out_H);
++                     continue;
++                  }
++                  const uint8_t *src_row = src_plane + (unsigned)iw * H;
+                   for (unsigned oh = 0; oh < out_H; oh++) {
+-                     int iw = (int)(ow * S + dw) - pad_w;
+                      int ih = (int)(oh * S + dh) - pad_h;
+-                     uint8_t val = operation->tp_cpu.input_zero_point;
+-                     if (iw >= 0 && iw < (int)W && ih >= 0 && ih < (int)H)
+-                        val = src[c * W * H + (unsigned)iw * H + (unsigned)ih];
+-                     dst[out_c * out_W * out_H + ow * out_H + oh] = val;
++                     dst_row[oh] = (ih >= 0 && ih < (int)H) ?
++                        src_row[(unsigned)ih] : operation->tp_cpu.input_zero_point;
+                   }
+                }
+             }
+@@ -1551,6 +1609,10 @@
+       UNREACHABLE("Unsupported CPU TP fallback operation");
+    }
+ 
++   memcpy(dst_wc, dst, out_size);
++   free(dst);
++   free(src);
++
+    pipe_buffer_unmap(pctx, dst_xfer);
+    pipe_buffer_unmap(pctx, src_xfer);
+ }

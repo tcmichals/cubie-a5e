@@ -166,11 +166,11 @@ Booting Radxa's stock Bullseye 5.15 image (`5.15.147-21-a733`) and running `v3/l
 * **`SYSCTRL 0x03000008` bit 1 (`0x00000002`)** switches the A733's **512 KB shared VIP SRAM** between CPU/E902 (`1`, hardware reset default) and the NPU (`0`).
 * Vendor `boot0`/5.15 cleared `0x03000008 = 0x0`; mainline U-Boot + Linux 7.1 left it at `0x2`, stealing VIP SRAM away from the NN engine (while PPU shaders still passed because they don't use VIP SRAM).
 * **Live bidirectional proof**: writing `0x03000008 = 0x2` on working Bullseye 5.15 immediately hung `lenet.nb`; restoring `0x0` immediately fixed it. Clearing bit 1 in `drivers/soc/sunxi/sunxi_sram.c` (`allwinner,sun60i-a733-system-control`) immediately made **all 6 built-in `/usr/bin/npu-smoke-test` models pass 100% bit-exact (`max_diff = 0`, `Cosine = 1.000000`) on cold boot!**
-* Finally, adding `0003-etnaviv-teflon-hw-v83-ext-cmd-and-nn-config.patch` (192-byte extended NN descriptor + `0x3930 = 0x0493e040`, `0x3968 = 0x00451440`, `0x10a0 = va_nn | 1`) eliminated all large-tile `1×1`/stride-2 hangs:
-  * **Full MobileNetV1 (`224×224`, 4.1 MB)**: **`10.26 ms`** (nearly **2× faster than dual Cortex-A76 CPU** at `19.27 ms`), **`Cosine = 0.999958`**, 994/1001 exact, zero hangs.
-  * **Full MobileNetV2 (`224×224`, 3.5 MB)**: **`17.33 ms`**, `Cosine = 0.9818`, 73 NPU IRQs, zero hangs.
-  * **Full InceptionV1 (`224×224`, 6.5 MB)**: **`Cosine = 0.999612`**, 217 NPU IRQs, zero hangs.
-  * **Single-layer MobileNetV2 ops** (`000`, `002`, `010`): **100% bit-exact** (`401,408/401,408`, `200,704/200,704`, `451,584/451,584`, `Cosine = 1.000000`).
+* Finally, adding `0003-etnaviv-teflon-hw-v83-ext-cmd-and-nn-config.patch` (192-byte extended NN descriptor + `0x3930 = 0x0493e040`, `0x3968 = 0x00451440`, `0x10a0 = va_nn | 1`) eliminated all large-tile `1×1`/stride-2 hangs, and `0004-etnaviv-teflon-fast-cached-neon-tp-cpu.patch` fixed the uncached `ETNA_BO_WC` byte-strided `TP_ENGINE=0` transpose via cached RAM + AArch64 NEON 8×8 `vtrn`:
+  * **Full MobileNetV1 (`224×224`, 4.1 MB)**: **`4.92 ms` (`203 FPS`)** @ 840 MHz (`5.69 ms` @ 420 MHz, vs `19–42 ms` CPU), **`Cosine = 0.999958`**, 994/1001 exact, zero hangs.
+  * **Full MobileNetV2 (`224×224`, 3.5 MB)**: **`5.37 ms` (`186 FPS`)** @ 840 MHz (`5.98 ms` @ 420 MHz, **3.3× faster than Cortex-A76 CPU**), 73 NPU IRQs, zero hangs.
+  * **Full InceptionV1 (`224×224`, 6.5 MB)**: **`18.66 ms` (`53.6 FPS`)** (down from `118.4 ms`, **2× faster than CPU**), **`Cosine = 0.999624`**, 217 NPU IRQs, zero hangs.
+  * **Single-layer MobileNetV2 ops** (`000`, `002`, `010`): **100% bit-exact** (`401,408/401,408`, `200,704/200,704` in `1.42 ms`, `451,584/451,584` in `1.65 ms`, `Cosine = 1.000000`).
 
 ---
 
@@ -181,6 +181,7 @@ Booting Radxa's stock Bullseye 5.15 image (`5.15.147-21-a733`) and running `v3/l
   * [`0001-etnaviv-hwdb-add-allwinner-npu-feature-database.patch`](../../project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0001-etnaviv-hwdb-add-allwinner-npu-feature-database.patch)
   * [`0002-etnaviv-teflon-add-hw-v83-and-no-tp-support.patch`](../../project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0002-etnaviv-teflon-add-hw-v83-and-no-tp-support.patch)
   * [`0003-etnaviv-teflon-hw-v83-ext-cmd-and-nn-config.patch`](../../project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0003-etnaviv-teflon-hw-v83-ext-cmd-and-nn-config.patch)
+  * [`0004-etnaviv-teflon-fast-cached-neon-tp-cpu.patch`](../../project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/0004-etnaviv-teflon-fast-cached-neon-tp-cpu.patch)
   * [`npu_ppu_compute_test.c`](../../project-cubie-a5e/board/radxa/cubie_a7a/src/npu_ppu_compute_test.c)
 * **Companion Guides**:
   * [Part 6: NN Cores, Shaders & Best Uses on the Allwinner A733](part6_a733_npu_nn_vs_shaders_best_uses.md)
