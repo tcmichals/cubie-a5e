@@ -1,4 +1,4 @@
-# Freeing the Allwinner A733 3.0 TOPS NPU on Mainline Linux 7.1: 203 FPS MobileNetV1 & the 10 Silicon Bugs We Solved
+# Freeing the Allwinner A733 3.0 TOPS NPU on Mainline Linux 7.1: 203 FPS MobileNetV1 & the 10 Driver and Software Bugs We Solved
 
 **By Tim Michals**  
 *Embedded Linux, Edge AI & Robotics Engineering Blog*
@@ -27,7 +27,7 @@ We brought up the Allwinner A733 NPU from scratch on **mainline Linux `7.1.0 PRE
 | **Vivante PPU Compute Shader (`npu-ppu-test`)** | **0.073 ms** | **13,700/s** | **5/5 bit-exact** IEEE-754 float32 |
 | **Zero-Copy V4L2 `/dev/video0` → PRIME → NPU** | **0.803 ms** | **1,245/s** | **Bit-exact**, zero CPU frame copies |
 
-Here are the **10 concrete silicon and driver bugs we hunted down and solved**, why each happens in hardware, and where to grab every patch.
+Here are the **10 concrete driver, bring-up, and Mesa software bugs we hunted down and solved**, how each interacts with the A733 hardware, and where to grab every patch.
 
 ---
 
