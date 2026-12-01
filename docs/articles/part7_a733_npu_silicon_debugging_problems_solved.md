@@ -15,7 +15,7 @@ Spend ten minutes browsing the **Radxa Forums**, **Armbian Forums**, or **GitHub
 
 We brought up the Allwinner A733 NPU from scratch on **mainline Linux `7.1.0 PREEMPT_RT` (`drivers/gpu/drm/etnaviv`) + Mesa 26.1.7 Teflon** on live Radxa Cubie A7A silicon — **with zero proprietary VIPLite/Acuity blobs and zero GPU hangs**.
 
-### Headline Live Silicon Results (`Linux 7.1.0`, `840 MHz`, Zero Vendor Blobs)
+### Headline Live Silicon Results (`Linux 7.1.0`, `1008 MHz`, Zero Vendor Blobs)
 
 | Workload | Mainline NPU (Teflon / `etnaviv`) | Throughput | Accuracy vs. TFLite CPU |
 | :--- | :---: | :---: | :--- |
@@ -53,7 +53,7 @@ Comparing it to T527 (`0x9003`, `cid 0x10000016`) explains why `.nb` binaries ca
 
 ---
 
-## Problem 3: `0x03600000` Bus Hangs (4 Clocks, 4 Resets, `PD_NPU` & `840 MHz`)
+## Problem 3: `0x03600000` Bus Hangs (4 Clocks, 4 Resets, `PD_NPU` & `1008 MHz`)
 
 **The Problem:** Reading `0x03600000` hangs the A733 bus unless every piece of its power/clock/reset hierarchy is active:
 1. PCK-600 power domain **`PD_NPU` (domain 4)** and AXP8191 **`dcdc2` (`800 mV`)** must be on.
@@ -61,7 +61,7 @@ Comparing it to T527 (`0x9003`, `cid 0x10000016`) explains why `.nb` binaries ca
 3. DMA stalls silently if **`CLK_MBUS_NPU`** (`0x05e0` bit 18, `600 MHz`) isn't enabled.
 4. A733 splits NPU resets across **4 separate bits** in `0x0b04` (`CORE` bit 16, `AXI` bit 17, `AHB` bit 18, `SRAM` bit 19), whereas mainline `etnaviv` only fetched one reset line.
 
-**The Fix:** Parented `bus_npu_clk` to `ahb_npu_clk` in `ccu-sun60i-a733.c`, switched `etnaviv_gpu_platform_probe()` to `devm_reset_control_array_get_optional_exclusive()`, and configured `npu@3600000` at **`840 MHz`** (`PLL_NPU`, verified stable at `800 mV` with `GIC_SPI 65` firing cleanly).
+**The Fix:** Parented `bus_npu_clk` to `ahb_npu_clk` in `ccu-sun60i-a733.c`, switched `etnaviv_gpu_platform_probe()` to `devm_reset_control_array_get_optional_exclusive()`, and configured `npu@3600000` at **`1008 MHz`** (`PLL_NPU`, matching stock Radxa Bullseye 5.15, verified stable at `800 mV` / `42.5 °C` with `GIC_SPI 65` firing cleanly).
 
 ---
 
