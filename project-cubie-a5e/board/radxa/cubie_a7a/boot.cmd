@@ -3,7 +3,7 @@
 # Supports Raspberry Pi-style config.txt & standard uEnv.txt
 # ==============================================================================
 
-echo "=== Initializing Radxa Cubie A7A Dynamic Boot Sequence ==="
+echo "=== Initializing Radxa A733 Unified Dynamic Boot Sequence ==="
 
 setenv bootargs "console=ttyS0,115200 root=/dev/mmcblk0p2 rootwait rw panic=10 loglevel=8 clk_ignore_unused fw_devlink=permissive"
 
@@ -13,7 +13,15 @@ if test -z "${fdt_addr_r}";        then setenv fdt_addr_r        0x4fa00000; fi
 if test -z "${fdtoverlay_addr_r}"; then setenv fdtoverlay_addr_r 0x4fe00000; fi
 if test -z "${ramdisk_addr_r}";    then setenv ramdisk_addr_r    0x4ff00000; fi
 
-setenv base_dtb sun60i-a733-cubie-a7a.dtb
+# Auto-select board DTB from Radxa A733 U-Boot's GPADC/GPIO-detected ${fdtfile}
+echo ">>> U-Boot detected fdtfile: ${fdtfile}"
+if test "${fdtfile}" = "allwinner/sun60i-a733-cubie-a7z.dtb"; then
+    setenv base_dtb sun60i-a733-cubie-a7z.dtb
+elif test "${fdtfile}" = "allwinner/sun60i-a733-cubie-a7a.dtb"; then
+    setenv base_dtb sun60i-a733-cubie-a7a.dtb
+else
+    setenv base_dtb sun60i-a733-cubie-a7a.dtb
+fi
 setenv overlays ""
 
 # Ground-truth dump of CCU interconnect/USB gate state left by the boot chain

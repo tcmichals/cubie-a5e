@@ -4,6 +4,7 @@ This is the **single centralized source of truth** for all tasks, hardware bring
 
 * **Target Hardware 1**: **Radxa Cubie A5E** (Allwinner A527 / T527)
 * **Target Hardware 2**: **Radxa Cubie A7A** (Allwinner A733)
+* **Target Hardware 3**: **Radxa Cubie A7Z v2** (Allwinner A733 — unified A733 image with A7A)
 
 > **Rule**: Do NOT create secondary `TODO.md`, `TODO_*.md`, or nested tracking files in subdirectories. All tasks must be recorded and updated in this root document.
 
@@ -1408,3 +1409,28 @@ The encoder cannot merge before Bootlin's cedrus encoder base does.
    needs the `/etc/wpa_supplicant.conf` fix redone after a reflash).
 5. An IMX415 or IMX219 module for a vendor ISP reference (registers while streaming + video).
 
+
+---
+
+# Part IV: Radxa Cubie A7Z v2 (Allwinner A733 — Unified Image)
+
+Target: Single unified A733 SD card image (`bld.a7a/images/sdcard.img`, `linux-cubie` branch `a7a_remoteproc_camera_usb`) auto-selecting `sun60i-a733-cubie-a7a.dtb` or `sun60i-a733-cubie-a7z.dtb` via Radxa U-Boot `${fdtfile}`.
+
+## 1. Unified A733 Bring-Up & First Boot (Started 2026-12-04)
+
+- [x] **A7Z v2.00 Schematic & Hardware Audit**: Downloaded `radxa_cubie_a7z_schematic_v2.00.pdf` (and `.txt`) to `../vendor-a733-reference/schematics/`. Verified AXP318-WBBGA (`x-powers,axp8191` @ `s_twi0 0x36`), USB1 Wi-Fi 6/BT (`PM0`/`PM1`), user LED (`PM2`), `USB0-DRVVBUS` (`PL2`, leaving `PM5` free for 40-pin GPIO), no Ethernet, and dual 4-lane MIPI CSI-2 (`MCSIB`/`i2c3` + `MCSIA`/`i2c4`).
+- [x] **Shared `sun60i-a733.dtsi` Refactoring**: Extracted common A733 SoC nodes from `sun60i-a733-cubie-a7a.dts` into `sun60i-a733.dtsi` with verified A7A DTB semantic parity; updated `sun60i-a733-cubie-a7z.dts` for v2.00.
+- [x] **Unified Multi-DTB Build & Boot Script**: Updated `cubie_a7a_defconfig`, `genimage.cfg`, and `boot.cmd` (`${fdtfile}` auto-selection). Built and verified `bld.a7a/images/sdcard.img` (592 MiB) containing both DTBs + `FIT-NO-SCP` bootloader.
+- [ ] **First Silicon Boot on A7Z v2**: Flash `bld.a7a/images/sdcard.img`, verify U-Boot `${fdtfile}` auto-selects `sun60i-a733-cubie-a7z.dtb`, confirm `ttyS0`, `mmc0`, `PM2` LED, AXP318/AXP8191 DVFS, THS 5 sensors, USB1 AIC8800 Wi-Fi 6 + DHCP, E902 `remoteproc`, 3.0 TOPS NPU (`npu-smoke-test` + Teflon), and Cedrus H.264/H.265.
+- [ ] **LPDDR4/4X & Thermal Profiling**: Benchmark NPU/CPU performance vs. A7A (LPDDR5) and measure compact-PCB thermals under sustained load.
+
+## 2. Dual Camera (2× Radxa Camera 13M 214 / IMX214) → ISP 602 → NPU + Video Encoding
+
+- [ ] **Sensor Bring-Up (`CONFIG_VIDEO_IMX214`)**: Wire dual 4-lane MIPI CSI-2 overlays/DT nodes for **2× Radxa Camera 13M 214 (Sony IMX214)** on CSI-R (`MCSIB` / `i2c3` / `MCSI-MCLK` / `MCSI-RST-R` / `MCSI-STBY-R`) and CSI-L (`MCSIA` / `i2c4` / `MCSI-MCLK2` / `MCSI-RST-L` / `MCSI-STBY-L`).
+- [ ] **Dual-Stream Hardware ISP 602 (`sun60i-isp` + `libcamera`)**: Bring up `dphy0`/`mipi0` (`MCSIA`) alongside `dphy1`/`mipi1` (`MCSIB`) and verify concurrent capture through `sun60i-isp` + `libcamera` (noting 3264-px online ISP width limit for 1080p/binned in-line vs. 13 MP offline).
+- [ ] **Zero-Copy Vision & Encoding Pipeline**: Validate live dual-camera ISP → **3.0 TOPS NPU (`etnaviv` + Mesa Teflon via `dma-buf` PRIME)** + **Cedrus H.264/H.265 hardware video encoding**.
+
+## 3. Storage & Expansion (Post-Vision Milestones)
+
+- [ ] **Allwinner A733 UFS Host/PHY Glue Driver (`0x04520000`)**: Implement mainline `ufshcd` platform glue + PHY + DT node; migrate OS rootfs to UFS and dedicate microSD exclusively to segmented/power-loss-safe video recording.
+- [ ] **PCIe Gen 3 (1-Lane FPC)**: Mainline DesignWare PCIe glue (`pcie@6000000`) + Cadence combo PHY (`0x06C00000`) bring-up (verify `PD20`/`PD21`/`PD22` + `PCIE_PWR_EN` on A7Z v2 schematic and USB3/PCIe combo-PHY sharing).

@@ -6,7 +6,7 @@
 [![Wi-Fi 6](https://img.shields.io/badge/Wireless-AIC8800_Wi--Fi_6-teal.svg)](docs/common/WIFI_AIC8800_GUIDE.md)
 [![Upstream Status](https://img.shields.io/badge/Submissions-v3_sent%2C_v4_in_progress-blue.svg)](upstream-remoteproc/)
 
-Mainline Linux 7.1 (`PREEMPT_RT`) bring-up, Buildroot images, co-processor firmware, and upstreamable drivers for the **Radxa Cubie A5E** (Allwinner A527/T527) and **Radxa Cubie A7A** (Allwinner A733), replacing vendor Linux 5.10/5.15 BSP blobs with mainline-ready drivers.
+Mainline Linux 7.1 (`PREEMPT_RT`) bring-up, Buildroot images, co-processor firmware, and upstreamable drivers for the **Radxa Cubie A5E** (Allwinner A527/T527) and **Radxa Cubie A7A / A7Z v2** (Allwinner A733), replacing vendor Linux 5.10/5.15 BSP blobs with mainline-ready drivers.
 
 This platform stack powers [AbstractX](https://github.com/tcmichals/AbstractX). Contributors and AI assistants: start with [AGENTS.md](AGENTS.md) and [TODO.md](TODO.md).
 
@@ -16,18 +16,19 @@ This platform stack powers [AbstractX](https://github.com/tcmichals/AbstractX). 
 
 ### Subsystem Readiness
 
-| Subsystem | Cubie A5E (A527 / T527) | Cubie A7A (A733) |
+| Subsystem | Cubie A5E (A527 / T527) | Cubie A7A & A7Z v2 (A733 Unified Image) |
 | :--- | :--- | :--- |
-| **Boot & Kernel** | Mainline Linux 7.1 `PREEMPT_RT` (U-Boot + TF-A BL31) | Mainline Linux 7.1 `PREEMPT_RT` on **stock** vendor BL31 (no SCP needed; [rebuild guide §6](docs/platforms/CUBIE_A7A_E902_REBUILD_GUIDE.md)) |
+| **Boot & Kernel** | Mainline Linux 7.1 `PREEMPT_RT` (U-Boot + TF-A BL31) | Mainline Linux 7.1 `PREEMPT_RT` on **stock** vendor BL31 (no SCP needed; [rebuild guide §6](docs/platforms/CUBIE_A7A_E902_REBUILD_GUIDE.md)); single unified `sdcard.img` auto-selects `sun60i-a733-cubie-a7a.dtb` or `sun60i-a733-cubie-a7z.dtb` via U-Boot `${fdtfile}` |
 | **RISC-V Co-Processor** | **XuanTie E906**: `remoteproc` + `sun55i-msgbox`, `trace0`, crash capture (`0xDEADF00D`), VirtIO RPMsg & UIO IPC (DRAM + SRAM A3) | **XuanTie E902**: `remoteproc` + 2-bank `sun55i-msgbox` (`rproc@54000` in SRAM A2: `ping_rpmsg` **82.5 µs** avg / **132.0 µs** max; `stress_rpmsg` **20k/20k** 0 drops, **25,474 msgs/s**), `trace0`, 192 KB SRAM A2 (`0x40004000`), 11 ELFs incl. `testFreeRTOS` |
 | **Thermal (THS) & CPUFreq** | `sun8i_thermal` (`ths0`/`ths1`: `cpu0`, `cpu4`, `gpu`, `ddr`, ~41–42 °C idle; **87 °C** under 4-core load without fan). No cpufreq yet ([heatsink plan](docs/platforms/CUBIE_A5E_HEATSINK.md)) | `sun8i_thermal` 5 sensors (`cpu-big`, `ddr`, `npu`, `cpu-little`, `gpu`, ~29–39 °C idle); `ccu-sun60i-a733-cpu` + **AXP8191 DVFS** (`416–1794 MHz` little / `416–2002 MHz` big, `800–1050 mV`) + passive cooling (70/90 °C) |
-| **Camera, ISP & VPU** | Pending (OV5647 MIPI CSI-2 + ISP 602 backport) | **OV5647 1080p30** (`sun6i-mipi-csi2` → `sun6i-csi` → **Hardware ISP 602** `sun60i-isp` + `libcamera` pipeline/IPA) → **zero-copy Cedrus H.264 & H.265** (`v4l2-compliance` 49/49) |
+| **Camera, ISP & VPU** | Pending (OV5647 MIPI CSI-2 + ISP 602 backport) | **A7A**: **OV5647 1080p30** (`sun6i-mipi-csi2` → `sun6i-csi` → **Hardware ISP 602** `sun60i-isp` + `libcamera`) → **zero-copy Cedrus H.264 & H.265** (`v4l2-compliance` 49/49) + NPU `dma-buf` PRIME. **A7Z v2 (planned)**: **2× Radxa Camera 13M 214 (IMX214)** dual-camera → ISP 602 → NPU + H.264/H.265 video encoding |
 | **Wi-Fi 6 (AIC8800D80)** | **SDIO**: `aic8800-rfcv3` (`aic8800_bsp` + `aic8800_fdrv`) | **USB**: `aic8800-rfcv3` + `aic_load_fw` (`a69c:8d80` → `8d81`), 5 GHz Wi-Fi 6 (`80 MHz`) + DHCP verified |
 | **USB, Ethernet & LEDs** | USB, Ethernet, standard DT peripherals | USB 2.0 High-Speed + FE1.1S hub; active-low green LED (`PJ26`); `WDT_SRST_REG` reset; GMAC210 TX DMA fix pending |
 | **Audio DSP / NPU** | Cadence HiFi4 DSP (`dsp-hifi4/`) + **2.0 TOPS NPU (`VIP9000Nano-SI+` `0x9003`, 6 NN + 2 TP + 1 PPU)** on shared mainline `etnaviv` + Mesa Teflon stack | **3.0 TOPS NPU (`npu@3600000`, `VIP9000Nano-DI` `0x9202`, `HW_V83`, 8 NN + 0 TP + 1 PPU @ `1008 MHz`)**: mainline `etnaviv` DRM + Mesa 26.1.7 Teflon **fully working** (0 hangs, `42.5 °C`): **6/6 `npu-smoke-test` 100% bit-exact** (`0.099–0.141 ms`), **65/65 `MobileNetV2` layers PASS**, `MobileNetV1` **4.92 ms (203 FPS)** (`Cosine 0.999958`), `MobileNetV2` **5.37 ms (186 FPS)**, `InceptionV1` **18.66 ms (53.6 FPS)** (`Cosine 0.9996`), **PPU shader** (`0.073 ms`, 5/5 bit-exact), and **V4L2/CMA `dma-buf` PRIME → NPU** (`0.803 ms`, zero-copy) |
 
 ### Next Priorities
 
+- **Cubie A7Z v2 (In Progress)**: First-boot hardware validation on the unified A733 image (`sun60i-a733.dtsi` + `sun60i-a733-cubie-a7z.dtb`, AXP318/AXP8191 DVFS, USB1 Wi-Fi 6, THS, E902); full end-to-end **2× Radxa Camera 13M 214 (Sony IMX214)** dual 4-lane MIPI CSI-2 (`MCSIB`/`i2c3` + `MCSIA`/`i2c4`) → **Hardware ISP 602 (`sun60i-isp` + `libcamera`)** → **3.0 TOPS NPU (`etnaviv` + Mesa Teflon)** + **zero-copy Cedrus H.264/H.265 video encoding**; followed by **Allwinner A733 UFS (`0x04520000`) `ufshcd` glue/PHY driver** (OS on UFS, microSD dedicated to streaming/recorded video), **PCIe Gen 3 (1-lane FPC)** bring-up, and LPDDR4X thermal profiling.
 - **Cubie A7A**: Upstream `sunxi_sram` + `etnaviv` GC9000 + Mesa 26.1.7 Teflon `HW_V83` patches; root-cause 1-second Linux-side RPMsg stall & `stress_rpmsg` drops ([TODO.md §2](TODO.md)); add `sun50i-cpufreq-nvmem` multi-bin (`vfXXXX`) selection; fix GMAC210 TX DMA timeout; build A733 BL31 from source; upstream `sun60i-isp` RFC to `linux-media`.
 - **Cubie A5E**: Port v4 remoteproc/msgbox fixes to `cubie-linux-7.1`, run full v4 board sweep + KUnit, and submit v4; re-test `aic8800-rfcv3` SDIO on board; add CPU CCU/OPP/cooling; bring up OV5647 + backport ISP 602.
 
@@ -36,9 +37,11 @@ This platform stack powers [AbstractX](https://github.com/tcmichals/AbstractX). 
 
 ---
 
-## 📷 A7A Camera, Hardware ISP 602 & Zero-Copy Video Encoding
+## 📷 A733 Camera, Hardware ISP 602 & Zero-Copy Video Encoding
 
-OV5647 1080p30 runs end-to-end on mainline `sun6i-mipi-csi2` → `sun6i-csi` → **Hardware ISP 602 (`sun60i-isp`)** (in-line ISP, CSI DMA0 NV12, `params`/`stats` metadata nodes) with a dedicated `rkisp1`-style `libcamera` `sun60i-isp` pipeline handler and IPA (Software ISP removed).
+On **Cubie A7A**, OV5647 1080p30 runs end-to-end on mainline `sun6i-mipi-csi2` → `sun6i-csi` → **Hardware ISP 602 (`sun60i-isp`)** (in-line ISP, CSI DMA0 NV12, `params`/`stats` metadata nodes) with a dedicated `rkisp1`-style `libcamera` `sun60i-isp` pipeline handler and IPA (Software ISP removed).
+
+On **Cubie A7Z v2**, dual-camera bring-up targets **2× Radxa Camera 13M 214 (Sony IMX214)** across both 4-lane MIPI CSI-2 ports (`MCSIB`/`i2c3` + `MCSIA`/`i2c4`), running the full zero-copy pipeline: **MIPI CSI-2 → Hardware ISP 602 (`sun60i-isp` + `libcamera`) → 3.0 TOPS NPU (`etnaviv` + Mesa Teflon via `dma-buf` PRIME) + Cedrus H.264/H.265 hardware video encoding**.
 
 | Pipeline / Benchmark | Result | CPU Load | Notes |
 | :--- | :--- | :--- | :--- |
@@ -98,17 +101,20 @@ Both boards report CPU, GPU, and DRAM temperatures through mainline `sun8i_therm
 
 ## 🛠️ Hardware Platform Comparison
 
-| Hardware Feature | Radxa Cubie A5E | Radxa Cubie A7A |
-| :--- | :--- | :--- |
-| **SoC** | Allwinner A527 / T527 | Allwinner A733 |
-| **Host CPU** | 8× Cortex-A55 @ 1.8 GHz | 4× Cortex-A76 + 4× Cortex-A55 |
-| **Co-Processor** | XuanTie E906 (RV32IMAC, 32 GPRs) + HiFi4 DSP | XuanTie E902 (RV32EMC, 16 GPRs) |
-| **Co-Proc Memory** | SRAM A3 (32 KB) + DSP RAM (64 KB) | System SRAM A2 (192 KB usable at `0x40004000`; first 16 KB CPUS-only) |
-| **System RAM** | 2 GiB / 4 GiB LPDDR4X | 4 GiB / 6 GiB LPDDR5 |
-| **Wi-Fi 6 / BT** | AIC8800D80 (SDIO) | AIC8800D80 (USB `a69c:8d80` → `8d81`) |
-| **Base DTB** | `sun55i-a527-cubie-a5e.dtb` | `sun60i-a733-cubie-a7a.dtb` |
+| Hardware Feature | Radxa Cubie A5E | Radxa Cubie A7A | Radxa Cubie A7Z v2 *(Bring-Up)* |
+| :--- | :--- | :--- | :--- |
+| **SoC** | Allwinner A527 / T527 | Allwinner A733 | Allwinner A733 |
+| **Host CPU** | 8× Cortex-A55 @ 1.8 GHz | 2× Cortex-A76 + 6× Cortex-A55 | 2× Cortex-A76 + 6× Cortex-A55 |
+| **Co-Processor** | XuanTie E906 (RV32IMAC, 32 GPRs) + HiFi4 DSP | XuanTie E902 (RV32EMC, 16 GPRs) | XuanTie E902 (RV32EMC, 16 GPRs) |
+| **Co-Proc Memory** | SRAM A3 (32 KB) + DSP RAM (64 KB) | System SRAM A2 (192 KB usable at `0x40004000`; first 16 KB CPUS-only) | System SRAM A2 (192 KB usable at `0x40004000`; first 16 KB CPUS-only) |
+| **System RAM** | 2 GiB / 4 GiB LPDDR4X | 4 GiB / 6 GiB LPDDR5 | LPDDR4 / LPDDR4X |
+| **PMIC** | AXP717 / AXP323 | AXP318 / AXP8191 (`0x36`) | AXP318 / AXP8191 (`0x36`) |
+| **MIPI CSI** | 1× 4-lane | 1× 4-lane (`MCSIB` / `i2c3`) | **2× 4-lane** (`MCSIB` / `i2c3` + `MCSIA` / `i2c4`) |
+| **Storage / Expansion** | microSD / eMMC | microSD / eMMC / UFS / PCIe | UFS 2.2/3.x (planned OS) + microSD (video) + PCIe Gen 3 FPC (planned) |
+| **Wi-Fi 6 / BT** | AIC8800D80 (SDIO) | AIC8800D80 (USB `a69c:8d80` → `8d81`) | AIC8800D80 (USB1, `PM0`/`PM1`) |
+| **Base DTB** | `sun55i-a527-cubie-a5e.dtb` | `sun60i-a733-cubie-a7a.dtb` *(via `sun60i-a733.dtsi`)* | `sun60i-a733-cubie-a7z.dtb` *(via `sun60i-a733.dtsi`)* |
 
-*(Configurations for Yuzuki Avaota A1 and Radxa Cubie A7Z are also present in `project-cubie-a5e/configs/`, outside the primary test goal.)*
+*(A configuration for Yuzuki Avaota A1 is also present in `project-cubie-a5e/configs/`, outside the primary test goal.)*
 
 ---
 
@@ -159,7 +165,7 @@ Set per board in `bld.<board>/local.mk` by `tools/setup_workspace.sh`:
 | Board | Kernel Tree | Branch | Purpose |
 | :--- | :--- | :--- | :--- |
 | **Cubie A5E** | `linux-v4-71` (worktree of `linux-cubie`) | `cubie-linux-7.1` | v4 remoteproc and message box fixes |
-| **Cubie A7A** | `linux-cubie` | `a7a_remoteproc_camera_usb` | E902 remoteproc, camera/ISP/VPU, USB, AXP8191 DVFS |
+| **Cubie A7A & A7Z v2** | `linux-cubie` | `a7a_remoteproc_camera_usb` | Unified A733 image (`sun60i-a733.dtsi`, U-Boot `${fdtfile}` auto-DTB): E902 remoteproc, NPU, camera/ISP/VPU, USB, AXP8191 DVFS |
 
 *(Pre-cleanup material from 2026-11-07 is preserved on [`archive/pre-cleanup-20261107`](https://github.com/tcmichals/cubie-a5e/tree/archive/pre-cleanup-20261107).)*
 
