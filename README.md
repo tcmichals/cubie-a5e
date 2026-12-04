@@ -219,6 +219,7 @@ cubie-a5e/
 - **[CPUFreq / DVFS Plan](docs/common/CPUFREQ_DVFS_PLAN.md)** — A733 AXP8191 & A527 OPP/speed-binning roadmap.
 
 ### Platform References & Debug Logs
+- **[Cubie A7Z v2 How-To: Linux on UFS + MicroSD Video Recording](docs/platforms/CUBIE_A7Z_V2_VIDEO_UFS_HOWTO.md)** — Unified A733 boot, UFS OS flashing, microSD `ext4`/`exFAT` alignment & writeback tuning, and power-loss-safe segmented H.264/H.265 recording.
 - **[Cubie A7A: XuanTie E902 Rebuild & Bring-Up Guide](docs/platforms/CUBIE_A7A_E902_REBUILD_GUIDE.md)** — Firmware build, stock BL31 (`scp.fex` removal), and E902 start sequence.
 - **[Cubie A7A Chronological Hardware Debug Log](docs/platforms/CUBIE_A7A_DEBUG_LOG.md)** — Rail sequencing, PMIC registers, PHY tuning, and peripheral bring-up.
 - **[Allwinner Heterogeneous RISC-V Reference](docs/platforms/ALLWINNER_HETEROGENEOUS_RISCV_REFERENCE.md)** — E906 (T527) vs E902 (A733) silicon comparison.
