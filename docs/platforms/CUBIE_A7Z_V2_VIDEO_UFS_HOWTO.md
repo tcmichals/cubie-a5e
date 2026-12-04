@@ -102,22 +102,29 @@ sudo parted -s /dev/mmcblk0 mklabel gpt
 sudo parted -s -a optimal /dev/mmcblk0 mkpart video 4MiB 100%
 ```
 
-### 3. Choosing & Formatting the Filesystem
+### 3. Choosing & Formatting the Filesystem (Quadcopter Sudden-Power-Loss Safe)
 
-| Filesystem | Best For | Format Command | Notes |
+On a quadcopter, battery power can be cut mid-flight while both cameras are actively writing. **Avoid `exFAT` / `FAT32`** for in-flight recording—they have no journal or copy-on-write protection and frequently leave dirty FAT tables or unmountable volumes on sudden power loss.
+
+| Filesystem | Verdict for Quadcopter Video | Format Command | Why |
 | :--- | :--- | :--- | :--- |
-| **`ext4`** *(Recommended for Linux)* | Maximum reliability & power-loss recovery | `sudo mkfs.ext4 -L VIDEO -T largefile4 -m 0 -E lazy_itable_init=0,lazy_journal_init=0 /dev/mmcblk0p1` | `-T largefile4` allocates 1 inode per 4 MiB (massive reduction in metadata overhead for large video files); `-m 0` reclaims the 5% root reserve; eager init avoids background write stalls during first recording. |
-| **`exFAT`** *(Recommended for Windows/macOS pull)* | Plug-and-play card removal to desktop | `sudo mkfs.exfat -L VIDEO -c 128K /dev/mmcblk0p1` | 128 KiB cluster size dramatically reduces FAT table writes and keeps sequential throughput high; supported natively in Linux 7.1 (`CONFIG_EXFAT_FS=y`). |
+| **`F2FS`** *(Recommended #1)* | **Best for microSD flash + sudden battery pull** | `sudo mkfs.f2fs -l VIDEO -O extra_attr,inode_checksum,sb_checksum /dev/mmcblk0p1` | Log-structured, append-only NAND flash filesystem. Atomic **checkpoint + roll-forward recovery** mounts cleanly in milliseconds after a hard power cut with zero `fsck` hangs and minimal flash write amplification. Requires `CONFIG_F2FS_FS=y` + `f2fs-tools`. |
+| **`Btrfs`** *(Alternative #2)* | **Strongest integrity (CoW + checksums)** | `sudo mkfs.btrfs -L VIDEO -m dup -d single /dev/mmcblk0p1` | Copy-on-write atomic tree updates never corrupt prior video segments on power cut; metadata/data checksums catch silent bit flips. Slightly higher RAM/CPU overhead than F2FS. Requires `CONFIG_BTRFS_FS=y`. |
+| **`ext4`** *(Fallback)* | **Safe metadata, higher flash wear** | `sudo mkfs.ext4 -L VIDEO -T largefile4 -m 0 -E lazy_itable_init=0,lazy_journal_init=0 /dev/mmcblk0p1` | Journaled (`data=ordered`) keeps the volume mountable after power loss, but journal double-writes increase microSD wear compared to F2FS. |
+| **`exFAT`** *(Not recommended for flight)* | **Desktop pull only (no power-loss safety)** | `sudo mkfs.exfat -L VIDEO -c 128K /dev/mmcblk0p1` | No journal/CoW; only use if you accept risk of card corruption on sudden battery disconnect. |
 
 ### 4. Mount Options & Kernel Writeback Tuning
 Add to `/etc/fstab` (using `LABEL=VIDEO` so it mounts cleanly regardless of device ordering):
 
 ```fstab
-# For ext4:
-LABEL=VIDEO  /mnt/video  ext4   defaults,noatime,nodiratime,nofail,data=ordered,commit=5  0  2
+# Recommended (#1): F2FS with strict POSIX fsync semantics for sudden battery pull
+LABEL=VIDEO  /mnt/video  f2fs   defaults,noatime,nodiratime,nofail,fsync_mode=posix  0  2
 
-# For exFAT:
-# LABEL=VIDEO  /mnt/video  exfat  defaults,noatime,nofail,umask=0002  0  0
+# Alternative (#2): Btrfs
+# LABEL=VIDEO  /mnt/video  btrfs  defaults,noatime,nodiratime,nofail,flushoncommit  0  0
+
+# Fallback: ext4
+# LABEL=VIDEO  /mnt/video  ext4   defaults,noatime,nodiratime,nofail,data=ordered,commit=5  0  2
 ```
 
 Tune Linux page-cache writeback in `/etc/sysctl.d/99-video-sd.conf` so the kernel flushes video data smoothly in small bursts instead of letting 100+ MB pile up and causing a multi-second write stall:
