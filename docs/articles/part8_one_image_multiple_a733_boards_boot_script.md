@@ -447,26 +447,27 @@ Saving compressed 1080p video via the mainline V4L2 M2M hardware encoder (`/dev/
 - **CPU & Thermals**: **4.5% total CPU** at **53.1 °C** (`780 MHz` CPU cap)
 - *(Open bug spotted during testing: switching `/dev/video4` to `HEVC` triggered a NULL dereference in `cedrus_enc_h265_buffer_setup+0x28` — tracked for a quick fix in `linux-cubie`.)*
 
-### 6.3 First A7Z v2 Mainline 7.1 NPU (`etnaviv` + Teflon) vs. CPU & LPDDR4/4X Baseline
+### 6.3 Standard TFLite INT8 NPU Benchmarks (`etnaviv` + Teflon vs. CPU) & LPDDR4/4X Baseline
 
-Captured live on the Cubie A7Z v2 (`780 MHz` CPU cap, no heatsink, `--safe-temp 70.0`, 25 timed iterations per op):
+Captured live on the Cubie A7Z v2 (`780 MHz` CPU cap, bare PCB with no heatsink, `--safe-temp 70.0`, standard official Google TFLite INT8 models):
 
-- **LPDDR4/4X DRAM Probe (`32 MiB × 20`)**:
-  - **Copy**: **2,280.6 MB/s** (**4,561.3 MB/s** total read+write DRAM traffic, peak 2,289.3 MB/s)
+- **MobileNetV1 INT8 (`mobilenet_v1_1.0_224_quant.tflite`, 224×224)**:
+  - **Mainline `etnaviv` + Teflon NPU**: **9.78 ms** (**102.3 FPS**), 40 NPU IRQs, **10.5% CPU**, **`Cosine = 0.999958`** (`MAE = 0.0589`), `56.8 °C` — **4.9× faster** than CPU-1T, **3.1× faster** than CPU-4T at nearly **5× lower CPU load**
+  - **CPU (4 threads @ 780 MHz)**: `29.94 ms` (`33.4 FPS`, `50.1% CPU`, `56.3 °C`)
+  - **CPU (1 thread @ 780 MHz)**: `47.80 ms` (`20.9 FPS`, `12.6% CPU`, `55.7 °C`)
+  - *(Reference on Cubie A7A LPDDR5 at full clock: **203 FPS** with Teflon)*
+- **MobileNetV2 INT8 (`mobilenet_v2_1.0_224_quant.tflite`, 224×224)**:
+  - **Mainline `etnaviv` + Teflon NPU**: **18.73 ms** (**53.4 FPS**), 240 NPU IRQs, **17.0% CPU**, `Cosine = 0.9781`, `57.2 °C` — **4.4× faster** than CPU-1T, **1.7× faster** than CPU-4T at **3× lower CPU load**
+  - **CPU (4 threads @ 780 MHz)**: `31.77 ms` (`31.5 FPS`, `49.9% CPU`, `57.4 °C`)
+  - **CPU (1 thread @ 780 MHz)**: `82.03 ms` (`12.2 FPS`, `12.7% CPU`, `56.8 °C`)
+- **SSD-MobileNetV1 INT8 (`ssd_mobilenet_v1_quant.tflite`, 300×300 Object Detection)**:
+  - **Mainline `etnaviv` + Teflon NPU**: **15.50 ms** (**64.5 FPS**), 193 NPU IRQs, **9.4% CPU**, `57.2 °C` — **6.0× faster** than CPU-1T, **3.0× faster** than CPU-4T at **4.6× lower CPU load**
+  - **CPU (4 threads @ 780 MHz)**: `46.44 ms` (`21.5 FPS`, `43.6% CPU`, `57.8 °C`)
+  - **CPU (1 thread @ 780 MHz)**: `92.25 ms` (`10.8 FPS`, `12.6% CPU`, `57.2 °C`)
+- **LPDDR4/4X DRAM Probe (`32 MiB × 20` @ 780 MHz CPU cap)**:
+  - **Copy**: **2,280.6 MB/s** (**4,561.3 MB/s** total read+write DRAM traffic)
   - **Write**: **7,708.9 MB/s**
-- **3×3 Conv2D (`64×64×3`, stride 1)**:
-  - **Mainline `etnaviv` + Teflon NPU**: **0.251 ms** (**3,988.8 FPS**), 25/25 NPU IRQs, **16.7% CPU**, `Cosine = 1.000000`, `MaxDiff = 0` (**5.2× faster** than CPU-1T, **3.4× faster** than CPU-4T)
-  - **CPU (4 threads @ 780 MHz)**: `0.851 ms` (`1,174.7 FPS`, `47.1% CPU`)
-  - **CPU (1 thread @ 780 MHz)**: `1.307 ms` (`765.0 FPS`, `17.9% CPU`)
-- **3×3 Conv2D (`128×128×3`, stride 1)**:
-  - **Mainline `etnaviv` + Teflon NPU**: **0.611 ms** (**1,636.9 FPS**), 25/25 NPU IRQs, **21.4% CPU**, `Cosine = 1.000000`, `MaxDiff = 0` (**3.8× faster** than CPU-1T, **2.7× faster** than CPU-4T)
-  - **CPU (4 threads @ 780 MHz)**: `1.629 ms` (`614.1 FPS`, `50.0% CPU`)
-  - **CPU (1 thread @ 780 MHz)**: `2.332 ms` (`428.9 FPS`, `12.8% CPU`)
-- **3×3 Conv2D (`320×320×3`, stride 1)**:
-  - **Mainline `etnaviv` + Teflon NPU**: **3.328 ms** (**300.5 FPS**), 25/25 NPU IRQs, **12.3% CPU** (**6.2× faster** than CPU-1T, **3.0× faster** than CPU-4T; note `Cosine = 0.935344` at `320×320 s1` vs. bit-exact `1.000000` at `320×320 s2` and all `≤224×224` shapes—likely a VIP SRAM tiling boundary we are tracking)
-  - **CPU (4 threads @ 780 MHz)**: `10.040 ms` (`99.6 FPS`, `32.7% CPU`)
-  - **CPU (1 thread @ 780 MHz)**: `20.726 ms` (`48.2 FPS`, `12.6% CPU`)
-- **Thermal Stability (bare PCB, no heatsink)**: Peak temperature stayed between **50.5 °C and 52.1 °C** across the entire sweep—well below the 70 °C passive throttle trip.
+- **Thermal Stability (bare PCB, no heatsink)**: Peak temperature stayed between **49.5 °C and 57.8 °C** across the entire camera + H.264 encode + NPU benchmark suite—well below the 70 °C passive throttle trip.
 
 *Next up:* Once a heatsink is fitted on the A7Z v2, we will run the full unthrottled **Cubie A7A (LPDDR5) vs. Cubie A7Z v2 (LPDDR4/4X)** and **Mainline 7.1 `etnaviv`/Teflon vs. Radxa 5.15 VIPLite** comparison using `tools/npu_perf_compare.py --compare`.
 
