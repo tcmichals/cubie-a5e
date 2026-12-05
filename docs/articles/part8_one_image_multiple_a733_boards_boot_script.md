@@ -416,13 +416,50 @@ We flashed the single unified `bld.a7a/images/sdcard.img` (**592 MiB**, mainline
   - **Cubie A7Z v2.00**: `cedrus-enc` (`/dev/video3`, `NV12` → H.264/HEVC), `sun60i-isp` **1080p NV12 (15/15 frames)**
 - **MIPI CSI-2 Cameras**:
   - **Cubie A7A**: OV5647 (`i2c-3 0x36`) 2-lane capture
-  - **Cubie A7Z v2.00**: **Dual 4-lane IMX214** (`i2c-3 0x10 = UU` + `i2c-4 0x10 = UU`), live **1080p `RG10` @ ~47–48.65 FPS**
+  - **Cubie A7Z v2.00**: **Concurrent Dual 4-lane IMX214** (`i2c-3 0x10 = UU` + `i2c-4 0x10 = UU`), live **1080p `RG10` @ 48.65 FPS × 2 (97.3 FPS combined, 0 drops)**
 
 **One honest open item on A7Z v2:** Warm software `reboot` on the A7Z v2 currently resets without returning to `boot0` (cold power-cycle boots cleanly every time). We are investigating whether AXP318's cold-reset register (`0x54`/`0x55`) or the A733 watchdog timer reset (`WDT_CFG`) needs a board-specific quirk.
 
 ---
 
-## 6. Why This Pattern Scales
+## 6. Live Cubie A7Z v2 Silicon Results: Concurrent Dual 4-Lane Cameras & NPU / LPDDR4/4X Performance Comparison
+
+With the unified image booted on the **Cubie A7Z v2** (bare PCB, no heatsink yet, CPUs capped at 780 MHz to stay cool around **49.5–52.1 °C**), we verified both the headline v2 stereo-camera upgrade and our first **Mainline Linux 7.1 `etnaviv` + Mesa Teflon vs. CPU + LPDDR4/4X** performance baseline using [`tools/npu_perf_compare.py`](../../tools/npu_perf_compare.py).
+
+### 6.1 Concurrent Dual 4-Lane Sony IMX214 Capture (97.3 FPS Combined)
+
+Routing RAW10 capture through CSIC TOP's dedicated bypass channels (`ISP1` for `BK0` / CSI-R and `ISP2` for `BK1` / CSI-L, keeping hardware `ISP0` free for `NV12` demosaicing), **both** 4-lane MIPI CSI-2 cameras streamed simultaneously at 1080p with zero frame drops:
+
+- **CSI-R (`/dev/video0`, `5800800.csi` / `BK0` / `MCSIB` / `imx214 3-0010`)**: **60/60 frames @ 48.65 FPS** (`RC=0`), real Bayer pixel data (**98.6% non-zero**, `mean=63.7`)
+- **CSI-L (`/dev/video1`, `5831000.csi` / `BK1` / `MCSIA` / `imx214 4-0010`)**: **60/60 frames @ 48.65 FPS** (`RC=0`), real Bayer pixel data (**100.0% non-zero**, `mean=64.7`)
+- **Combined stereo throughput**: **97.3 FPS** of 10-bit 1080p raw frames at **49.5 °C** (`780 MHz` CPU cap).
+
+### 6.2 First A7Z v2 Mainline 7.1 NPU (`etnaviv` + Teflon) vs. CPU & LPDDR4/4X Baseline
+
+Captured live on the Cubie A7Z v2 (`780 MHz` CPU cap, no heatsink, `--safe-temp 70.0`, 25 timed iterations per op):
+
+- **LPDDR4/4X DRAM Probe (`32 MiB × 20`)**:
+  - **Copy**: **2,280.6 MB/s** (**4,561.3 MB/s** total read+write DRAM traffic, peak 2,289.3 MB/s)
+  - **Write**: **7,708.9 MB/s**
+- **3×3 Conv2D (`64×64×3`, stride 1)**:
+  - **Mainline `etnaviv` + Teflon NPU**: **0.251 ms** (**3,988.8 FPS**), 25/25 NPU IRQs, **16.7% CPU**, `Cosine = 1.000000`, `MaxDiff = 0` (**5.2× faster** than CPU-1T, **3.4× faster** than CPU-4T)
+  - **CPU (4 threads @ 780 MHz)**: `0.851 ms` (`1,174.7 FPS`, `47.1% CPU`)
+  - **CPU (1 thread @ 780 MHz)**: `1.307 ms` (`765.0 FPS`, `17.9% CPU`)
+- **3×3 Conv2D (`128×128×3`, stride 1)**:
+  - **Mainline `etnaviv` + Teflon NPU**: **0.611 ms** (**1,636.9 FPS**), 25/25 NPU IRQs, **21.4% CPU**, `Cosine = 1.000000`, `MaxDiff = 0` (**3.8× faster** than CPU-1T, **2.7× faster** than CPU-4T)
+  - **CPU (4 threads @ 780 MHz)**: `1.629 ms` (`614.1 FPS`, `50.0% CPU`)
+  - **CPU (1 thread @ 780 MHz)**: `2.332 ms` (`428.9 FPS`, `12.8% CPU`)
+- **3×3 Conv2D (`320×320×3`, stride 1)**:
+  - **Mainline `etnaviv` + Teflon NPU**: **3.328 ms** (**300.5 FPS**), 25/25 NPU IRQs, **12.3% CPU** (**6.2× faster** than CPU-1T, **3.0× faster** than CPU-4T; note `Cosine = 0.935344` at `320×320 s1` vs. bit-exact `1.000000` at `320×320 s2` and all `≤224×224` shapes—likely a VIP SRAM tiling boundary we are tracking)
+  - **CPU (4 threads @ 780 MHz)**: `10.040 ms` (`99.6 FPS`, `32.7% CPU`)
+  - **CPU (1 thread @ 780 MHz)**: `20.726 ms` (`48.2 FPS`, `12.6% CPU`)
+- **Thermal Stability (bare PCB, no heatsink)**: Peak temperature stayed between **50.5 °C and 52.1 °C** across the entire sweep—well below the 70 °C passive throttle trip.
+
+*Next up:* Once a heatsink is fitted on the A7Z v2, we will run the full unthrottled **Cubie A7A (LPDDR5) vs. Cubie A7Z v2 (LPDDR4/4X)** and **Mainline 7.1 `etnaviv`/Teflon vs. Radxa 5.15 VIPLite** comparison using `tools/npu_perf_compare.py --compare`.
+
+---
+
+## 7. Why This Pattern Scales
 
 Adding a third A733 board—such as the **Radxa Cubie A7S**—takes four small steps instead of a whole new distribution:
 1. Add `sun60i-a733-cubie-a7s.dts` `#include "sun60i-a733.dtsi"` and append it to `BR2_LINUX_KERNEL_INTREE_DTS_NAME`.
@@ -434,12 +471,13 @@ Adding a third A733 board—such as the **Radxa Cubie A7S**—takes four small s
 
 ## Where to Grab the Code
 
-* **Boot Script, Config, Packaging & FIT Patcher** ([cubie-a5e](https://github.com/tcmichals/cubie-a5e)):
+* **Boot Script, Config, Packaging, FIT Patcher & Benchmark Tool** ([cubie-a5e](https://github.com/tcmichals/cubie-a5e)):
   * [`project-cubie-a5e/board/radxa/cubie_a7a/boot.cmd`](../../project-cubie-a5e/board/radxa/cubie_a7a/boot.cmd)
   * [`project-cubie-a5e/board/radxa/cubie_a7a/config.txt`](../../project-cubie-a5e/board/radxa/cubie_a7a/config.txt)
   * [`project-cubie-a5e/board/radxa/cubie_a7a/genimage.cfg`](../../project-cubie-a5e/board/radxa/cubie_a7a/genimage.cfg)
   * [`project-cubie-a5e/board/radxa/cubie_a7a/post-image.sh`](../../project-cubie-a5e/board/radxa/cubie_a7a/post-image.sh)
   * [`project-cubie-a5e/board/radxa/cubie_a7a/patch_fit_no_scp.py`](../../project-cubie-a5e/board/radxa/cubie_a7a/patch_fit_no_scp.py)
+  * [`tools/npu_perf_compare.py`](../../tools/npu_perf_compare.py)
 * **Device Tree Overlays**:
   * [`project-cubie-a5e/dts-overlay/allwinner/cubie-a7a-rproc.dtso`](../../project-cubie-a5e/dts-overlay/allwinner/cubie-a7a-rproc.dtso)
   * [`project-cubie-a5e/dts-overlay/allwinner/cubie-a7a-ov5647.dtso`](../../project-cubie-a5e/dts-overlay/allwinner/cubie-a7a-ov5647.dtso)
