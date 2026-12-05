@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Device Tree Overlay for Dual Radxa Camera 13M 214 (2x Sony IMX214) on Radxa Cubie A7Z v2
+ *
+ * Hardware wiring (radxa_cubie_a7z_schematic_v2.00.pdf):
+ *
+ * CSI-R (MCSIB / dphy1 / mipi1):
+ * - MIPI: MCSIB 4-lane (PK10..PK19) -> dphy1 -> mipi1 -> csi
+ * - I2C: TWI3 (PE3 SCL, PE4 SDA), IMX214 sensor at 0x10 (DW9714 VCM at 0x0c)
+ * - MCLK: PE5 (MCSI1-MCLK, CLK_CSI_MASTER1 = <&ccu 260>) at 24 MHz
+ * - Power enable (STBY): PE8 (MCSI-STBY-R), active-high
+ * - Reset / XCLR: PE9 (MCSI-RST-R), active-high enable-gpios
+ *
+ * CSI-L (MCSIA / dphy0 / mipi0):
+ * - MIPI: MCSIA 4-lane (PK0..PK9) -> dphy0 -> mipi0
+ * - I2C: TWI4 (PE10 SCL, PE11 SDA), IMX214 sensor at 0x10 (DW9714 VCM at 0x0c)
+ * - MCLK: PE0 (MCSI0-MCLK, CLK_CSI_MASTER0 = <&ccu 259>) at 24 MHz
+ * - Power enable (STBY): PE12 (MCSI-STBY-L), active-high
+ * - Reset / XCLR: PE13 (MCSI-RST-L), active-high enable-gpios
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+	compatible = "radxa,cubie-a7z", "radxa,cubie-a7a", "allwinner,sun60i-a733";
+
+	fragment@0 {
+		target-path = "/";
+		__overlay__ {
+			vcc_cam_imx214_r: regulator-vcc-cam-imx214-r {
+				compatible = "regulator-fixed";
+				regulator-name = "vcc-cam-imx214-r";
+				gpio = <&pio 4 8 GPIO_ACTIVE_HIGH>;	/* PE8 MCSI-STBY-R */
+				enable-active-high;
+				startup-delay-us = <10000>;
+			};
+
+			vcc_cam_imx214_l: regulator-vcc-cam-imx214-l {
+				compatible = "regulator-fixed";
+				regulator-name = "vcc-cam-imx214-l";
+				gpio = <&pio 4 12 GPIO_ACTIVE_HIGH>;	/* PE12 MCSI-STBY-L */
+				enable-active-high;
+				startup-delay-us = <10000>;
+			};
+		};
+	};
+
+	fragment@1 {
+		target = <&pio>;
+		__overlay__ {
+			csi_mclk0_pin: csi-mclk0-pin {
+				pins = "PE0";
+				function = "mcsi0";
+				allwinner,pinmux = <2>;		/* PE0: MCSI0-MCLK */
+				drive-strength = <10>;
+			};
+
+			csi_mclk1_pin: csi-mclk1-pin {
+				pins = "PE5";
+				function = "mcsi1";
+				allwinner,pinmux = <2>;		/* PE5: MCSI1-MCLK */
+				drive-strength = <10>;
+			};
+		};
+	};
+
+	fragment@2 {
+		target = <&mipi1_pins>;
+		__overlay__ {
+			pins = "PK10", "PK11", "PK12", "PK13", "PK14",
+			       "PK15", "PK16", "PK17", "PK18", "PK19";
+		};
+	};
+
+	fragment@3 {
+		target = <&i2c3>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			imx214_r: camera-sensor@10 {
+				compatible = "sony,imx214";
+				reg = <0x10>;
+				clocks = <&ccu 260>;		/* CLK_CSI_MASTER1 */
+				assigned-clocks = <&ccu 260>;
+				assigned-clock-rates = <24000000>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&csi_mclk1_pin>;
+				vdda-supply = <&vcc_cam_imx214_r>;
+				vddd-supply = <&vcc_cam_imx214_r>;
+				vdddo-supply = <&vcc_cam_imx214_r>;
+				enable-gpios = <&pio 4 9 GPIO_ACTIVE_HIGH>;	/* PE9 MCSI-RST-R */
+				orientation = <2>;		/* external */
+
+				port {
+					imx214_r_ep: endpoint {
+						remote-endpoint = <&mipi1_in_imx214_r>;
+						data-lanes = <1 2 3 4>;
+						link-frequencies = /bits/ 64 <600000000>;
+					};
+				};
+			};
+		};
+	};
+
+	fragment@4 {
+		target = <&mipi1_in>;
+		__overlay__ {
+			mipi1_in_imx214_r: endpoint {
+				remote-endpoint = <&imx214_r_ep>;
+				data-lanes = <1 2 3 4>;
+			};
+		};
+	};
+
+	fragment@5 {
+		target = <&i2c4>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			imx214_l: camera-sensor@10 {
+				compatible = "sony,imx214";
+				reg = <0x10>;
+				clocks = <&ccu 259>;		/* CLK_CSI_MASTER0 */
+				assigned-clocks = <&ccu 259>;
+				assigned-clock-rates = <24000000>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&csi_mclk0_pin>;
+				vdda-supply = <&vcc_cam_imx214_l>;
+				vddd-supply = <&vcc_cam_imx214_l>;
+				vdddo-supply = <&vcc_cam_imx214_l>;
+				enable-gpios = <&pio 4 13 GPIO_ACTIVE_HIGH>;	/* PE13 MCSI-RST-L */
+				orientation = <2>;		/* external */
+
+				port {
+					imx214_l_ep: endpoint {
+						remote-endpoint = <&mipi0_in_imx214_l>;
+						data-lanes = <1 2 3 4>;
+						link-frequencies = /bits/ 64 <600000000>;
+					};
+				};
+			};
+		};
+	};
+
+	fragment@6 {
+		target = <&mipi0_in>;
+		__overlay__ {
+			mipi0_in_imx214_l: endpoint {
+				remote-endpoint = <&imx214_l_ep>;
+				data-lanes = <1 2 3 4>;
+			};
+		};
+	};
+};

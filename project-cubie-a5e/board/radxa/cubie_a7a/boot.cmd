@@ -53,7 +53,11 @@ elif load mmc 0:1 ${ramdisk_addr_r} uEnv.txt; then
     env import -t ${ramdisk_addr_r} ${filesize}
 fi
 
-if test -n "${dtoverlay}"; then
+if test "${base_dtb}" = "sun60i-a733-cubie-a7z.dtb" && test -n "${dtoverlay_a7z}"; then
+    setenv overlays "${dtoverlay_a7z}"
+elif test "${base_dtb}" = "sun60i-a733-cubie-a7a.dtb" && test -n "${dtoverlay_a7a}"; then
+    setenv overlays "${dtoverlay_a7a}"
+elif test -n "${dtoverlay}"; then
     setenv overlays "${dtoverlay}"
 fi
 

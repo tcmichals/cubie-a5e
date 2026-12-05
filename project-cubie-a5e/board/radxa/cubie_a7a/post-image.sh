@@ -15,9 +15,11 @@ cp -f "${BOARD_DIR}/config.txt" "${BINARIES_DIR}/config.txt"
 cp -f "${BOARD_DIR}/uEnv.txt" "${BINARIES_DIR}/uEnv.txt"
 
 # Stage device tree overlays if available
-if [ -f "${BOARD_DIR}/../../dts-overlay/allwinner/cubie-a7a-rproc.dtbo" ]; then
-    cp -f "${BOARD_DIR}/../../dts-overlay/allwinner/cubie-a7a-rproc.dtbo" "${BINARIES_DIR}/cubie-a7a-rproc.dtbo"
-fi
+for ov in cubie-a7a-rproc.dtbo cubie-a7a-ov5647.dtbo cubie-a7z-imx214.dtbo; do
+    if [ -f "${BOARD_DIR}/../../dts-overlay/allwinner/${ov}" ]; then
+        cp -f "${BOARD_DIR}/../../dts-overlay/allwinner/${ov}" "${BINARIES_DIR}/${ov}"
+    fi
+done
 
 # 3. Stage the Radxa A733 16MB bootloader blob into BINARIES_DIR.
 #    The FIT edit below changes the blob in place, so every build starts from a pristine copy
