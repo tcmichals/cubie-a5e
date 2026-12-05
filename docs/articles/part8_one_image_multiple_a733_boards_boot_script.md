@@ -1,24 +1,26 @@
-# One Image, Multiple A733 Boards: U-Boot Board-ID Auto-Detection & Dynamic Multi-DTB/Overlay Boot Script
+# Radxa Cubie A7Z v2 Boot-Up on Mainline Linux 7.1: Dual 4-Lane CSI, Board-ID Auto-Detection & One Unified A733 Image
 
 **By Tim Michals**  
 *Embedded Linux, Edge AI & Robotics Engineering Blog*
 
 ---
 
-Hey, we have the new **Radxa Cubie A7Z v2** on the bench!
+## Cubie A7Z v2 Boot-Up: What's New in v2 and Why One Unified Image?
 
-If you caught [Hackster.io's launch coverage of the original Radxa Cubie A7Z v1](https://www.hackster.io/news/radxa-targets-cost-conscious-edge-ai-projects-with-the-compact-radxa-cubie-a7z-131ac9f35921), you already know the pitch: an octa-core **Allwinner A733 (`sun60i`)** edge-AI SBC (dual Cortex-A76 + hexa Cortex-A55, 3.0 TOPS `VIP9000Nano-DI` NPU, Hardware ISP 602, Cedrus VPU, and a 200 MHz XuanTie E902 RISC-V core) shrunk down into a Raspberry Pi Zero-sized footprint.
+We just got the new **Radxa Cubie A7Z v2** on the bench and brought it up on mainline **Linux `7.1.0 SMP PREEMPT_RT`**!
 
-The **Cubie A7Z v2.00** hardware revision takes that compact platform a major step further on the backside of the PCB:
+If you saw [Hackster.io's launch coverage of the original Radxa Cubie A7Z v1](https://www.hackster.io/news/radxa-targets-cost-conscious-edge-ai-projects-with-the-compact-radxa-cubie-a7z-131ac9f35921), you already know the core appeal: an octa-core **Allwinner A733 (`sun60i`)** edge-AI SBC (dual Cortex-A76 + hexa Cortex-A55, 3.0 TOPS `VIP9000Nano-DI` NPU, Hardware ISP 602, Cedrus VPU, and a 200 MHz XuanTie E902 RISC-V core) packed into a Raspberry Pi Zero-sized PCB.
+
+Before diving into the **Cubie A7Z v2 boot-up**, look at what changed on the backside of the v2.00 hardware revision:
 
 ![Radxa Cubie A7Z v2 Backside Hardware Layout](version-v2.webp)
 *Radxa Cubie A7Z v2.00 backside layout: microSD slot (left), **dual 4-lane MIPI CSI-2 camera connectors** (highlighted in red, top and bottom, wired to `MCSIA`/`i2c4` and `MCSIB`/`i2c3`), display/expansion FPC (green), and 1-lane PCIe Gen 3 FPC (cyan) beside the onboard UFS/eMMC flash.*
 
 Compared to the single-camera v1 board, **Cubie A7Z v2 adds a second 4-lane MIPI CSI-2 connector (`MCSIA` / `i2c4`)** alongside an updated backside FPC layout (dual red CSI ports, green display FPC, cyan 1-lane PCIe Gen 3 FPC, UFS, and microSD)—turning a Zero-sized SBC into a native **stereo dual-camera edge-AI board**.
 
-That immediately raised an engineering question: we already had a mainline **Linux `7.1.0 SMP PREEMPT_RT`** image running on the larger **Radxa Cubie A7A** (LPDDR5, Gigabit Ethernet, single 2-lane OV5647). Rather than splitting our Buildroot tree and testing matrix into two separate SD card images, this article builds directly on my earlier Hackster.io deep dive—**[Using Device Trees to Configure Linux Hardware Interfaces](https://www.hackster.io/MichalsTC/using-device-trees-to-configure-linux-hardare-interfaces-4b0569)** ([devicetreeOverlay.md](devicetreeOverlay.md))—to extend our Raspberry Pi-style `/boot/config.txt` + `boot.cmd` overlay engine to **runtime multi-board auto-detection**.
+To boot the **Cubie A7Z v2** without forking our existing **Cubie A7A** (LPDDR5, Gigabit Ethernet, single 2-lane OV5647) Buildroot tree into a second SD card image, we built directly on my earlier Hackster.io deep dive—**[Using Device Trees to Configure Linux Hardware Interfaces](https://www.hackster.io/MichalsTC/using-device-trees-to-configure-linux-hardare-interfaces-4b0569)** ([devicetreeOverlay.md](devicetreeOverlay.md))—and extended our Raspberry Pi-style `/boot/config.txt` + `boot.cmd` overlay engine with **runtime board-ID auto-detection**.
 
-The result is **one single 592 MiB `sdcard.img`** that boots cleanly on **both** the Cubie A7A (**LPDDR5**) and Cubie A7Z v2 (**LPDDR4/4X**) without touching a single file on the card—enabling dual 4-lane Sony IMX214 camera bring-up on A7Z v2 and setting up apples-to-apples NPU and memory performance benchmarks across both boards:
+The result is **one single 592 MiB `sdcard.img`** that boots cleanly on **both** the Cubie A7Z v2 (**LPDDR4/4X**) and Cubie A7A (**LPDDR5**) without editing a single file on the card—bringing up dual 4-lane Sony IMX214 cameras on A7Z v2 and enabling apples-to-apples NPU and memory performance comparisons across both boards:
 
 1. **Stage 0 (`boot0` / `SPL-2.0` + `boot_package.fex`)**: How the early bootloader auto-trains **LPDDR5** vs. **LPDDR4/4X** from hardware straps before handing off to a patched FIT image (BL31 + U-Boot, minus `scp.fex`).
 2. **Stage 1 (Radxa A733 U-Boot)**: How U-Boot reads the PCB's **GPADC + `BOARD-ID-SEL-GPIO`** straps at runtime to set `${fdtfile}` automatically.
