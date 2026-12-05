@@ -422,19 +422,32 @@ We flashed the single unified `bld.a7a/images/sdcard.img` (**592 MiB**, mainline
 
 ---
 
-## 6. Live Cubie A7Z v2 Silicon Results: Concurrent Dual 4-Lane Cameras & NPU / LPDDR4/4X Performance Comparison
+## 6. Live Cubie A7Z v2 Silicon Results: Dual 4-Lane Cameras, Hardware H.264 Compression & NPU / LPDDR4/4X Performance Comparison
 
-With the unified image booted on the **Cubie A7Z v2** (bare PCB, no heatsink yet, CPUs capped at 780 MHz to stay cool around **49.5–52.1 °C**), we verified both the headline v2 stereo-camera upgrade and our first **Mainline Linux 7.1 `etnaviv` + Mesa Teflon vs. CPU + LPDDR4/4X** performance baseline using [`tools/npu_perf_compare.py`](../../tools/npu_perf_compare.py).
+With the unified image booted on the **Cubie A7Z v2** (bare PCB, no heatsink yet, CPUs capped at 780 MHz to stay cool around **49.5–53.1 °C**), we benchmarked the full edge-AI vision stack—dual 4-lane IMX214 cameras, Cedrus 1080p H.264 hardware compression, and Mainline Linux 7.1 `etnaviv` + Mesa Teflon NPU vs. CPU + LPDDR4/4X using [`tools/npu_perf_compare.py`](../../tools/npu_perf_compare.py):
 
-### 6.1 Concurrent Dual 4-Lane Sony IMX214 Capture (97.3 FPS Combined)
+![Radxa Cubie A7Z v2 vs Cubie A7A Mainline Linux 7.1 Performance Comparison](media/a7z_v2_vs_a7a_perf_comparison.jpg)
+*Live mainline Linux 7.1 performance summary on the Radxa Cubie A7Z v2 (bare PCB, 780 MHz CPU cap, 49.5–53.1 °C) alongside Cubie A7A (LPDDR5) reference numbers.*
 
-Routing RAW10 capture through CSIC TOP's dedicated bypass channels (`ISP1` for `BK0` / CSI-R and `ISP2` for `BK1` / CSI-L, keeping hardware `ISP0` free for `NV12` demosaicing), **both** 4-lane MIPI CSI-2 cameras streamed simultaneously at 1080p with zero frame drops:
+### 6.1 Concurrent Dual 4-Lane Sony IMX214 Capture & Frame Jitter (95.41 FPS Combined, 1.2% CPU)
 
-- **CSI-R (`/dev/video0`, `5800800.csi` / `BK0` / `MCSIB` / `imx214 3-0010`)**: **60/60 frames @ 48.65 FPS** (`RC=0`), real Bayer pixel data (**98.6% non-zero**, `mean=63.7`)
-- **CSI-L (`/dev/video1`, `5831000.csi` / `BK1` / `MCSIA` / `imx214 4-0010`)**: **60/60 frames @ 48.65 FPS** (`RC=0`), real Bayer pixel data (**100.0% non-zero**, `mean=64.7`)
-- **Combined stereo throughput**: **97.3 FPS** of 10-bit 1080p raw frames at **49.5 °C** (`780 MHz` CPU cap).
+Routing RAW10 capture through CSIC TOP's dedicated bypass channels (`ISP1` for `BK0` / CSI-R and `ISP2` for `BK1` / CSI-L, keeping hardware `ISP0` free for `NV12` demosaicing), **both** 4-lane MIPI CSI-2 cameras streamed simultaneously at 1080p with minimal CPU load:
 
-### 6.2 First A7Z v2 Mainline 7.1 NPU (`etnaviv` + Teflon) vs. CPU & LPDDR4/4X Baseline
+- **1× CSI-R Solo (`/dev/video0`, 100 frames, 1080p RAW10)**: **46.76 FPS**, `p50 = 20.55 ms`, **0.7% CPU**, `53.1 °C`
+- **2× Concurrent Stereo (100 frames each, 1080p RAW10)**:
+  - **CSI-R (`/dev/video0`, `5800800.csi` / `BK0` / `MCSIB` / `imx214 3-0010`)**: **46.76 FPS** (`p50 = 20.55 ms`, real Bayer pixels **98.6% non-zero**, `mean=63.7`)
+  - **CSI-L (`/dev/video1`, `5831000.csi` / `BK1` / `MCSIA` / `imx214 4-0010`)**: **48.65 FPS** (`p50 = 20.55 ms`, **`p99 = 20.57 ms`**, **20 µs jitter**, real Bayer pixels **100.0% non-zero**, `mean=64.7`)
+  - **Combined stereo throughput**: **95.41 FPS** sustained (peak **97.3 FPS**) of 10-bit 1080p raw frames at just **1.2% total CPU** and **53.0 °C**.
+
+### 6.2 Hardware Video Compression (`cedrus-enc` 1080p H.264 — 62.97 FPS at 4.5% CPU)
+
+Saving compressed 1080p video via the mainline V4L2 M2M hardware encoder (`/dev/video4`, `NV12` → `H264`, 60 frames):
+
+- **Throughput**: **62.97 FPS** (**15.88 ms/frame**, `952.8 ms` wall time for 60 frames)
+- **CPU & Thermals**: **4.5% total CPU** at **53.1 °C** (`780 MHz` CPU cap)
+- *(Open bug spotted during testing: switching `/dev/video4` to `HEVC` triggered a NULL dereference in `cedrus_enc_h265_buffer_setup+0x28` — tracked for a quick fix in `linux-cubie`.)*
+
+### 6.3 First A7Z v2 Mainline 7.1 NPU (`etnaviv` + Teflon) vs. CPU & LPDDR4/4X Baseline
 
 Captured live on the Cubie A7Z v2 (`780 MHz` CPU cap, no heatsink, `--safe-temp 70.0`, 25 timed iterations per op):
 

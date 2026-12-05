@@ -1447,6 +1447,8 @@ Target: Single unified A733 SD card image (`bld.a7a/images/sdcard.img`, `linux-c
   - [x] **Concurrent Dual 4-Lane IMX214 Capture Verified on A7Z v2 Silicon (2026-12-05, `Linux 7.1.0+ #31`, 780 MHz cap, `49.5 °C`)**: CSI-R (`/dev/video0`, `5800800.csi` / `BK0` / `ISP1` bypass) and CSI-L (`/dev/video1`, `5831000.csi` / `BK1` / `ISP2` bypass) streamed simultaneously — **60/60 frames @ 48.65 FPS EACH (97.3 FPS combined, 0 drops)** with verified real Bayer pixels on both channels (CSI-R 98.6% non-zero `mean=63.7`, CSI-L 100.0% non-zero `mean=64.7`).
   - [ ] Next: wire **TDM (`0x05908000`) offline dual-camera time-multiplexing** through `sun60i-isp` + `libcamera`.
 - [ ] **Zero-Copy Vision & Encoding Pipeline**: Validate live dual-camera ISP → **3.0 TOPS NPU (`etnaviv` + Mesa Teflon via `dma-buf` PRIME)** + **Cedrus H.264/H.265 hardware video encoding**.
+  - [x] **Cedrus 1080p H.264 hardware encode benchmarked on A7Z v2 (2026-12-05, 780 MHz cap, `53.1 °C`)**: **62.97 FPS** (`15.88 ms/frame`, 60 frames in `952.8 ms`, **4.5% CPU**); dual-camera 100-frame jitter benchmark: **95.41 FPS combined** (CSI-R 46.76 FPS + CSI-L 48.65 FPS `p99=20.57 ms` / 20 µs jitter, **1.2% CPU**, `53.0 °C`).
+  - [ ] Fix `cedrus_enc_h265_buffer_setup+0x28` NULL pointer dereference (`0x54`) when allocating HEVC encode buffers on `/dev/video4`.
 - [ ] **Indoor Stereo Camera Test Fixture Drawing (PDF/CAD)**: Generate a clean dimensioned drawing PDF (60–80 mm co-planar baseline, M2 standoffs for 2× Radxa Camera 13M 214 + Cubie A7Z mount onto quad frame for handheld indoor walk-around object-tracking & distance testing) to hand off for fabrication/3D printing.
 
 ## 3. Storage & Expansion (Post-Vision Milestones)
