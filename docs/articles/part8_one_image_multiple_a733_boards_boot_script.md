@@ -34,15 +34,27 @@ Before unifying the image, we audited `radxa_cubie_a7z_schematic_v2.00.pdf` agai
 
 That left two small, clean board files—`sun60i-a733-cubie-a7a.dts` and `sun60i-a733-cubie-a7z.dts`—capturing the exact PCB deltas:
 
-| Subsystem | Radxa Cubie A7A (`sun60i-a733-cubie-a7a.dts`) | Radxa Cubie A7Z v2.00 (`sun60i-a733-cubie-a7z.dts`) |
-| :--- | :--- | :--- |
-| **DRAM** | **LPDDR5** (`DRAM Type = 9`, 2400 MHz, e.g. 6 GiB) | **LPDDR4 / LPDDR4X** (`DRAM Type = 8`, e.g. 2 GiB / 4 GiB) |
-| **PMIC (`s_twi0 @ 0x36`)** | `x-powers,axp8191` | **AXP318-WBBGA** (register-compatible with `x-powers,axp8191`) |
-| **Ethernet** | Gigabit RGMII (`gmac0` + `mdio0`, PHY reset `PH16`) | **None** (Wi-Fi 6 / BT 5.4 only) |
-| **Onboard Wi-Fi 6 / BT** | USB1 AIC8800D80 (`PM0` PWR, `PM1` REG_ON) | USB1 AIC8800D80 (`PM0` PWR, `PM1` WL-REG-ON) |
-| **USB VBUS Control** | `usb0-vbus` (`PL2`), `usb1-vbus` (`PM5`) | `usb0-vbus` (`PL2` `USB0-DRVVBUS`); **`PM5` freed for 40-pin GPIO** |
-| **Status LEDs** | Blue user (`PJ27`), Green power (`PJ26`) | Single Green user (`PM2`, `radxa:green:user`, `heartbeat`) |
-| **MIPI CSI-2 Cameras** | Single port: `MCSIB` (`dphy1`/`mipi1`/`csi`, `i2c3`) → **2-lane OV5647** | **Dual 4-lane**: CSI-R (`MCSIB`/`i2c3`) + CSI-L (`MCSIA`/`dphy0`/`mipi0`/`csi1`/`i2c4`) → **2× Sony IMX214** |
+- **DRAM**:
+  - **Cubie A7A**: **LPDDR5** (`DRAM Type = 9`, 2400 MHz, e.g. 6 GiB)
+  - **Cubie A7Z v2.00**: **LPDDR4 / LPDDR4X** (`DRAM Type = 8`, e.g. 2 GiB / 4 GiB)
+- **PMIC (`s_twi0 @ 0x36`)**:
+  - **Cubie A7A**: `x-powers,axp8191`
+  - **Cubie A7Z v2.00**: **AXP318-WBBGA** (register-compatible with `x-powers,axp8191`)
+- **Ethernet**:
+  - **Cubie A7A**: Gigabit RGMII (`gmac0` + `mdio0`, PHY reset `PH16`)
+  - **Cubie A7Z v2.00**: **None** (Wi-Fi 6 / BT 5.4 only)
+- **Onboard Wi-Fi 6 / BT**:
+  - **Cubie A7A**: USB1 AIC8800D80 (`PM0` PWR, `PM1` REG_ON)
+  - **Cubie A7Z v2.00**: USB1 AIC8800D80 (`PM0` PWR, `PM1` WL-REG-ON)
+- **USB VBUS Control**:
+  - **Cubie A7A**: `usb0-vbus` (`PL2`), `usb1-vbus` (`PM5`)
+  - **Cubie A7Z v2.00**: `usb0-vbus` (`PL2` `USB0-DRVVBUS`); **`PM5` freed for 40-pin GPIO**
+- **Status LEDs**:
+  - **Cubie A7A**: Blue user (`PJ27`), Green power (`PJ26`)
+  - **Cubie A7Z v2.00**: Single Green user (`PM2`, `radxa:green:user`, `heartbeat`)
+- **MIPI CSI-2 Cameras**:
+  - **Cubie A7A**: Single port: `MCSIB` (`dphy1`/`mipi1`/`csi`, `i2c3`) → **2-lane OV5647**
+  - **Cubie A7Z v2.00**: **Dual 4-lane**: CSI-R (`MCSIB`/`i2c3`) + CSI-L (`MCSIA`/`dphy0`/`mipi0`/`csi1`/`i2c4`) → **2× Sony IMX214**
 
 Because every SoC block lives in `sun60i-a733.dtsi`, a single `Image` binary handles both boards identically—as long as the boot chain trains the right DRAM and hands Linux the right merged Device Tree.
 
@@ -375,18 +387,36 @@ Two details here save hours of field debugging:
 
 We flashed the single unified `bld.a7a/images/sdcard.img` (**592 MiB**, mainline **Linux `7.1.0 SMP PREEMPT_RT`**) and booted it live on **both** the Radxa Cubie A7A (LPDDR5) and Radxa Cubie A7Z v2.00 (LPDDR4/4X, tested bare without a heatsink at a 780 MHz thermal cap, 37.0–50.9 °C):
 
-| Subsystem | Cubie A7A (LPDDR5) | Cubie A7Z v2.00 (LPDDR4/4X) |
-| :--- | :--- | :--- |
-| **Auto-Selected DTB** | `sun60i-a733-cubie-a7a.dtb` (`Radxa Cubie A7A`, 6 GiB) | `sun60i-a733-cubie-a7z.dtb` (`Radxa Cubie A7Z`, 1.9 GiB usable) |
-| **Auto-Applied Overlays** | `cubie-a7a-rproc` + `cubie-a7a-ov5647` | `cubie-a7a-rproc` + `cubie-a7z-imx214` |
-| **PMIC & CPU DVFS** | AXP8191, `policy0` (416–1794 MHz) & `policy6` (416–2002 MHz) | AXP318/AXP8191 (all 45 regulators), `policy0` & `policy6` DVFS live |
-| **Thermal & Cooling Maps** | 5 THS zones (`cpu-big`, `ddr`, `npu`, `cpu-little`, `gpu`) + `npu-thermal` | 5 THS zones + `cdev0/cdev1` (`cpufreq`) + `npu-thermal` (70/90 °C → `3600000.npu`) |
-| **Networking** | Gigabit `eth0` (`gmac0`) + USB1 AIC8800D80 Wi-Fi 6 | USB1 AIC8800D80 Wi-Fi 6 (`a69c:8d80` → `a69c:8d81`, `wlan0` HT/VHT/HE UP) |
-| **Status LEDs** | `radxa:blue:user` (`PJ27`), `radxa:green:power` (`PJ26`) | `radxa:green:user` (`PM2`, `[heartbeat]`) |
-| **E902 `remoteproc0`** | `start` → `running`, live `trace0` + RPMsg, clean `stop` | `start` → `running`, live `trace0` telemetry, clean `stop` → `offline` |
-| **3.0 TOPS NPU (`etnaviv` + Teflon)** | `/dev/dri/renderD128`, 6/6 bit-exact, 203 FPS MobileNetV1 | `/dev/dri/renderD128`, **`/usr/bin/npu-smoke-test` 6/6 PASS (`max_diff=0`, `Cosine=1.000000`)** |
-| **Cedrus VPU & ISP 602** | `cedrus-enc` (`/dev/video3`), `sun60i-isp` (`/dev/video1..2`) | `cedrus-enc` (`/dev/video3`, `NV12` → H.264/HEVC), `sun60i-isp` **1080p NV12 (15/15 frames)** |
-| **MIPI CSI-2 Cameras** | OV5647 (`i2c-3 0x36`) 2-lane capture | **Dual 4-lane IMX214** (`i2c-3 0x10 = UU` + `i2c-4 0x10 = UU`), live **1080p `RG10` @ ~47 FPS** |
+- **Auto-Selected DTB**:
+  - **Cubie A7A (LPDDR5)**: `sun60i-a733-cubie-a7a.dtb` (`Radxa Cubie A7A`, 6 GiB)
+  - **Cubie A7Z v2.00 (LPDDR4/4X)**: `sun60i-a733-cubie-a7z.dtb` (`Radxa Cubie A7Z`, 1.9 GiB usable)
+- **Auto-Applied Overlays**:
+  - **Cubie A7A**: `cubie-a7a-rproc` + `cubie-a7a-ov5647`
+  - **Cubie A7Z v2.00**: `cubie-a7a-rproc` + `cubie-a7z-imx214`
+- **PMIC & CPU DVFS**:
+  - **Cubie A7A**: AXP8191, `policy0` (416–1794 MHz) & `policy6` (416–2002 MHz)
+  - **Cubie A7Z v2.00**: AXP318/AXP8191 (all 45 regulators), `policy0` & `policy6` DVFS live
+- **Thermal & Cooling Maps**:
+  - **Cubie A7A**: 5 THS zones (`cpu-big`, `ddr`, `npu`, `cpu-little`, `gpu`) + `npu-thermal`
+  - **Cubie A7Z v2.00**: 5 THS zones + `cdev0/cdev1` (`cpufreq`) + `npu-thermal` (70/90 °C → `3600000.npu`)
+- **Networking**:
+  - **Cubie A7A**: Gigabit `eth0` (`gmac0`) + USB1 AIC8800D80 Wi-Fi 6
+  - **Cubie A7Z v2.00**: USB1 AIC8800D80 Wi-Fi 6 (`a69c:8d80` → `a69c:8d81`, `wlan0` HT/VHT/HE UP)
+- **Status LEDs**:
+  - **Cubie A7A**: `radxa:blue:user` (`PJ27`), `radxa:green:power` (`PJ26`)
+  - **Cubie A7Z v2.00**: `radxa:green:user` (`PM2`, `[heartbeat]`)
+- **E902 `remoteproc0`**:
+  - **Cubie A7A**: `start` → `running`, live `trace0` + RPMsg, clean `stop`
+  - **Cubie A7Z v2.00**: `start` → `running`, live `trace0` telemetry, clean `stop` → `offline`
+- **3.0 TOPS NPU (`etnaviv` + Teflon)**:
+  - **Cubie A7A**: `/dev/dri/renderD128`, 6/6 bit-exact, 203 FPS MobileNetV1
+  - **Cubie A7Z v2.00**: `/dev/dri/renderD128`, **`/usr/bin/npu-smoke-test` 6/6 PASS (`max_diff=0`, `Cosine=1.000000`)**
+- **Cedrus VPU & ISP 602**:
+  - **Cubie A7A**: `cedrus-enc` (`/dev/video3`), `sun60i-isp` (`/dev/video1..2`)
+  - **Cubie A7Z v2.00**: `cedrus-enc` (`/dev/video3`, `NV12` → H.264/HEVC), `sun60i-isp` **1080p NV12 (15/15 frames)**
+- **MIPI CSI-2 Cameras**:
+  - **Cubie A7A**: OV5647 (`i2c-3 0x36`) 2-lane capture
+  - **Cubie A7Z v2.00**: **Dual 4-lane IMX214** (`i2c-3 0x10 = UU` + `i2c-4 0x10 = UU`), live **1080p `RG10` @ ~47–48.65 FPS**
 
 **One honest open item on A7Z v2:** Warm software `reboot` on the A7Z v2 currently resets without returning to `boot0` (cold power-cycle boots cleanly every time). We are investigating whether AXP318's cold-reset register (`0x54`/`0x55`) or the A733 watchdog timer reset (`WDT_CFG`) needs a board-specific quirk.
 
