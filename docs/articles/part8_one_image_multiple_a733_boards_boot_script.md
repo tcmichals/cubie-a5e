@@ -13,7 +13,7 @@ If you saw [Hackster.io's launch coverage of the original Radxa Cubie A7Z v1](ht
 
 Before diving into the **Cubie A7Z v2 boot-up**, look at what changed on the backside of the v2.00 hardware revision:
 
-![Radxa Cubie A7Z v2 Backside Hardware Layout](version-v2.webp)
+![Radxa Cubie A7Z v2 Backside Hardware Layout](cubie_a7z_v2_backside.jpg)
 *Radxa Cubie A7Z v2.00 backside layout: microSD slot (left), **dual 4-lane MIPI CSI-2 camera connectors** (highlighted in red, top and bottom, wired to `MCSIA`/`i2c4` and `MCSIB`/`i2c3`), display/expansion FPC (green), and 1-lane PCIe Gen 3 FPC (cyan) beside the onboard UFS/eMMC flash.*
 
 Compared to the single-camera v1 board, **Cubie A7Z v2 adds a second 4-lane MIPI CSI-2 connector (`MCSIA` / `i2c4`)** alongside an updated backside FPC layout (dual red CSI ports, green display FPC, cyan 1-lane PCIe Gen 3 FPC, UFS, and microSD)—turning a Zero-sized SBC into a native **stereo dual-camera edge-AI board**.
