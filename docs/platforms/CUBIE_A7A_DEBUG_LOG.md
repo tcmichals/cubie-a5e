@@ -2074,3 +2074,43 @@ Full disassembly of `vipdrv_hw_trigger` (`0x1bb0`), `mmu_alloc_page_info` (`0xcb
   - Full `mobilenet_v1_1_224_quant.tflite` (4.1 MB, 224×224): **`10.258 ms`** (vs `19.272 ms` CPU), `994/1001` exact, **`Cosine = 0.999958`** (13 IRQs).
   - Full `mobilenet_v2_tflite_1_0_224_quantized_v1.tflite` (3.5 MB, 224×224): **`17.332 ms`**, **`Cosine = 0.9818`** (73 IRQs).
   - Full `inception_v1_224_quant.tflite` (6.5 MB, 224×224): **`Cosine = 0.999612`** (217 IRQs); `yolox_nano_full_integer_quant.tflite` (6.9 MB): **`Cosine = 0.9385`** (133 IRQs).
+
+
+---
+
+## §17. Cubie A7Z v2 Unified Bring-Up: Dual-Camera TDM200 + ISP 602, 128 GB UFS 3.x, Live 3A Stats/Params, and AXP318W Reboot Audit (2026-12-05/06)
+
+### 1. 4-Lane IMX214 → TDM200 → Hardware ISP 602 (1080p NV12) & 4-Engine Drone Pipeline (`ecd1c0f3b7ff`)
+- **`dphy1` (`MCSIB` / CSI-R) deskew fix**: `DESKEW1_LANECK_SET = 0x7` caused 1.2 Gbps/lane bit skew (corrupting every 3rd pixel and truncating lines to 1714 px); setting `0x2` (matching `dphy0`) eliminated skew completely (`phy-sun55i-a523-mipi-dphy.c`).
+- **CSIC async bridge bypass (A733 User Manual §16.1.6.1)**: When `CLK_ISP == CLK_CSI == 600 MHz`, setting `ISP_BRIDGE_EN = 0`, `MCSI_CLK_MODE = 0`, `MCSI_POST_CLK_MODE = 0` (`sun55i_a523_csi.c`, only on idle `0 -> 1` refcount transition — never mid-stream!) and starting `sun60i-isp` before `bridge_enable` (`sun6i_csi_bridge.c`) eliminated `HB_SHORT` completely.
+- **TDM200 silicon latch quirks (`sun60i_isp.c`)**: Both `TDM_RX_EN` → `TDM_RX_CAP_EN` and `TDM_TX_EN` → `TDM_TX_CAP_EN` require separate `writel()` calls; `ISP_TOP_CFG0_REG` staged `EN` → `OFFLINE` → `CAP_EN`; `tdm_offline=true` default.
+- **Live 4-Engine Concurrent Silicon Proof (`Linux 7.1.0 #39`, full clocks 1.79 / 2.00 GHz, fan on, 4% avg CPU, 36.3 °C peak)**:
+  - CSI-R (`/dev/video0`, TDM200 + ISP 602 1080p NV12): **200/200 frames @ 48.65 FPS**, 0 drops, `rx0_f=201 tx_f=200 isp_f=200 rx0_fe=0 ist=0`.
+  - CSI-L (`/dev/video1`, 1080p RAW10 bypass): **200/200 frames @ 48.65 FPS**, 0 drops (**97.30 FPS combined dual-cam 1080p**).
+  - Cedrus H.265 (`/dev/video4`): **60/60 live IMX214+ISP602 1080p NV12 frames → `173.6 KB` valid `HEVC (Main) 1920×1080`** (solo H.265 = **72.62 FPS**).
+  - 3.0 TOPS NPU (`etnaviv` + Teflon): **191.3 FPS** MobileNetV1 INT8 (`5.23 ms`, `p99=5.48 ms`, `Cosine=0.999958`, 200 NPU IRQs) concurrently with all 3 other engines.
+
+### 2. Dual-Channel TDM200 + Hardware ISP 602 (`ch0` + `ch1`) & Live 3A Stats/Params (`3d164681f890`)
+- **Dual virtual channels in `sun60i-isp`**: Added per-channel ISP AHB register banks (`ISP_AHB_BASE(ch) = 0x0020 + ch * 0x0030`, `GIC_SPI 129` for ch0 and `GIC_SPI 130` for ch1) and per-channel TDM200 RX engines (`TDM_RX_BASE(ch) = 0x100 + ch * 0x80`, `TDM_IRQ_RX0_FRM_DONE | TDM_IRQ_RX1_FRM_DONE`).
+- **`v4l2-async` child-node binding**: Linux 7.1 rejects endpoint fwnodes in `v4l2_async_register_subdev()`. Added `isp_ch1: channel@1` child node under `isp@5900000` in `sun60i-a733.dtsi` (looked up via `of_get_child_by_name(dev->of_node, "channel")`), registering `sun60i-isp` (`/dev/video2` params, `/dev/video3` stats) on `/dev/media0` and `sun60i-isp-ch1` (`/dev/video4` params, `/dev/video5` stats) on `/dev/media1`.
+- **Live Silicon Proof on `#44`**:
+  - All 3 ISP/TDM IRQs active (`GICv3 166` TDM, `161` ISP ch0, `162` ISP ch1).
+  - TDM RX1 + ISP ch1 processed **284/284** (solo) and **420/420** (concurrent) frames cleanly with 0 errors.
+  - **Live Hardware 3A Stats & Dynamic Params (`/dev/video3` + `/dev/video2`)**: Verified live on `#44` alongside 30/30 1080p NV12 frames on `/dev/video0`: `STAT[0..2]: ver=1 frame_id=1..3 ae_nz=432/864` (216 hardware AE grid zones populated every frame) and dynamic WB gain parameter buffer (`r=320, gr=256, gb=256, b=340`) applied & dequeued cleanly. Note: setting `ISP_MOD1_HIST_EN` (`BIT(27)`) without initializing HIST0 window registers stalls frame 1 (`rx_f=992 tx_f=1 isp_f=0`); keep `ISP_MOD1_GAMMA_EN | ISP_MOD1_AE_EN` (AWB is already enabled in `isp602_default_reg` `0x140162f0`).
+- **VIPP1 / BK1 Virtual-Channel 1 Demux (`#45`, deployed to `/boot/Image`, pending next cold boot test)**:
+  - On `#44`, TDM RX1 + ISP ch1 produced 420/420 frames, but `/dev/video1` (`BK1`) timed out because `sun55i_a523_csi.c` wrote `VIPP1_IN = 1` and used `VIPP_CH0_CTRL (+0x40)` / `DMA_CH0 (+0x200)`. Per vendor `vipp200_reg_i.h` (`VIPP_CH_AMONG_OFFSET = 0x40`) and `dma140_reg_i.h` (`CSIC_DMA_CH_OFF = 0x200`), both VIPP0 and VIPP1 take `ISP0` (`0`), and `dma_id = 1` demuxes ISP ch1 using `VIPP_CH_CTRL(1)` (`+0x80`) and `BK1` `DMA_CH1` (`+0x400`). Implemented in `3d164681f890` (`W=1` clean) and staged at `/boot/Image`.
+
+### 3. Onboard 128 GB UFS 3.x Storage Verified Live (`9cf35448d6bd`, `Linux 7.1.0 #41`)
+- Ported Allwinner's A733 UFS host/M-PHY 4.1 init (`old-kernels/linux-a733/bsp/drivers/ufs/sunxi-ufs-platform.c`) into `drivers/ufs/host/ufs-sun60i.c` (wrapper `REG_UFS_CFG 0x200`, `REG_UFS_CLK_GATE 0x204`, `REG_UFS_PPU_ACTIVE 0x32c`, RTC DCXO 26 MHz gating `0x0709015c..0x0709016c`, `rst_phy` deassert after initial RMMI DME config + `MPHY_SRAM_INIT_DONE` poll + C10 CR AFE/PLL cal + HS-G4 Rate B).
+- **Live Silicon Proof**: **YMTC `YMUS8A1TE2D1C1` 128 GB (119 GiB) `/dev/sda`** (+ 16 MiB boot LUNs `/dev/sdb`, `/dev/sdc`) enumerated in **180 ms** (`current_power_mode = 0x11` HS-G4), measuring **757.2 MB/s** sequential read (`512 MiB` in `0.676 s`).
+
+### 4. A7Z v2 Warm Reboot Root-Cause Audit (Do Not Re-Test Priority Swaps!)
+- **How Radxa Bullseye (5.15) reboots**: Bullseye keeps `scp.fex` running on the E902; `PSCI SYSTEM_RESET` forwards the request from BL31 to `scp.fex`, which sequences the PMIC over `s_twi0`. Our unified image intentionally removes `scp.fex` (`FIT-NO-SCP`) so Linux `remoteproc` owns the E902.
+- **AXP318W Datasheet (`AXP318W_Datasheet_V1.0_cn.pdf` §6.11.2.63, `REG 55H`)**:
+  - Live readback on A7Z v2: `0x50=0x01, 0x51=0x00, 0x52=0xff, 0x53=0xab, 0x54=0x0d, 0x55=0x33, 0x56=0x00, 0x57=0x56`.
+  - `REG 55H` bit 7 = software power off, bit 6 = software restart, bit 3 = `PWROK` pull-low PMIC restart enable (`0` at boot on A7Z v2).
+- **All three software-only reboot paths tested on live A7Z v2 silicon without `scp.fex` (all fail to reach `boot0`)**:
+  1. `PSCI SYSTEM_RESET` (stock BL31, no `scp.fex`) → hangs silently after `Requesting system reboot`.
+  2. `AXP318W REG 55H |= BIT(6)` (`i2cset -f -y 5 0x36 0x55 0x73`) → powers off AXP318W rails without restarting.
+  3. `WDT0_CPUX WDT_SRST_REG` (`devmem 0x02050008 32 0x16aa0001`) both with `REG 55H = 0x33` (bit 3 = 0) and with `REG 55H = 0x3b` (bit 3 = 1) → halts silently with no `boot0` UART banner.
+- **Kept clean in `3d164681f890`**: `sunxi_wdt.c` restart priority restored to mainline `128` (never flip it again); `axp20x.c` enables `AXP8191_PWROK_RESTART_EN` (`BIT(3)`) on probe. Further warm-reboot work requires inspecting BL31/Armbian or reporting to Radxa.
