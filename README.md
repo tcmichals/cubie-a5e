@@ -254,6 +254,6 @@ cubie-a5e/
 
 ## License
 
-This repository (firmware, Buildroot configs, scripts, CAD generators, and documentation) is licensed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — see [LICENSE](LICENSE).
-
-Linux kernel drivers and patches (in `linux-cubie` and kernel patch directories) are licensed under **`GPL-2.0-or-later`** (or `GPL-2.0-only` where required by the upstream kernel subsystem) so they remain compatible with mainline Linux as well as GPL-3.0 projects.
+- **Repository (`cubie-a5e` firmware, Buildroot configs, scripts, CAD generators, and documentation)**: **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — see [LICENSE](LICENSE).
+- **Linux kernel drivers and patches** (in `linux-cubie` and kernel patch directories): **`GPL-2.0-or-later`** (or `GPL-2.0-only` where required by the upstream kernel subsystem) for full mainline Linux compatibility.
+- **Mesa 3D patches** (`project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/`): **`MIT`** (matching upstream Mesa 3D).
