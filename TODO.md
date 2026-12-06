@@ -1460,9 +1460,9 @@ Target: Single unified A733 SD card image (`bld.a7a/images/sdcard.img`, `linux-c
 
 ## 3. Storage & Expansion (Post-Vision Milestones)
 
-- [ ] **Allwinner A733 UFS Host/PHY Glue Driver (`0x04520000`)**:
-  - [x] Mainline-style `ufs-sun60i.c` (`CONFIG_SCSI_UFS_SUN60I`, `W=1` clean) + `ufs@4520000` (`GIC_SPI 165`, clocks/resets verified from vendor A7Z DTB) added in `linux-cubie` (`a02cdd77274d`, `status = "disabled"` until board-tested with AXP8191 `dldo6`/`dcdc8` rails).
-  - [ ] Enable on A7Z v2, verify UFS block device enumeration, and migrate OS rootfs to UFS (dedicating microSD to segmented video recording).
+- [x] **Allwinner A733 UFS Host/PHY Glue Driver (`0x04520000`, VERIFIED ON SILICON 2026-12-05)**:
+  - [x] Mainline `ufs-sun60i.c` (`CONFIG_SCSI_UFS_SUN60I=y`, `W=1` clean, `linux-cubie` `9cf35448d6bd`) + `ufs@4520000` (`GIC_SPI 165`, AXP8191 `dldo6` 2.5V / `dcdc8` 1.2V rails, RTC DCXO 26 MHz refclk, Synopsys M-PHY 4.1 RMMI + C10 CR init, HS-G4 Rate B).
+  - [x] **Live A7Z v2 Silicon Proof (`Linux 7.1.0 #41`)**: Onboard **128 GB (119 GiB) YMTC `YMUS8A1TE2D1C1` UFS 3.x** enumerated cleanly as `/dev/sda` (+ 16 MiB boot LUNs `/dev/sdb`, `/dev/sdc`) in 180 ms (`current_power_mode = 0x11` HS-G4), measuring **757.2 MB/s** sequential read (`512 MiB` in `0.676 s`).
 - [ ] **PCIe Gen 3 (1-Lane FPC, `0x06000000`)**:
   - [x] Mainline-style DesignWare `pcie-sun60i.c` (`CONFIG_PCIE_SUN60I`, `W=1` clean) + `pcie@6000000` (`GIC_SPI 152`/`153`, `PD_PCIE`, clocks/resets) added in `linux-cubie` (`a02cdd77274d`, `status = "disabled"`); A7Z v2 schematic GPIOs verified (`PD20` `PCIE_PWR_EN`, `PD22` `PERST#`, `PD21` `WAKE#`).
   - [ ] Wire Cadence combo PHY1 (`0x06c02000`) + enable on A7Z v2 and test with a PCIe Gen 3 NVMe/endpoint card.

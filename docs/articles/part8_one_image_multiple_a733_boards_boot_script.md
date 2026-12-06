@@ -474,6 +474,8 @@ Captured live on the Cubie A7Z v2 at **full clock (`1.79 GHz` A55 / `2.00 GHz` A
 - **LPDDR4/4X DRAM Probe (`32 MiB × 20` @ full clock)**:
   - **Copy**: **3,639.8 MB/s** (**7,279.5 MB/s** total read+write DRAM traffic)
   - **Write**: **7,967.9 MB/s**
+- **Onboard 128 GB UFS 3.x Storage (`ufs-sun60i` @ `0x04520000`, HS-G4 Rate B)**:
+  - **YMTC `YMUS8A1TE2D1C1` (`128 GB` / `119 GiB` `/dev/sda`)**: enumerated in 180 ms, **757.2 MB/s** sequential read (`512 MiB` in `0.676 s`) — ~20× faster than microSD!
 - **Thermal Headroom**: With a simple fan blowing across the SoC, full-clock 2.0 GHz + 3.0 TOPS NPU loads stayed at **36.3–43.6 °C** (26+ °C below the 70 °C passive throttle trip); even bare-PCB with no heatsink at 780 MHz cap, the board stayed at **49.5–57.8 °C** (102.3 FPS MobileNetV1, 64.5 FPS SSD-MobileNetV1).
 
 ---
