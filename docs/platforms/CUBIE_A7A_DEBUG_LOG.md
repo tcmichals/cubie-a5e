@@ -2118,5 +2118,5 @@ Full disassembly of `vipdrv_hw_trigger` (`0x1bb0`), `mmu_alloc_page_info` (`0xcb
 - **All three software-only reboot paths tested on live A7Z v2 silicon without `scp.fex` (all fail to reach `boot0`)**:
   1. `PSCI SYSTEM_RESET` (stock BL31, no `scp.fex`) → hangs silently after `Requesting system reboot`.
   2. `AXP318W REG 55H |= BIT(6)` (`i2cset -f -y 5 0x36 0x55 0x73`) → powers off AXP318W rails without restarting.
-  3. `WDT0_CPUX WDT_SRST_REG` (`devmem 0x02050008 32 0x16aa0001`) both with `REG 55H = 0x33` (bit 3 = 0) and with `REG 55H = 0x3b` (bit 3 = 1) → halts silently with no `boot0` UART banner.
+  3. `WDT0_CPUX WDT_SRST_REG` (`devmem 0x02050008 32 0x16aa0001`) both with `REG 55H = 0x33` (bit 3 = 0) and with `REG 55H = 0x3b` (bit 3 = 1), AND `WDT_CPUS` (`devmem 0x07021008 32 0x16aa0001`, which TF-A `sunxi_native_pm.c` uses) with `REG 55H` bit 3 = 1 → all halt silently with no `boot0` UART banner.
 - **Kept clean in `3d164681f890`**: `sunxi_wdt.c` restart priority restored to mainline `128` (never flip it again); `axp20x.c` enables `AXP8191_PWROK_RESTART_EN` (`BIT(3)`) on probe. Checked Armbian `cubie-a7z.csc`: Armbian uses vendor `6.6.98-vendor-sun60iw2` + vendor boot blobs (with `scp.fex`), so it does not solve mainline no-SCP warm reboot. Further warm-reboot work requires source-built TF-A BL31 or reporting to Radxa.
