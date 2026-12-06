@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""
+a733-isp-3a — Userspace closed-loop AE + White Balance controller for
+Allwinner A733 Hardware ISP 602 (sun60i-isp).
+
+Reads per-frame hardware AE zone statistics (432 x u16) from sun60i-isp-stats
+(META_CAPTURE), drives the IMX214/OV5647 sensor exposure & analogue_gain via
+V4L2 subdev ioctls, and queues per-frame BLC / WB / Gamma configs to
+sun60i-isp-params (META_OUTPUT).
+
+Works with both ISP virtual channels:
+  --ch 0 : /dev/media0 (CSI-R, sun60i-isp-params / sun60i-isp-stats)
+  --ch 1 : /dev/media1 (CSI-L, sun60i-isp1-params / sun60i-isp1-stats)
+"""
+
+import argparse
+import fcntl
+import mmap
+import os
+import re
+import signal
+import struct
+import subprocess
+import sys
+import time
+
+# V4L2 ioctl numbers (arm64 Linux 7.1)
+VIDIOC_S_CTRL = 0xC008561C
+VIDIOC_G_CTRL = 0xC008561B
+VIDIOC_REQBUFS = 0xC0145608
+VIDIOC_QUERYBUF = 0xC0585609
+VIDIOC_QBUF = 0xC058560F
+VIDIOC_DQBUF = 0xC0585611
+VIDIOC_STREAMON = 0x40045612
+VIDIOC_STREAMOFF = 0x40045613
+
+V4L2_BUF_TYPE_META_CAPTURE = 13
+V4L2_BUF_TYPE_META_OUTPUT = 14
+V4L2_MEMORY_MMAP = 1
+
+# V4L2 sensor control IDs
+V4L2_CID_EXPOSURE = 0x00980911
+V4L2_CID_ANALOGUE_GAIN = 0x009E0903
+
+# sun60i-isp-config.h constants
+SUN60I_ISP_PARAM_API_V1 = 1
+SUN60I_ISP_MOD_BLC = 1 << 0
+SUN60I_ISP_MOD_WB = 1 << 1
+SUN60I_ISP_MOD_CCM = 1 << 2
+SUN60I_ISP_MOD_GAMMA = 1 << 3
+SUN60I_ISP_STAT_AE_SIZE = 0x0360  # 864 bytes = 432 x u16
+
+running = True
+
+
+def _handle_sig(_sig, _frame):
+    global running
+    running = False
+
+
+def discover_media_nodes(media_dev):
+    """Parse media-ctl -p output to locate sensor subdev, params, and stats nodes."""
+    out = subprocess.check_output(["media-ctl", "-d", media_dev, "-p"], text=True)
+    sensor_dev = None
+    params_dev = None
+    stats_dev = None
+    cur_name = ""
+    for line in out.splitlines():
+        m = re.match(r"^- entity \d+: ([^\(]+)", line)
+        if m:
+            cur_name = m.group(1).strip()
+        m2 = re.search(r"device node name (/dev/\S+)", line)
+        if m2:
+            node = m2.group(1)
+            if "imx214" in cur_name or "ov5647" in cur_name:
+                sensor_dev = node
+            elif "params" in cur_name:
+                params_dev = node
+            elif "stats" in cur_name:
+                stats_dev = node
+    return sensor_dev, params_dev, stats_dev
+
+
+def set_ctrl(fd, cid, value):
+    buf = bytearray(struct.pack("<Ii", cid, int(value)))
+    fcntl.ioctl(fd, VIDIOC_S_CTRL, buf)
+
+
+def get_ctrl(fd, cid):
+    buf = bytearray(struct.pack("<Ii", cid, 0))
+    fcntl.ioctl(fd, VIDIOC_G_CTRL, buf)
+    return struct.unpack("<Ii", buf)[1]
+
+
+class MetaQueue:
+    def __init__(self, dev, buf_type, count=3):
+        self.dev = dev
+        self.buf_type = buf_type
+        self.fd = os.open(dev, os.O_RDWR)
+        self.bufs = []
+        self.streaming = False
+
+        req = bytearray(struct.pack("<III8x", count, buf_type, V4L2_MEMORY_MMAP))
+        fcntl.ioctl(self.fd, VIDIOC_REQBUFS, req)
+        actual = struct.unpack_from("<I", req, 0)[0]
+
+        for i in range(actual):
+            b = bytearray(88)
+            struct.pack_into("<II", b, 0, i, buf_type)
+            struct.pack_into("<I", b, 60, V4L2_MEMORY_MMAP)
+            fcntl.ioctl(self.fd, VIDIOC_QUERYBUF, b)
+            length = struct.unpack_from("<I", b, 72)[0]
+            offset = struct.unpack_from("<I", b, 64)[0]
+            mm = mmap.mmap(
+                self.fd,
+                length,
+                mmap.MAP_SHARED,
+                mmap.PROT_READ | mmap.PROT_WRITE,
+                offset=offset,
+            )
+            self.bufs.append((i, mm, length))
+
+    def qbuf(self, idx, bytesused=0):
+        b = bytearray(88)
+        struct.pack_into("<II", b, 0, idx, self.buf_type)
+        if bytesused:
+            struct.pack_into("<I", b, 8, bytesused)
+        struct.pack_into("<I", b, 60, V4L2_MEMORY_MMAP)
+        fcntl.ioctl(self.fd, VIDIOC_QBUF, b)
+
+    def dqbuf(self):
+        b = bytearray(88)
+        struct.pack_into("<II", b, 0, 0, self.buf_type)
+        struct.pack_into("<I", b, 60, V4L2_MEMORY_MMAP)
+        fcntl.ioctl(self.fd, VIDIOC_DQBUF, b)
+        return struct.unpack_from("<I", b, 0)[0]
+
+    def streamon(self):
+        fcntl.ioctl(self.fd, VIDIOC_STREAMON, struct.pack("<I", self.buf_type))
+        self.streaming = True
+
+    def close(self):
+        if self.streaming:
+            try:
+                fcntl.ioctl(self.fd, VIDIOC_STREAMOFF, struct.pack("<I", self.buf_type))
+            except OSError:
+                pass
+            self.streaming = False
+        for _, mm, _ in self.bufs:
+            mm.close()
+        self.bufs.clear()
+        os.close(self.fd)
+
+
+def build_wb_params(plen, r, g, b, blc=0):
+    buf = bytearray(plen)
+    mod_mask = SUN60I_ISP_MOD_WB | (SUN60I_ISP_MOD_BLC if blc else 0)
+    struct.pack_into(
+        "<IIIIhhhhHHHH",
+        buf,
+        0,
+        SUN60I_ISP_PARAM_API_V1,
+        mod_mask,
+        mod_mask,
+        mod_mask,
+        blc,
+        blc,
+        blc,
+        blc,
+        int(r),
+        int(g),
+        int(g),
+        int(b),
+    )
+    return buf
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Allwinner A733 Hardware ISP 602 3A loop")
+    ap.add_argument("--ch", type=int, default=0, choices=(0, 1), help="ISP channel (0=CSI-R, 1=CSI-L)")
+    ap.add_argument("--target", type=float, default=140.0, help="Target AE mean luma (u16, default 140)")
+    ap.add_argument("--wb", default="300,256,340", help="Q8 WB gains R,G,B (256=1.0x, default 300,256,340)")
+    ap.add_argument("--min-exp", type=int, default=16)
+    ap.add_argument("--max-exp", type=int, default=1960)
+    ap.add_argument("--max-gain", type=int, default=448)
+    ap.add_argument("--frames", type=int, default=0, help="Stop after N stats frames (0=continuous)")
+    args = ap.parse_args()
+
+    signal.signal(signal.SIGINT, _handle_sig)
+    signal.signal(signal.SIGTERM, _handle_sig)
+
+    media_dev = f"/dev/media{args.ch}"
+    sensor_dev, params_dev, stats_dev = discover_media_nodes(media_dev)
+    if not (sensor_dev and params_dev and stats_dev):
+        sys.exit(f"Failed to discover nodes on {media_dev}: sensor={sensor_dev} params={params_dev} stats={stats_dev}")
+
+    wb_r, wb_g, wb_b = (int(x) for x in args.wb.split(","))
+    print(f"[a733-isp-3a] ch={args.ch} sensor={sensor_dev} params={params_dev} stats={stats_dev} target={args.target:.1f} wb=({wb_r},{wb_g},{wb_b})")
+
+    sfd = os.open(sensor_dev, os.O_RDWR)
+    exp = get_ctrl(sfd, V4L2_CID_EXPOSURE)
+    gain = get_ctrl(sfd, V4L2_CID_ANALOGUE_GAIN)
+
+    stats_q = MetaQueue(stats_dev, V4L2_BUF_TYPE_META_CAPTURE, count=3)
+    params_q = MetaQueue(params_dev, V4L2_BUF_TYPE_META_OUTPUT, count=2)
+
+    try:
+        for i, _, _ in stats_q.bufs:
+            stats_q.qbuf(i)
+
+        # Queue initial WB params before streaming
+        pidx, pmm, plen = params_q.bufs[0]
+        pmm.seek(0)
+        pmm.write(build_wb_params(plen, wb_r, wb_g, wb_b))
+        params_q.qbuf(pidx, plen)
+        params_inflight = True
+
+        stats_q.streamon()
+        params_q.streamon()
+
+        count = 0
+        last_log = time.monotonic()
+
+        while running and (args.frames == 0 or count < args.frames):
+            idx = stats_q.dqbuf()
+            data = stats_q.bufs[idx][1]
+            ver, frame_id = struct.unpack_from("<II", data, 0)
+            ae_zones = struct.unpack_from("<432H", data, 8)
+            stats_q.qbuf(idx)
+
+            if params_inflight:
+                params_q.dqbuf()
+                params_inflight = False
+
+            mean_luma = sum(ae_zones) / len(ae_zones)
+            # Damped proportional AE loop: adjust exposure first, then analogue gain
+            err_ratio = args.target / max(mean_luma, 1.0)
+            if abs(err_ratio - 1.0) > 0.08:
+                step = 1.0 + 0.35 * (err_ratio - 1.0)
+                step = max(0.65, min(1.5, step))
+                total = max(1.0, exp * (1.0 + gain / 64.0)) * step
+                if total <= args.max_exp:
+                    new_exp = int(max(args.min_exp, min(args.max_exp, round(total))))
+                    new_gain = 0
+                else:
+                    new_exp = args.max_exp
+                    new_gain = int(max(0, min(args.max_gain, round((total / args.max_exp - 1.0) * 64.0))))
+
+                if new_exp != exp:
+                    set_ctrl(sfd, V4L2_CID_EXPOSURE, new_exp)
+                    exp = new_exp
+                if new_gain != gain:
+                    set_ctrl(sfd, V4L2_CID_ANALOGUE_GAIN, new_gain)
+                    gain = new_gain
+
+            count += 1
+            now = time.monotonic()
+            if count == 1 or (now - last_log) >= 0.5 or count == args.frames:
+                print(
+                    f"  frame={frame_id:4d} ae_mean={mean_luma:6.2f} (min={min(ae_zones):3d} max={max(ae_zones):3d}) "
+                    f"exp={exp:4d} gain={gain:3d} wb=({wb_r},{wb_g},{wb_b})",
+                    flush=True,
+                )
+                last_log = now
+    finally:
+        stats_q.close()
+        params_q.close()
+        os.close(sfd)
+
+
+if __name__ == "__main__":
+    main()
