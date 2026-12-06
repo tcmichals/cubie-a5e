@@ -796,6 +796,17 @@ The Phase 1 driver implements an in-line V4L2 subdevice (`v4l2_subdev`) particip
   - Gamma LUT (`+0x5000`, 1024 `u32` entries packed `R[9:0] | G[19:10] | B[29:20]`): populated with `int_sqrt(i * 1023)` (~gamma 2.0) and enabled via `BIT(17)` in `ISP_LOAD_MODULE_BYPASS1` (`+0x134`).
   - Open follow-up: `GB10` RAW10 capture after ISP/VIPP wiring needs `CSI_TOP` routing review (0 CSI IRQs when VIPP/ISP are idle).
 
+#### 9.4 Dual-Channel TDM200 Offline Mode + Virtual-Channel ISP 602 & Closed-Loop 3A (`linux-cubie` `3d164681f890` + `920c00c03ac2`, 2026-12-06)
+Verified live on **Radxa Cubie A7Z v2** (`Linux 7.1.0 #46 SMP PREEMPT_RT`) with **2× 4-lane Sony IMX214** cameras streaming simultaneously through the single Hardware ISP 602 via **TDM200 (`0x05908000`, `GIC_SPI 134`)**:
+- **Hardware Architecture**:
+  - **CSIC TOP**: `ISP0_IN0 (+0x030) = parser1 (4)` (CSI-R → TDM RX0) and `ISP0_IN1 (+0x034) = parser0 (0)` (CSI-L → TDM RX1); both `VIPP0_IN (+0x0a0)` and `VIPP1_IN (+0x0a4)` select `ISP0 (0)`.
+  - **TDM200 (`sun60i_isp.c`)**: `TDM_RX_CHN_LINEARX4` + `TDM_RX_WORK_MODE_OFFLINE`; per-channel RX engines (`TDM_RX_BASE(ch) = 0x100 + ch * 0x80`, 3 coherent 10-bit packed DMA buffers each); `TDM_RX_EN` → `TDM_RX_CAP_EN` and `TDM_TX_EN` → `TDM_TX_CAP_EN` require separate `writel()` calls.
+  - **ISP 602 Virtual Channels**: Per-channel AHB register banks (`ISP_AHB_BASE(ch) = 0x0020 + ch * 0x0030`) with independent GIC IRQs (`GIC_SPI 129` ch0, `GIC_SPI 130` ch1) and DT child-node binding (`isp_ch1: channel@1`), exposing `sun60i-isp` (`/dev/video2` params, `/dev/video3` stats) on `/dev/media0` and `sun60i-isp-ch1` (`/dev/video4` params, `/dev/video5` stats) on `/dev/media1`.
+  - **VIPP & BK Virtual-Channel Demux (`sun55i_a523_csi.c`)**: In NV12 mode, `VIPP_TOP_EN` sets `VIPP_WORK_MODE_OFFLINE (BIT(4))` with `VIPP_CH_CTRL(ch) = 0x040 + ch * 0x40`, and `CSIC_DMA_MUL_CH_CFG (+0x004)` sets `MUL_CH_EN (BIT(0))` with `BK` channel bank stride `0x200` (`DMA_CH0 = +0x200`, `DMA_CH1 = +0x400`). RAW10 bypass uses `ISP[dma_id + 1]` with `ch = 0`.
+  - **Async Bridge Bypass**: When `CLK_ISP == CLK_CSI == 600 MHz`, bypass `ISP_BRIDGE_EN` and clock parser/post from `CLK_ISP` (`CCU_MODE` switched only on idle `0 -> 1` refcount transition).
+- **Closed-Loop Userspace 3A (`/usr/bin/a733-isp-3a`)**: Reads 432 × `u16` hardware AE zones per frame from `sun60i-isp-stats`, drives sensor `V4L2_CID_EXPOSURE` + `V4L2_CID_ANALOGUE_GAIN` via V4L2 subdev ioctls, and queues Q8 WB gain updates to `sun60i-isp-params` (`--ch 0` or `--ch 1`).
+- **Silicon Proof (`#46`)**: Concurrent **CSI-R (`/dev/video0`) + CSI-L (`/dev/video1`)** both streaming **1080p NV12 @ 48.65 FPS each (97.30 FPS combined)**, 0 drops, `rx_fe=0`, `ist=0`, exact `262`/`262` ISP IRQs, running alongside dual `/usr/bin/a733-isp-3a` loops (`120/120` stats frames each) and **3.0 TOPS NPU MobileNetV1 INT8 @ 170.0 FPS** at **13.9% total 8-core CPU**.
+
 ---
 
 ### Open items (to be checked by readback or the UM, not taken from vendor or forum)

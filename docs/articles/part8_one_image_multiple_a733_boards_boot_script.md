@@ -446,14 +446,16 @@ Saving compressed 1080p video via the mainline V4L2 M2M hardware encoder (`/dev/
 - **H.264 (AVC)**: **51.65–62.97 FPS** (**15.88–19.36 ms/frame**, `75.6 KB` for 60 frames), **4.2–4.5% total CPU**, `53.1–55.1 °C`
 - **H.265 (HEVC)**: **72.62 FPS** (**13.77 ms/frame**, `826.2 ms` wall time for 60 frames, `32.2 KB` — **2.3× smaller** than H.264 on the same input!), **5.8% total CPU**, `55.9 °C`
 
-### 6.3 4-Engine Concurrent Vision Pipeline (TDM200 + ISP 602 NV12 + Dual-Cam + Live H.265 + 3.0 TOPS NPU)
+### 6.3 4-Engine Concurrent Vision Pipeline (Dual-Cam TDM200 + ISP 602 NV12 + Dual 3A + Live H.265 + 3.0 TOPS NPU)
 
-With all four hardware engines running **simultaneously** on Mainline Linux 7.1 `PREEMPT_RT` (full clocks `1.79 / 2.00 GHz`, fan on, **4% average CPU**, **36.3 °C peak**, zero dropped frames and zero ISP/TDM errors):
+With all hardware engines running **simultaneously** on Mainline Linux 7.1 `PREEMPT_RT` (full clocks `1.79 / 2.00 GHz`, fan on, zero dropped frames and zero ISP/TDM errors):
 
-- **Forward Camera (CSI-R `/dev/video0`, 4-lane IMX214 → TDM200 → Hardware ISP 602 → 1080p NV12)**: **48.65 FPS** (200/200 frames, 0 drops, `rx0_fe=0`, `ist=0`)
-- **Downward Camera (CSI-L `/dev/video1`, 4-lane IMX214 → 1080p RAW10 bypass)**: **48.65 FPS** (200/200 frames, 0 drops — **97.30 FPS combined dual-camera 1080p**)
-- **Cedrus H.265 Encoder (`/dev/video4`)**: **60/60 live IMX214 + ISP 602 1080p NV12 frames → `173.6 KB` valid `HEVC (Main) 1920×1080` bitstream** (verified clean decode via `ffprobe`/`ffmpeg`)
-- **3.0 TOPS NPU (`etnaviv` + Mesa Teflon)**: **MobileNetV1 INT8 @ 191.3 FPS** (**5.23 ms** mean, `p99 = 5.48 ms`, **`Cosine = 0.999958`**, 200 NPU IRQs) — within 3% of solo NPU while both 1080p cameras, Hardware ISP 602, and H.265 encode run concurrently.
+- **Dual-Camera Time-Multiplexed Hardware ISP 602 (`Linux 7.1.0 #46`, TDM200 offline mode + VIPP/BK virtual-channel demux)**:
+  - **Forward Camera (CSI-R `/dev/video0`, 4-lane IMX214 → TDM200 RX0 → ISP 602 ch0 → 1080p NV12)**: **48.65 FPS** (150/150 frames, 0 drops, `rx_fe=0`, `ist=0`)
+  - **Downward Camera (CSI-L `/dev/video1`, 4-lane IMX214 → TDM200 RX1 → ISP 602 ch1 → 1080p NV12)**: **48.65 FPS** (150/150 frames, 0 drops — **97.30 FPS combined dual-camera Hardware ISP 602 1080p NV12**)
+  - **Independent Dual Closed-Loop Hardware 3A (`/usr/bin/a733-isp-3a --ch 0` & `--ch 1`)**: Both cameras run live per-frame hardware AE zone readback (`432 × u16` zones via `/dev/video3` & `/dev/video5`) + dynamic WB parameter injection (`/dev/video2` & `/dev/video4`) simultaneously (`120/120` stats frames each, `rc=0`)
+- **3.0 TOPS NPU (`etnaviv` + Mesa Teflon) Concurrently with Dual-ISP 1080p NV12 + Dual 3A**: **MobileNetV1 INT8 @ 170.0 FPS** (`5.37 ms` p50, **`Cosine = 0.999958`**, 411 NPU IRQs, **13.9% total 8-core CPU**; **191.3 FPS** / `5.23 ms` mean / **4% avg CPU** / **36.3 °C peak** alongside CSI-R ISP NV12 + CSI-L RAW10 + live Cedrus H.265)
+- **Cedrus H.265 Encoder (`/dev/video6`)**: **60/60 live IMX214 + ISP 602 1080p NV12 frames → `173.6 KB` valid `HEVC (Main) 1920×1080` bitstream** (verified clean decode via `ffprobe`/`ffmpeg`)
 
 ### 6.4 Standard TFLite INT8 NPU Benchmarks (`etnaviv` + Teflon vs. CPU) & LPDDR4/4X vs. LPDDR5
 
