@@ -250,3 +250,10 @@ cubie-a5e/
 - **[YuzukiHD](https://github.com/YuzukiHD)**: [SyterKit](https://github.com/YuzukiHD/SyterKit) and [FreeRTOS-HIFI4-DSP](https://github.com/YuzukiHD/FreeRTOS-HIFI4-DSP) references.
 - **[Radxa](https://radxa.com/)**: Engineering the Cubie A5E, Cubie A7A, and Cubie A7Z boards.
 - **Linux Kernel RemoteProc & Mailbox Maintainers**: Architectural reviews and feedback.
+
+
+## License
+
+This repository (firmware, Buildroot configs, scripts, CAD generators, and documentation) is licensed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — see [LICENSE](LICENSE).
+
+Linux kernel drivers and patches (in `linux-cubie` and kernel patch directories) are licensed under **`GPL-2.0-or-later`** (or `GPL-2.0-only` where required by the upstream kernel subsystem) so they remain compatible with mainline Linux as well as GPL-3.0 projects.
