@@ -478,6 +478,19 @@ Captured live on the Cubie A7Z v2 at **full clock (`1.79 GHz` A55 / `2.00 GHz` A
   - **YMTC `YMUS8A1TE2D1C1` (`128 GB` / `119 GiB` `/dev/sda`)**: enumerated in 180 ms, **757.2 MB/s** sequential read (`512 MiB` in `0.676 s`) — ~20× faster than microSD!
 - **Thermal Headroom**: With a simple fan blowing across the SoC, full-clock 2.0 GHz + 3.0 TOPS NPU loads stayed at **36.3–43.6 °C** (26+ °C below the 70 °C passive throttle trip); even bare-PCB with no heatsink at 780 MHz cap, the board stayed at **49.5–57.8 °C** (102.3 FPS MobileNetV1, 64.5 FPS SSD-MobileNetV1).
 
+### 6.5 How the A733 Open-Source NPU Compares Against Other Edge Platforms (`mobilenet_v1_1.0_224_quant.tflite`, INT8)
+
+Putting our live mainline Linux 7.1 `etnaviv` + Mesa Teflon measurements alongside published reference numbers for popular edge-AI SBCs and accelerators:
+
+- **Radxa Cubie A7A (A733, LPDDR5 — measured, 100% open-source `etnaviv` + Teflon)**: **4.93 ms (203.0 FPS)** — built-in 3.0 TOPS NPU, zero proprietary blobs.
+- **Radxa Cubie A7Z v2 (A733, LPDDR4/4X — measured, 100% open-source `etnaviv` + Teflon)**: **5.07 ms (197.3 FPS)** at **10.9% CPU** (`Cosine = 0.999958`), and **191.3 FPS** even while streaming dual 1080p cameras + Hardware ISP 602 + live H.265 encoding.
+- **Google Coral USB Accelerator (4 TOPS — published reference, proprietary EdgeTPU compiler)**: **~5–7 ms (~140–200 FPS)** — requires an external ~$60 USB dongle (now end-of-life) and offline model recompilation.
+- **Rockchip RK3588 (6 TOPS — published reference, open-source Mesa Teflon single-core)**: **~10–11 ms (~90–100 FPS)** — higher-cost SBC ($100+); multi-core acceleration still requires vendor RKNN blobs.
+- **Raspberry Pi 5 (4× Cortex-A76 CPU-only — published reference, TFLite XNNPACK)**: **~10–15 ms (~67–100 FPS)** at high CPU load; hardware NPU requires an add-on ~$70 Hailo-8L HAT.
+- **Radxa Cubie A7Z v2 (CPU-only, 4 threads @ 2.0 GHz — measured)**: **13.44 ms (74.4 FPS)** at **50.5% CPU** (2.7× slower than its own built-in NPU).
+
+The takeaway: running **100% open-source Mainline Linux 7.1 + Mesa Teflon**, the $29–$39 Cubie A7Z v2 matches or beats a discontinued $60 Google Coral USB dongle and runs ~2× faster than single-core open-source RK3588 Teflon—while simultaneously handling dual 4-lane 1080p cameras, Hardware ISP 602, H.265 encoding, and 128 GB UFS 3.x storage.
+
 ---
 
 ## 7. Why This Pattern Scales
