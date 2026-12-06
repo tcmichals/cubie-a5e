@@ -439,13 +439,12 @@ Routing RAW10 capture through CSIC TOP's dedicated bypass channels (`ISP1` for `
   - **CSI-L (`/dev/video1`, `5831000.csi` / `BK1` / `MCSIA` / `imx214 4-0010`)**: **48.65 FPS** (`p50 = 20.55 ms`, **`p99 = 20.57 ms`**, **20 µs jitter**, real Bayer pixels **100.0% non-zero**, `mean=64.7`)
   - **Combined stereo throughput**: **95.41 FPS** sustained (peak **97.3 FPS**) of 10-bit 1080p raw frames at just **1.2% total CPU** and **53.0 °C**.
 
-### 6.2 Hardware Video Compression (`cedrus-enc` 1080p H.264 — 62.97 FPS at 4.5% CPU)
+### 6.2 Hardware Video Compression (`cedrus-enc` 1080p H.264 & H.265/HEVC — up to 72.62 FPS)
 
-Saving compressed 1080p video via the mainline V4L2 M2M hardware encoder (`/dev/video4`, `NV12` → `H264`, 60 frames):
+Saving compressed 1080p video via the mainline V4L2 M2M hardware encoder (`/dev/video4`, `NV12` → `H264` and `HEVC`, 60 frames each at `780 MHz` CPU cap):
 
-- **Throughput**: **62.97 FPS** (**15.88 ms/frame**, `952.8 ms` wall time for 60 frames)
-- **CPU & Thermals**: **4.5% total CPU** at **53.1 °C** (`780 MHz` CPU cap)
-- *(Open bug spotted during testing: switching `/dev/video4` to `HEVC` triggered a NULL dereference in `cedrus_enc_h265_buffer_setup+0x28` — tracked for a quick fix in `linux-cubie`.)*
+- **H.264 (AVC)**: **51.65–62.97 FPS** (**15.88–19.36 ms/frame**, `75.6 KB` for 60 frames), **4.2–4.5% total CPU**, `53.1–55.1 °C`
+- **H.265 (HEVC)**: **72.62 FPS** (**13.77 ms/frame**, `826.2 ms` wall time for 60 frames, `32.2 KB` — **2.3× smaller** than H.264 on the same input!), **5.8% total CPU**, `55.9 °C`
 
 ### 6.3 Standard TFLite INT8 NPU Benchmarks (`etnaviv` + Teflon vs. CPU) & LPDDR4/4X Baseline
 
