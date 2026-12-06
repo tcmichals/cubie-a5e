@@ -186,7 +186,12 @@ make -C bld.a7a    # -> bld.a7a/images/sdcard.img
 # Flash to microSD (verify /dev/sdX carefully)
 sudo dd if=bld.a7a/images/sdcard.img of=/dev/sdX bs=4M conv=fsync status=progress
 sync
+
+# Run the automated 8-subsystem Cubie A7Z v2 hardware validation suite (~7 s)
+python3 testing/test_a7z_validation.py --host root@<board-ip>
 ```
+
+- **Automated A7Z v2 Validation Suite**: [`testing/test_a7z_validation.py`](testing/test_a7z_validation.py) — end-to-end verification of DTB/8-core/THS thermals, onboard 128 GB UFS 3.x throughput, Wi-Fi 6, XuanTie E902 `remoteproc0`, 3.0 TOPS NPU (6/6 bit-exact), concurrent dual-IMX214 TDM200 + Hardware ISP 602 1080p NV12 (`97.30 FPS` combined), dual closed-loop 3A (`/usr/bin/a733-isp-3a`), and Cedrus H.264/H.265 M2M.
 
 ---
 
@@ -200,6 +205,7 @@ cubie-a5e/
 ├── aic8800-rfcv3/               # AIC8800 Wi-Fi 6 RFC v3 driver (SDIO for A5E, USB for A7A)
 ├── project-cubie-a5e/           # Buildroot BR2_EXTERNAL (boards, configs, dts-overlay, packages)
 ├── firmware/                    # Co-processor firmware (common HAL, bare-metal/FreeRTOS E906/E902, HiFi4 DSP)
+├── testing/                     # End-to-end hardware validation suites (test_a7z_validation.py)
 ├── tools/                       # run_full_sweep.py, sweep_gcov.py, sync_kernel.sh, setup_workspace.sh
 ├── logs/                        # Dated hardware test and benchmark logs
 ├── wiki/                        # Generated sweep reports
