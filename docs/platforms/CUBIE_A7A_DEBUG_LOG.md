@@ -2110,13 +2110,19 @@ Full disassembly of `vipdrv_hw_trigger` (`0x1bb0`), `mmu_alloc_page_info` (`0xcb
 - Ported Allwinner's A733 UFS host/M-PHY 4.1 init (`old-kernels/linux-a733/bsp/drivers/ufs/sunxi-ufs-platform.c`) into `drivers/ufs/host/ufs-sun60i.c` (wrapper `REG_UFS_CFG 0x200`, `REG_UFS_CLK_GATE 0x204`, `REG_UFS_PPU_ACTIVE 0x32c`, RTC DCXO 26 MHz gating `0x0709015c..0x0709016c`, `rst_phy` deassert after initial RMMI DME config + `MPHY_SRAM_INIT_DONE` poll + C10 CR AFE/PLL cal + HS-G4 Rate B).
 - **Live Silicon Proof**: **YMTC `YMUS8A1TE2D1C1` 128 GB (119 GiB) `/dev/sda`** (+ 16 MiB boot LUNs `/dev/sdb`, `/dev/sdc`) enumerated in **180 ms** (`current_power_mode = 0x11` HS-G4), measuring **757.2 MB/s** sequential read (`512 MiB` in `0.676 s`).
 
-### 4. A7Z v2 Warm Reboot Root-Cause Audit (Do Not Re-Test Priority Swaps!)
-- **How Radxa Bullseye (5.15) reboots**: Bullseye keeps `scp.fex` running on the E902; `PSCI SYSTEM_RESET` forwards the request from BL31 to `scp.fex`, which sequences the PMIC over `s_twi0`. Our unified image intentionally removes `scp.fex` (`FIT-NO-SCP`) so Linux `remoteproc` owns the E902.
-- **AXP318W Datasheet (`AXP318W_Datasheet_V1.0_cn.pdf` §6.11.2.63, `REG 55H`)**:
-  - Live readback on A7Z v2: `0x50=0x01, 0x51=0x00, 0x52=0xff, 0x53=0xab, 0x54=0x0d, 0x55=0x33, 0x56=0x00, 0x57=0x56`.
-  - `REG 55H` bit 7 = software power off, bit 6 = software restart, bit 3 = `PWROK` pull-low PMIC restart enable (`0` at boot on A7Z v2).
-- **All three software-only reboot paths tested on live A7Z v2 silicon without `scp.fex` (all fail to reach `boot0`)**:
-  1. `PSCI SYSTEM_RESET` (stock BL31, no `scp.fex`) → hangs silently after `Requesting system reboot`.
-  2. `AXP318W REG 55H |= BIT(6)` (`i2cset -f -y 5 0x36 0x55 0x73`) → powers off AXP318W rails without restarting.
-  3. `WDT0_CPUX WDT_SRST_REG` (`devmem 0x02050008 32 0x16aa0001`) both with `REG 55H = 0x33` (bit 3 = 0) and with `REG 55H = 0x3b` (bit 3 = 1), AND `WDT_CPUS` (`devmem 0x07021008 32 0x16aa0001`, which TF-A `sunxi_native_pm.c` uses) with `REG 55H` bit 3 = 1 → all halt silently with no `boot0` UART banner.
-- **Kept clean in `3d164681f890`**: `sunxi_wdt.c` restart priority restored to mainline `128` (never flip it again); `axp20x.c` enables `AXP8191_PWROK_RESTART_EN` (`BIT(3)`) on probe. Checked Armbian `cubie-a7z.csc`: Armbian uses vendor `6.6.98-vendor-sun60iw2` + vendor boot blobs (with `scp.fex`), so it does not solve mainline no-SCP warm reboot. Further warm-reboot work requires source-built TF-A BL31 or reporting to Radxa.
+### 4. A7Z v2 Warm Reboot Without `scp.fex` — SOLVED ON LIVE SILICON (2026-12-06)
+- **Disassembly of vendor boot blobs (`radxa_a733_bootloader.orig.bin`, FIT @ `0x6a000`)**:
+  - `orig_atf.bin` (`plat_aw_system_reset` @ `0xd7d0`): forwards mailbox cmd `0x24` (`SYSTEM_RESET = 1`) to `scp.fex` and enters `wfi`.
+  - `orig_scp.bin` (RV32C @ `0x40004000`, `pmu_reset` @ `0x3bf0`): writes `AXP318W (0x36) REG 0x04 = 0x01` and `REG 0x55 |= BIT(6)` (`0x73`). On A7Z v2, even those exact two writes (and `REG 77H = 0xF0` PMIC WDT restart) leave the green LED ON with 0 bytes from `boot0`.
+  - `orig_uboot.bin` (`wdt_reboot` → `sunxi_wdt_expire_now` @ `0x584ec`, `watchdog@2050000` `allwinner,sun55i-a523-wdt`): **warm-reboots A7Z v2 cleanly into `SPL-2.0` (`boot0`)** using the 0.5 s hardware WDT timeout (`0x02050010 = 0x16aa0001`, `0x02050014 = 0x16aa0001`, `0x0205000c = 0x000014af`) with `AXP318W REG 55H = 0x33` (`PWROK_RESTART_EN = 0`) — NOT `WDT_SRST_REG (+0x08)`.
+- **Live Linux 7.1.0 bisect (2026-12-06)**:
+  - `8 CPUs + base DTB + init=/bin/sh` + `REG 55H = 0x33` + `WDT0` 0.5 s → **REBOOTED CLEANLY into `SPL-2.0` → U-Boot (`=>`)**.
+  - Full 8-CPU normal Linux + `modprobe.blacklist=sunxi_cedrus` + `REG 55H = 0x33` + `WDT0` 0.5 s → **REBOOTED CLEANLY into `SPL-2.0` → U-Boot (`=>`)**.
+  - Adding `modprobe sunxi_cedrus` alone hung before `SPL-2.0`! Register diff revealed why: `ve_enc` (`1c10000.video-codec`) is the last consumer of `&pck600`, so probing `sunxi_cedrus` triggers `pck-600`'s `sync_state`, which powers OFF unused PCK-600 domains (`VO`, `VO1`, `DE_SYS`, `GPU`, `VE_DEC`, `VE_ENC`, `PCIE`, `NPU`) and clears their CCU AHB/MBUS master gates (`0x020025c0`: `0x110103BF → 0x11010304`, `0x020025e0`: `0xF1015803 → 0xF1000003`, `0x020025e4`: `0x00040806 → 0x00000804`). With those domains/gates off, `WDT0` warm reset hangs in BROM.
+  - **Live silicon proof with `sunxi_cedrus` loaded**: Restoring all 11 PCK-600 domains (`0x07060000..0x0706a000 = 0x8`) + CCU master gates (`0x5c0`/`0x5e0`/`0x5e4`) + `REG 55H = 0x33` + `WDT0` 0.5 s timeout on full 8-core Linux immediately warm-rebooted straight into `SPL-2.0` (`boot0`) → U-Boot → Linux!
+- **Clean 4-file kernel fix (`W=1` clean, built into clean-room `bld.a7a/images/sdcard.img` SHA-256 `cdfa3cdee...`)**:
+  1. `drivers/pmdomain/sunxi/sun55i-pck600.c`: `.shutdown` powers all PCK-600 domains back ON before reset (full runtime power gating remains active during normal operation).
+  2. `drivers/clk/sunxi-ng/ccu-sun60i-a733.c`: `.shutdown` restores the `0x5c0`/`0x5e0`/`0x5e4` AHB/MBUS master gates.
+  3. `drivers/watchdog/sunxi_wdt.c`: dropped the broken `WDT_SRST_REG (+0x08)` shortcut so A733 uses U-Boot's exact 0.5 s hardware WDT timeout, at restart priority `192` (`SYS_OFF_PRIO_HIGH`).
+  4. `drivers/mfd/axp20x.c`: leave `AXP8191_PWROK_RESTART_EN` (`REG 55H[3]`) clear (`0x33`) and keep `axp8191_restart` at default priority (`128`) as fallback.
+  - **Pending**: Flash rebuilt `sdcard.img` (`cdfa3cdee...`) and verify plain `reboot` end-to-end on live A7Z v2 silicon.
