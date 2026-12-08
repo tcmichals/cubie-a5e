@@ -1,0 +1,127 @@
+{
+  "schema_version": "1.0",
+  "timestamp_utc": "1970-01-01T02:25:11Z",
+  "run_label": "op_abs_int8",
+  "system": {
+    "dt_model": "Radxa Cubie A7Z",
+    "board": "Cubie A7Z",
+    "ram_hint": "LPDDR4/4X",
+    "hostname": "cubie-a7a-flight",
+    "uname": "Linux cubie-a7a-flight 7.1.0 #47 SMP PREEMPT_RT Sun Dec  6 11:27:46 CST 2026 aarch64",
+    "kernel_release": "7.1.0",
+    "machine": "aarch64",
+    "cpu_count": 8,
+    "cpu_policies": {
+      "policy0": {
+        "related_cpus": "0 1 2 3 4 5",
+        "governor": "schedutil",
+        "cur_mhz": 780.0,
+        "max_mhz": 1794.0,
+        "min_mhz": 416.0
+      },
+      "policy6": {
+        "related_cpus": "6 7",
+        "governor": "schedutil",
+        "cur_mhz": 2002.0,
+        "max_mhz": 2002.0,
+        "min_mhz": 416.0
+      }
+    },
+    "npu_devfreq": {},
+    "npu_irq_initial": 571,
+    "thermal_initial": {
+      "cpu-big-thermal": 43.46,
+      "ddr-thermal": 43.21,
+      "npu-thermal": 42.59,
+      "cpu-little-thermal": 43.34,
+      "gpu-thermal": 42.66
+    },
+    "thermal_initial_max_c": 43.46,
+    "thermal_initial_max_zone": "cpu-big-thermal"
+  },
+  "config": {
+    "backends": [
+      "teflon",
+      "cpu"
+    ],
+    "cpu_threads": [
+      1
+    ],
+    "warmup": 1,
+    "iters": 20,
+    "safe_temp_c": 75.0
+  },
+  "thermal_guard": {
+    "triggered": false,
+    "zone": null,
+    "temp_c": null
+  },
+  "mem_bench": null,
+  "results": [
+    {
+      "workload": "probe_abs_int8",
+      "backend": "cpu-1t",
+      "status": "ok",
+      "latency_ms": {
+        "mean": 0.0123,
+        "p50": 0.0117,
+        "p95": 0.0142,
+        "p99": 0.0204,
+        "min": 0.0115,
+        "max": 0.022
+      },
+      "fps": 81300.81,
+      "npu_irq_delta": 0,
+      "cpu_util_pct": 0.0,
+      "accuracy": null,
+      "thermal": {
+        "start_max_c": 43.46,
+        "peak_max_c": 43.46,
+        "peak_zone": "cpu-big-thermal",
+        "end_zones": {
+          "cpu-big-thermal": 43.46,
+          "ddr-thermal": 43.21,
+          "npu-thermal": 42.59,
+          "cpu-little-thermal": 43.34,
+          "gpu-thermal": 42.66
+        }
+      }
+    },
+    {
+      "workload": "probe_abs_int8",
+      "backend": "teflon",
+      "status": "ok",
+      "latency_ms": {
+        "mean": 0.0141,
+        "p50": 0.0137,
+        "p95": 0.0146,
+        "p99": 0.021,
+        "min": 0.0135,
+        "max": 0.0226
+      },
+      "fps": 70921.99,
+      "npu_irq_delta": 0,
+      "npu_offloaded": false,
+      "cpu_util_pct": 0.0,
+      "accuracy": {
+        "cosine": 1.0,
+        "mae": 0.0,
+        "max_diff": 0.0,
+        "exact_ratio": 1.0,
+        "elements": 2048
+      },
+      "thermal": {
+        "start_max_c": 43.46,
+        "peak_max_c": 43.46,
+        "peak_zone": "cpu-big-thermal",
+        "end_zones": {
+          "cpu-big-thermal": 43.46,
+          "ddr-thermal": 43.21,
+          "npu-thermal": 42.59,
+          "cpu-little-thermal": 43.34,
+          "gpu-thermal": 42.66
+        }
+      }
+    }
+  ]
+}

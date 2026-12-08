@@ -199,6 +199,9 @@ class SerialTarget:
         with open(local, "rb") as f:
             data = f.read()
         want = hashlib.md5(data).hexdigest()
+        rc, out, _ = self.run(f"md5sum {shlex.quote(remote)} 2>/dev/null", read_err=False)
+        if rc == 0 and out.split()[:1] == [want]:
+            return                            # already there (serial pushes are slow)
         packed = len(data) > 65536            # large files go as .xz (the boards have unxz)
         payload = lzma.compress(data, preset=9) if packed else data
         b64 = base64.b64encode(payload).decode()
