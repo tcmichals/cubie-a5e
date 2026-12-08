@@ -367,6 +367,7 @@ def summarize_runs(results):
             "cosine": acc.get("cosine"),
             "max_diff": acc.get("max_diff"),
             "latency_ms": (r.get("latency_ms") or {}).get("mean"),
+            "samples": (r.get("latency_ms") or {}).get("samples"),
             "irq_delta": r.get("npu_irq_delta"),
             "error": r.get("error"),
         })
@@ -378,6 +379,16 @@ GOOD_PLACEMENT = {"NPU": 3, "CLAIMED": 2, "PARTIAL": 1, "CPU": 0, "WRONG": -1, "
 
 def compare_baseline(report, baseline, slack):
     regressions = []
+    # Entries in the baseline that this run should have covered but did not.
+    only = re.compile(report["only"]) if report.get("only") else None
+    stages = report.get("stages") or []
+    for section, stage in (("ops", "ops"), ("models", "models")):
+        if stage not in stages:
+            continue
+        have = {e["name"] for e in report.get(section, [])}
+        for e in baseline.get(section, []):
+            if e["name"] not in have and not (only and not only.search(e["name"])):
+                regressions.append(f"{section[:-1]} {e['name']}: in the baseline but missing from this run")
     base_ops = {p["name"]: p for p in baseline.get("ops", [])}
     for p in report.get("ops", []):
         b = base_ops.get(p["name"])
@@ -543,7 +554,7 @@ class Bench:
             r0 = summarize_runs(res)[0] if res else {}
             out.append({"name": e["name"], "op": e["op"], "expect": expect, "placement": placement,
                         "verdict": verdict, "detail": detail, "declined_by": declined_by(e, board),
-                        "teflon_log": bool(tables), **{k: r0.get(k) for k in ("cosine", "max_diff", "latency_ms", "irq_delta")}})
+                        "teflon_log": bool(tables), **{k: r0.get(k) for k in ("cosine", "max_diff", "latency_ms", "samples", "irq_delta")}})
             print(f"  {e['name']:24s} {placement:8s} expect {expect:8s} {verdict} {detail}")
         return out
 
@@ -644,16 +655,43 @@ class Bench:
 # Report
 # ---------------------------------------------------------------------------
 
+def incomplete_reasons(report):
+    """Things that keep a run from counting as a full pass (not failures)."""
+    reasons = []
+    for p in report.get("ops", []):
+        if p.get("verdict") != "FAIL" and not p.get("teflon_log", True):
+            reasons.append(f"op {p['name']}: no Teflon support table (placement from IRQs only)")
+        want = report.get("op_iters")
+        if want and p.get("samples") is not None and p["samples"] < want:
+            reasons.append(f"op {p['name']}: {p['samples']}/{want} timed iterations")
+    for m in report.get("models", []):
+        if m.get("verdict") == "SKIP":
+            reasons.append(f"model {m['name']}: not run ({m.get('details', '')})")
+        want = report.get("iters")
+        for r in m.get("runs", []):
+            if want and r.get("samples") is not None and r["samples"] < want:
+                reasons.append(f"model {m['name']}: {r['samples']}/{want} timed iterations")
+    for s in report.get("switch", []):
+        if s.get("verdict") == "SKIP":
+            reasons.append(f"switch {'/'.join(s['pair'])}: not run ({s.get('details', '')})")
+    if (report.get("reload") or {}).get("verdict") == "SKIP":
+        reasons.append("reload: not run (" + "; ".join(report["reload"].get("details", [])) + ")")
+    return reasons
+
+
 def overall(report):
+    """PASS, FAIL, or INCOMPLETE (nothing failed, but something required did not run)."""
     pf = report.get("preflight") or {}
     failed = not pf.get("ok", False)
-    failed |= any(p["verdict"] == "FAIL" for p in report.get("ops", []))
+    failed |= any(p["verdict"] in ("FAIL", "ERROR") for p in report.get("ops", []))
     failed |= any(m["verdict"] == "FAIL" for m in report.get("models", []))
     failed |= any(s["verdict"] == "FAIL" for s in report.get("switch", []))
     failed |= (report.get("reload") or {}).get("verdict") == "FAIL"
     failed |= bool(report.get("kernel_errors"))
     failed |= bool(report.get("regressions"))
-    return "FAIL" if failed else "PASS"
+    if failed:
+        return "FAIL"
+    return "INCOMPLETE" if incomplete_reasons(report) else "PASS"
 
 
 def write_markdown(report, path):
@@ -722,6 +760,8 @@ def write_markdown(report, path):
         L += ["## DRM GEM objects", "", f"- before {report['gem_before']}, after {report.get('gem_after')}", ""]
     if report.get("kernel_errors"):
         L += ["## Kernel errors", ""] + [f"- {e['stage']}: `{e['line']}`" for e in report["kernel_errors"]] + [""]
+    if report.get("incomplete"):
+        L += ["## Incomplete (not a full pass)", ""] + [f"- {x}" for x in report["incomplete"]] + [""]
     if report.get("regressions") is not None:
         L += ["## Baseline regressions", ""] + ([f"- {x}" for x in report["regressions"]] or ["- none"]) + [""]
     with open(path, "w") as f:
@@ -793,7 +833,8 @@ def main(argv=None):
     for e in args.env:
         if "=" not in e:
             ap.error(f"--env needs KEY=VALUE, got {e!r}")
-    report = {"schema": "npu-sweep/2", "date": stamp, "host": args.host or f"serial:{args.serial}",
+    report = {"schema": "npu-sweep/3", "date": stamp, "only": args.only,
+              "iters": args.iters, "op_iters": args.op_iters, "host": args.host or f"serial:{args.serial}",
               "stages": stages, "env": args.env,
               "preflight": pf, "ops": [], "models": [], "switch": []}
     if not pf["ok"] and not args.force and not args.dry_run:
@@ -844,6 +885,7 @@ def main(argv=None):
         with open(args.baseline) as f:
             report["regressions"] = compare_baseline(report, json.load(f), args.latency_slack)
     report["overall"] = overall(report)
+    report["incomplete"] = incomplete_reasons(report)
 
     with open(os.path.join(out_dir, "report.json"), "w") as f:
         json.dump(report, f, indent=2)
@@ -853,7 +895,9 @@ def main(argv=None):
         with open(args.save_baseline, "w") as f:
             json.dump(report, f, indent=2)
     print(f"\nOverall: {report['overall']}  ->  {os.path.relpath(out_dir, REPO)}/report.md")
-    return 0 if report["overall"] == "PASS" else 1
+    for r in report["incomplete"]:
+        print(f"  incomplete: {r}")
+    return {"PASS": 0, "FAIL": 1}.get(report["overall"], 2)
 
 
 if __name__ == "__main__":

@@ -296,5 +296,54 @@ class SerialTransport(unittest.TestCase):
             shutil.rmtree(sandbox)
 
 
+class HonestVerdicts(unittest.TestCase):
+    """The run must not PASS when something required did not run."""
+
+    def base(self):
+        return {"preflight": {"ok": True}, "stages": ["preflight", "ops", "models"], "iters": 20, "op_iters": 5,
+                "ops": [{"name": "add", "verdict": "PASS", "placement": "NPU", "teflon_log": True, "samples": 5}],
+                "models": [{"name": "m", "verdict": "PASS", "runs": [{"samples": 20}]}], "switch": []}
+
+    def test_pass(self):
+        self.assertEqual(npu_sweep.overall(self.base()), "PASS")
+
+    def test_skipped_model_is_incomplete(self):
+        r = self.base()
+        r["models"][0].update(verdict="SKIP", details="missing m.tflite")
+        self.assertEqual(npu_sweep.overall(r), "INCOMPLETE")
+        self.assertIn("not run", npu_sweep.incomplete_reasons(r)[0])
+
+    def test_short_iterations_are_incomplete(self):
+        r = self.base()
+        r["ops"][0]["samples"] = 3
+        self.assertEqual(npu_sweep.overall(r), "INCOMPLETE")
+        r = self.base()
+        r["models"][0]["runs"][0]["samples"] = 10
+        self.assertEqual(npu_sweep.overall(r), "INCOMPLETE")
+
+    def test_no_teflon_table_is_incomplete(self):
+        r = self.base()
+        r["ops"][0]["teflon_log"] = False
+        self.assertEqual(npu_sweep.overall(r), "INCOMPLETE")
+
+    def test_fail_beats_incomplete(self):
+        r = self.base()
+        r["models"][0]["verdict"] = "SKIP"
+        r["ops"][0]["verdict"] = "FAIL"
+        self.assertEqual(npu_sweep.overall(r), "FAIL")
+        r = self.base()
+        r["preflight"]["ok"] = False
+        self.assertEqual(npu_sweep.overall(r), "FAIL")
+
+    def test_baseline_entries_missing_from_run(self):
+        base = {"ops": [{"name": "add", "placement": "NPU"}, {"name": "sub", "placement": "NPU"}],
+                "models": [{"name": "m", "verdict": "PASS", "runs": []}]}
+        cur = {"stages": ["ops"], "ops": [{"name": "add", "placement": "NPU"}], "models": []}
+        r = npu_sweep.compare_baseline(cur, base, 0.15)
+        self.assertEqual(r, ["op sub: in the baseline but missing from this run"])   # models stage not run: no complaint
+        cur["only"] = "^add$"
+        self.assertEqual(npu_sweep.compare_baseline(cur, base, 0.15), [])           # filtered out on purpose
+
+
 if __name__ == "__main__":
     unittest.main()

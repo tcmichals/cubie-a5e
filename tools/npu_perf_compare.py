@@ -591,6 +591,7 @@ def summarize_latencies(latencies_ms):
     s = sorted(latencies_ms)
     mean_ms = sum(s) / len(s)
     return {
+        "samples": len(s),
         "mean": round(mean_ms, 4),
         "p50": round(percentile(s, 50), 4),
         "p95": round(percentile(s, 95), 4),
