@@ -1,5 +1,7 @@
 # Case Study: Migrating to a Mainline FOSS NPU Stack on Allwinner T527 (ARM64 / Linux 7.1)
 
+> Article, written at the time of the migration and not kept up to date. Current NPU facts, the op → driver map and the test bench: [NPU_ACCELERATION_GUIDE.md](../common/NPU_ACCELERATION_GUIDE.md).
+
 This article documents the engineering journey of bringing up hardware-accelerated TinyML on the Allwinner T527 (Radxa Cubie A5E) using a fully open-source, mainline-compliant graphics and compute stack. It details the transition from legacy, out-of-tree proprietary vendor drivers to the built-in Linux **Etnaviv** driver and **Mesa Teflon** TensorFlow Lite delegate.
 
 ---

@@ -2131,7 +2131,7 @@ Full disassembly of `vipdrv_hw_trigger` (`0x1bb0`), `mmu_alloc_page_info` (`0xcb
 
 ## §18. NPU Baseline: Upstream Audit, Gap Matrix and Host Test Bench (2026-12-08)
 
-**Context.** The NN engine has worked since §16 (MobileNetV1 4.92 ms, V2 5.37 ms, InceptionV1 18.66 ms). This entry records the audit for the upstream cleanups and the operator gap, and the start of automated testing. Only source reading and tooling were done; nothing in this entry was run on silicon.
+**Context.** The NN engine has worked since §16 (MobileNetV1 4.92 ms, V2 5.37 ms, InceptionV1 18.66 ms). This entry records the audit for the upstream cleanups and the operator gap, and the start of automated testing. Only source reading and tooling were done; nothing in this entry was run on silicon (the bench itself was tested offline, see below).
 
 **Audit findings (source only, not yet tested on silicon):**
 - **HW ADD/SUBTRACT is available already.** Mesa 26.1.7 `etna_ml_lower_add_v8()` (`etnaviv_ml_nn.c` ~760–893) lowers ADD to a 2-input-channel conv for `nn_core_version >= 8`. Our `0002` patch turned it off on Nov 21, before the VIP SRAM fix of Nov 30, so the original reason may no longer apply. Before turning it back on: copy the fused `relu` in the v7/v8 lowering, check ReLU6/activation in the `tfl_device.c` ADD path, force NCHW when the two inputs have different layouts, and reject aliased inputs.
@@ -2140,8 +2140,19 @@ Full disassembly of `vipdrv_hw_trigger` (`0x1bb0`), `mmu_alloc_page_info` (`0xcb
 - **Re-probe (`GC0, revision: 0`).** The vendor `npu_clk_init()` deasserts the AHB, AXI, then core reset, then enables the AHB gate, sets the rate, then the MBUS gate and the module clock. etnaviv enables the clocks first (rpm resume) and deasserts reset afterwards in `etnaviv_gpu_init()`. This is the first thing to check on hardware.
 - **Buildroot.** `mesa3d.mk` does not pass `-Dteflon`, so the `meson.options` hunk in `0001` has to move to a Buildroot-only patch before `0001` goes upstream.
 
-**New tooling.**
-- `testing/npu_sweep.py` and `testing/npu_models.json`: a host-side sweep (preflight, one process per model, switching in one process, `rmmod`/`insmod` cycles, GEM leak check, baseline regression). Documented in `NPU_ACCELERATION_GUIDE.md` §8. So far it has only been checked with a byte-compile and `--dry-run`.
-- `NPU_ACCELERATION_GUIDE.md` §7: the operator → layer → model gap matrix.
+**Tooling (rewritten 2026-12-08, second pass).**
+- `testing/npu_sweep.py` + `testing/npu_matrix.json` (replaces `npu_models.json`): stages preflight (kernel/modules dir, etnaviv revision vs. board profile, renderD128 driver, Kconfig, libs, IRQ line), **ops** (one single-op probe per TFLite op), models, switch, reload, leak. The kernel log is checked for etnaviv/NPU errors after every probe and model.
+- `testing/npu_op_probes.py`: 32 single-op `.tflite` probes (CONV/DWCONV variants, FC, ADD/SUB/MUL, CONCAT, PAD, STRIDED_SLICE, MAX/AVG pool incl. 5×5 s1 SAME, RESIZE, RELU/RELU6/LOGISTIC/TANH/ABS/LEAKY_RELU/HARD_SWISH, MEAN, TRANSPOSE, RESHAPE, SOFTMAX), written by a pure-Python FlatBuffers writer (the host has no TensorFlow). Activations use zero point 48 so the bench input pattern (bytes 16..79) covers both signs; with zero point 128 the ReLU/tanh probes gave constant output and could not catch a broken NPU.
+- Placement per probe comes from the Teflon `TEFLON_DEBUG=verbose` support table (stderr), the NPU IRQ delta and the CPU reference: NPU / CLAIMED / CPU / WRONG / ERROR.
+- `testing/test_npu_sweep.py`: 11 offline tests, all pass. One of them loads every probe in the real aarch64 TFLite 2.11 from `bld.a7a/target` under `qemu-aarch64` (all 32 load, allocate and invoke; every output has at least 8 distinct values). Another runs `main()` against a simulated A7A, including an injected MMU fault that must fail the run.
+- Not yet run on silicon: no board was reachable on 2026-12-08 (A7A down; 192.168.1.4 refused SSH).
 
-**Next.** Run the sweep on the A7A (and the A5E), save `testing/baselines/{a733,t527}.json`, then turn ADD/SUBTRACT back on and measure the change with the sweep.
+**Op coverage from the source (Mesa 26.1.7 + patches, before measurement).** Pooling, STRIDED_SLICE and RESIZE are parsed by Teflon but `etna_ml_operation_supported()` has no case for them, so they go to the CPU on **both** SoCs. MUL, HARD_SWISH, LEAKY_RELU, TANH, MEAN, SOFTMAX and standalone RELU6 have no Teflon frontend case. On the A733, RELU/ABS/LOGISTIC/PAD need a TP core (there is none) and ADD/SUB are declined by `0002`. The PPU shader core is not used by Teflon. Full map: `NPU_ACCELERATION_GUIDE.md` §7.2.
+
+**Build finding.** `cubie_a5e_defconfig` sets no `BR2_GLOBAL_PATCH_DIR`, so the A5E copy of Mesa `0001` is never applied: `bld.a5e/build/mesa3d-26.1.7` has no `src/etnaviv/hwdb/allwinner/`. The A5E runs stock Mesa on the `0x9003` NPU.
+
+**Vendor comparison.** The Banana Pi BPI-M8 (A733) AI demo (linuxgizmos, 2026-12-07) uses the vendor AWNPU Model Zoo under Armbian, i.e. the closed offline-compiled `.nb` stack that maps each op to NN/TP/PPU ahead of time. No performance numbers were published. Guide §7.3.
+
+**Docs.** `NPU_ACCELERATION_GUIDE.md` is now the single NPU document (owner): §7 op → Teflon → Mesa → kernel map, §7.4 audit register, §8 bench. Top rule "fastest and best-tested" recorded in DESIGN_DECISIONS.md.
+
+**Next.** Run `testing/npu_sweep.py --host <a7a>` and save `testing/baselines/a733.json`; same on the A5E after the patch-dir fix; then turn ADD/SUB back on and measure it with the bench.

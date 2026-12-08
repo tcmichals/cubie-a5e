@@ -1,8 +1,21 @@
 # Common Subsystem Guide: Mainline NPU & TinyML Acceleration (Allwinner T527 / A5E & A733 / A7A)
 
-This is the canonical guide for the **VeriSilicon Vivante VIP9000 Neural Processing Unit (NPU)** on both **Radxa Cubie A5E** (Allwinner T527 / A527) and **Radxa Cubie A7A** (Allwinner A733), covering hardware architecture, Buildroot/kernel configuration, verified benchmarks, and copy-pasteable **How-To Use** examples using **mainline Linux 7.1 `etnaviv` DRM** and **Mesa 26.1.8 Teflon** (`/dev/dri/renderD128`).
+This is the **single source of truth (SSOT)** for the VeriSilicon Vivante VIP9000 NPU on the **Radxa Cubie A5E** (Allwinner T527 / A527) and the **Radxa Cubie A7A / A7Z** (Allwinner A733), with mainline Linux 7.1 `etnaviv` DRM and Mesa 26.1.7 Teflon (`/dev/dri/renderD128`).
 
-> **Deep-Dive Hackster.io Article & SVG Diagrams**: For a complete visual walkthrough of the `VIP9000Nano-DI` (`0x9202`) silicon dataflow, MMUv2 & DMA architecture, the 4-layer `etnaviv` + Mesa Teflon software stack, and zero-copy `dma-buf` video processing with MIPI CSI-2, Hardware ISP 602, Cedrus H.264/H.265 Video Encoder, and the E902 RISC-V coprocessor, see **[Freeing the 3.0 TOPS NPU on the Allwinner A733](../articles/hackster_a733_vip9000_npu_etnaviv_teflon.md)**.
+Where NPU information lives (owner, 2026-12-08). Do not start another NPU document:
+
+| What | Where |
+| :--- | :--- |
+| Hardware, stack, **op → Teflon → Mesa → kernel map**, audit results, test bench | this guide (§1–§8) |
+| What the bench expects per op/model/board (machine-readable) | [`testing/npu_matrix.json`](../../testing/npu_matrix.json), kept in step with §7 |
+| Measured results | `logs/npu-sweep-<board>-<date>/report.md`; baselines in `testing/baselines/` |
+| Open tasks | [TODO.md](../../TODO.md) Part III §2 (A733 NPU) only |
+| Dated bring-up history | [CUBIE_A7A_DEBUG_LOG.md](../platforms/CUBIE_A7A_DEBUG_LOG.md) §14–§18 |
+| Articles (published, not kept up to date) | `docs/articles/hackster_a733_vip9000_npu_etnaviv_teflon.md`, `part6`, `part7`, `docs/buildroot/FOSS_NPU_Migration_Article.md` |
+
+> **Top rule (owner, 2026-12-08): the fastest and the best-tested NPU stack.** Every NPU change (kernel, Mesa, Teflon, DT) is measured with the bench in §8 on the A733 and the T527 against the saved baseline before it is committed: no op may move back to the CPU, no cosine may drop, no latency may rise beyond the slack. Each speed-up is recorded with its numbers. The comparison points are the TFLite CPU path and the vendor VIPLite stack. See [DESIGN_DECISIONS.md](../../upstream-remoteproc/DESIGN_DECISIONS.md).
+
+> Visual walkthrough (article): [Freeing the 3.0 TOPS NPU on the Allwinner A733](../articles/hackster_a733_vip9000_npu_etnaviv_teflon.md).
 
 ---
 
@@ -35,7 +48,7 @@ This is the canonical guide for the **VeriSilicon Vivante VIP9000 Neural Process
 ├─────────────────────────────────────────────────────────┤
 │       Mesa Teflon NPU Delegate (libteflon.so)           │
 ├─────────────────────────────────────────────────────────┤
-│       Mesa 26.1.8 Gallium Etnaviv Driver                │
+│       Mesa 26.1.7 Gallium Etnaviv Driver                │
 ├─────────────────────────────────────────────────────────┤
 │       Mainline Linux 7.1 etnaviv DRM (/dev/dri/renderD128) │
 └─────────────────────────────────────────────────────────┘
@@ -46,9 +59,16 @@ In this Buildroot tree (`project-cubie-a5e`):
 * `BR2_PACKAGE_MESA3D=y` and `BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ETNAVIV=y` build Mesa's Etnaviv backend.
 * `BR2_PACKAGE_MESA3D_TEFLON=y` builds the Teflon TensorFlow Lite external delegate (`/usr/lib/libteflon.so`).
 * `BR2_PACKAGE_TENSORFLOW_LITE=y` builds the TensorFlow Lite runtime (`/usr/lib/libtensorflow-lite.so`).
-* Cubie A7A Mesa 26.1.8 patches live in `project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/mesa3d/`:
-  * `0001-etnaviv-hwdb-add-allwinner-npu-feature-database.patch`: Allwinner `0x9000` feature database (`0x8303`, `0x9003`, `0x9113`, `0x9202`).
-  * `0002-etnaviv-teflon-add-hw-v83-and-no-tp-support.patch`: `TP_ENGINE = 0` CPU fallback (`TRANSPOSE`, `DETRANSPOSE`, `RESHUFFLE`), `NN_CMD_SUPPORT_SLICE = 1` slice strides (`x * y`), `FP_INIMAGE_POST_SCALE = 1` raw IEEE-754 biased exponent (`scale_bits >> 23`, incl. bit 7 in `w15[30]`), and CPU fallback for `HW_V83` ext-cmd `ADD`/`SUBTRACT`.
+* Mesa patches (`project-cubie-a5e/board/radxa/<board>/patches/packages/mesa3d/`), and which build applies them:
+
+| Patch | What it does | A7A / A7Z image (`cubie_a7a_defconfig`) | A5E (`cubie_a5e_defconfig`) |
+| :--- | :--- | :--- | :--- |
+| `0001` hwdb | Allwinner `0x9000` feature database (`0x8303`, `0x9003`, `0x9113`, `0x9202`) | applied | **not applied** (copy exists, no `BR2_GLOBAL_PATCH_DIR`) |
+| `0002` HW_V83 / no TP | `TP_ENGINE = 0` CPU fallback for transpose/detranspose/reshuffle, slice strides, `FP_INIMAGE_POST_SCALE`, ADD/SUB declined on ext-cmd cores | applied | not applied |
+| `0003` HW_V83 ext cmd | 192-byte NN descriptor and NN config for `HW_V83` | applied | not applied |
+| `0004` NEON TP | cached NEON 8×8 CPU transpose for the `0002` fallback | applied | not applied |
+
+  **A5E finding (2026-12-08):** `bld.a5e/build/mesa3d-26.1.7` has no `src/etnaviv/hwdb/allwinner/`, so the A5E runs stock Mesa against the `0x9003` NPU. Fix: add `BR2_GLOBAL_PATCH_DIR` for `cubie_a5e` (TODO). The A7Z boots the A7A image (Part 8, one image for all A733 boards); `cubie_a7z_defconfig` applies no Mesa patch either.
 
 ---
 
@@ -79,19 +99,7 @@ Video and camera buffers (`V4L2` or CMA `dma-heap`) import into `etnaviv` withou
 > [!NOTE]
 > Current status (2026-12-08): the NN engine works on the A733 after the `SYSCTRL 0x03000008` bit 1 (VIP SRAM to NPU) fix and Mesa patches `0003`/`0004`. MobileNetV1 4.92 ms (cosine 0.999958), MobileNetV2 5.37 ms, InceptionV1 18.66 ms, and 6/6 `npu-smoke-test` bit-exact. See [CUBIE_A7A_DEBUG_LOG.md §16](../platforms/CUBIE_A7A_DEBUG_LOG.md). The rest of this subsection is the history of the bring-up. Section 7 lists what is still missing, and section 8 describes how it is tested.
 
-History (2026-11-25/26):
-* **Tool**: `/usr/bin/npu-smoke-test`
-* **Current Live Result (Cubie A7A, `0x9202`)**:
-  * `quantized_add_8x8x3`: **`0.002 ms`** via TFLite CPU fallback (**192/192 exact match**, `max_abs_diff = 0`; declined by `etna_ml_operation_supported()` on `0x9202` due to `NN_TENSOR_ADD_FIELD_MOVE_TO_EXT_CMD`).
-  * `quantized_conv2d_8x8x3x4`: **`0.105 ms`** dispatch with `MMU_PAGE_DESCRIPTOR` (`0x003B4`), `TP_ENGINE = 0` CPU fallback, `NN_CMD_SUPPORT_SLICE`, and `FP_INIMAGE_POST_SCALE`, but fails accuracy (**7/256 exact match**, `max_abs_diff = 31`, constant per-channel output `[104, 104, 104, 104, 92, 92, 92, 92]`).
-  * **Root-cause identified (2026-11-25 Radxa 5.15 oracle dump — [`logs/a7a-npu-oracle-20261125/ORACLE_DIFF.md`](../../logs/a7a-npu-oracle-20261125/ORACLE_DIFF.md))**:
-    1. `quantized_add_8x8x3` in `npu-smoke-test` was running on the **CPU** (declined by `etna_ml_operation_supported()` when `ETNA_FEATURE_NN_TENSOR_ADD_EXT_CMD` is set).
-    2. Mainline `etnaviv_iommu_v2.c:317` starts GPU VA allocations at `SZ_4K` (`0x00001000`) while `VIVS_GL_SRAM_REMAP_ADDRESS` (`0x03938`) defaults to `0x00000000` (`512 KB` on-chip VIP SRAM window `0x00000000..0x0007ffff`), placing `nn_config`, `coefficients`, `input`, and `output` (`VA 0x00041000..0x00045000`) directly inside the on-chip VIP SRAM address range! By contrast, `vipcore.ko` (`2.0.3.0-AW-2024-05-29`) reserves `MTLB[0]` (`VA 0x00000000..0x00ffffff`, 1 MB mode `0x9`, `STLB[0..5] = 0x5` Present|Writable), remaps VIP SRAM to `0x00400000` (`0x03938 = 0x00400000`), and starts all DRAM buffers at `VA 0x01000000` (`SZ_16M`).
-    3. `vipcore.ko` submits a 36-word startup `initcmd` (`0x0A28 = 0x11`, `0x384C = 0x2`, `0x3848 = 0x18010000`, `0x3954 = 0x03010000..0x03010007` across all 8 NN cores, `0x3884 = 0x00020000`, `0x08B0 = 0x1f`, `0x3938 = 0x00400000`) and programs `0x00100 = 0x00140021`, `0x00104 = 0x00000000`, `0x0010C = (read(0x10c) & ~BIT(16)) | BIT(17) = 0x015a0880`, and `0x00414 &= ~BIT(0)`.
-  * **Kernel `#27` isolation & next-boot fix queue (2026-11-26 — [`CUBIE_A7A_DEBUG_LOG.md` §15](../platforms/CUBIE_A7A_DEBUG_LOG.md))**:
-    * With `MODE1_K` (`256 × 16 MB` MTLBs, `SZ_16K` STLBs, `MTLB[0] = stlb0_dma | 0x9`, `STLB[0][0..5] = 0x5`, DRAM PTE `BIT(1)` -> `0x3`/`0x7`) and `initcmd` active in `linux-cubie` `#27`, the **NN Top Controller** reads `va_nn` and `va_comp[0:64]` (`etna_nn_header_v8`) from DRAM and writes all `2,880` output bytes (`AXI_STATUS = 0`, `MMUv2_SEC_STATUS = 0`), while the **8 NN Core streamers** (`va_comp[64:]` and `va_in`) still read `0xFFFFFFFF`.
-    * `/usr/bin/npu-smoke-test` is now hardened across `cubie_a7a`/`cubie_a5e`/`cubie_a7z` with 6 built-in INT8 models and strict `/proc/interrupts` `irq_delta > 0` + `max_diff <= 2` + `cosine >= 0.99` gates so CPU fallbacks cannot pass silently.
-    * Next-boot Kernel `#28` fixes isolated from `vipcore.ko`: (a) skip non-secure `VIVS_FE_COMMAND_CONTROL (0x0658)` when `ETNA_SEC_KERNEL` uses `0x03a4` (`vipdrv_hw_trigger`), (b) fill unmapped 4 KB STLB entries with `bad_page_dma | 0x7` instead of `0x2` (`mmu_alloc_page_info`) + `dma_wmb()`, and (c) omit `VIVS_GL_PIPE_SELECT (0x3800)` / `VIVS_TS_FLUSH_CACHE (0x1650)` on 3D-less NPUs and use `0x30000701` (`NN+TP+PE`) stall after `0x0184 = 0xffffff7f`.
+Bring-up history (VIP SRAM window collision, `initcmd`, `MODE1_K`, PDMODE, the `SYSCTRL+0x08` bit 1 root cause): [CUBIE_A7A_DEBUG_LOG.md](../platforms/CUBIE_A7A_DEBUG_LOG.md) §14–§16 and the 5.15 oracle dump [`logs/a7a-npu-oracle-20261125/ORACLE_DIFF.md`](../../logs/a7a-npu-oracle-20261125/ORACLE_DIFF.md).
 
 ---
 
@@ -212,72 +220,116 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 
 ---
 
-## 7. Feature → Model → Driver Gap Matrix
+## 7. Op → Teflon → Mesa etnaviv → Kernel Map
 
-This table connects each TFLite operator to the layer that implements it and to the models that need it. It is the work list for closing the gap with the vendor VIPLite/Acuity stack. The task tracker is [TODO.md](../../TODO.md) Part III §2 (A733 NPU). Each row also says how it is tested in the sweep (section 8).
+This is the work list for using **all** of the NPU. It says, for each TFLite op, which layer accepts or declines it today, where it runs on each SoC, which models need it, and which NPU unit should run it. The expectations are also in [`testing/npu_matrix.json`](../../testing/npu_matrix.json). Each row has one single-op probe model ([`testing/npu_op_probes.py`](../../testing/npu_op_probes.py)) that the bench (§8) runs, so every entry can be measured.
 
-Legend: **HW** = runs on the NN engine. **CPU-staged** = runs inside Teflon on the Cortex-A (the `0004` NEON path, used for `TP_ENGINE = 0`). **Fallback** = Teflon declines the op, so TFLite runs it on the CPU and the graph is split. **verify** = taken from reading the source; not yet measured with the sweep.
+### 7.1 The layers
 
-Layers: (1) TFLite frontend `src/gallium/frontends/teflon/tfl_device.c`, (2) Gallium `pipe_ml_operation` (`p_state.h`), (3) etnaviv lowering `etnaviv_ml.c` / `etnaviv_ml_nn.c` / `etnaviv_ml_tp.c`, (4) our patches `0001..0004`, (5) kernel `etnaviv` (PDMODE, initcmd, VIP SRAM).
+| Layer | Code | What it decides |
+| :--- | :--- | :--- |
+| (1) Teflon frontend | Mesa `src/gallium/frontends/teflon/tfl_device.c` `fill_operation()` | Turns a TFLite node into a `pipe_ml_operation`. An op with no `case` here is **never** offered to the driver. |
+| (2) Mesa etnaviv gate | `src/gallium/drivers/etnaviv/etnaviv_ml.c` `etna_ml_operation_supported()` | Accepts or declines each operation for this core (NN/TP core counts, feature bits, quantization). |
+| (3) Mesa etnaviv lowering | `etnaviv_ml_nn.c` (NN engine), `etnaviv_ml_tp.c` (TP engine, or the `0002`/`0004` CPU-staged path when `tp_core_count == 0`) | Builds the NN/TP jobs. |
+| (4) Kernel | `drivers/gpu/drm/etnaviv` + `sunxi_sram.c` | Submits the command stream: PDMODE MMU, `initcmd`, VIP SRAM mux, runtime PM. |
 
-| TFLite op | (1) Frontend | (3) etnaviv lowering | A733 `0x9202` (8 NN, 0 TP) | T527 `0x9003` (6 NN, 2 TP) | Models that need it | Gap / next step |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `CONV_2D` | yes | NN | **HW, PASS** (bit-exact smoke, MobileNet/Inception) | HW (verify on board) | all CNNs | none |
-| `DEPTHWISE_CONV_2D` | yes | NN (as conv) | **HW, PASS** (MobileNetV1/V2) | verify | MobileNet, YOLO-lite | none |
-| `ADD` / `SUBTRACT` | yes | v7: NN add, v8: `etna_ml_lower_add_v8()` as 2-ch conv | **Fallback** (turned off in `0002`) | v7 HW (verify) | MobileNetV2, ResNet, YOLOv8 `C2f`, MobileCLIP | Turn back on for `HW_V83` and fix fused ReLU/ReLU6, mixed input layouts, aliased inputs (TODO handoff) |
-| `CONCATENATION` | yes (verify) | TP / CPU-staged | CPU-staged (verify) | TP (verify) | Inception, YOLO neck | Measure |
-| `PAD` | yes | TP | CPU-staged (verify) | TP | MobileNetV2 stride-2 | Measure |
-| `STRIDED_SLICE` | yes | TP | CPU-staged (verify) | TP | YOLO (Focus/split) | Measure |
-| `TRANSPOSE` / NHWC↔NCHW | internal | TP | **CPU-staged** (NEON 8×8, `0004`) | TP HW | every graph boundary | PPU shader path (TODO gap 3) to remove CPU flushes |
-| `MAX_POOL_2D` / `AVERAGE_POOL_2D` | yes | TP | CPU-staged / fallback (verify) | TP (verify) | Inception, YOLO `SPPF` (5×5 s1) | Add a `TP_ENGINE = 0` CPU/PPU path; test 5×5 s1 SAME |
-| `RESIZE_NEAREST_NEIGHBOR` | yes | TP | Fallback (verify) | TP (verify) | YOLO FPN 2× upsample | 2× integer upsample in CPU-staged/PPU |
-| `LOGISTIC` | yes | TP LUT | Fallback (verify) | TP (verify) | YOLO heads, SiLU | 256-entry INT8 LUT |
-| `RELU` / `RELU6` (standalone) | `RELU` yes | fused into NN / TP | fused: HW | fused: HW | most CNNs | Standalone `RELU6` frontend check |
-| `ABS` | yes | TP | Fallback (verify) | TP (verify) | rare | LUT |
-| `MUL` | **no** | — | Fallback | Fallback | YOLOv8/v11 SiLU (`x*sigmoid(x)`), attention | Frontend case + quantized elementwise mul |
-| `HARD_SWISH` | **no** | — | Fallback | Fallback | MobileNetV3, YOLO variants | LUT |
-| `LEAKY_RELU` | **no** | — | Fallback | Fallback | YOLOv3/v4-tiny | LUT |
-| `TANH` / `GELU` | **no** | — | Fallback | Fallback | MobileCLIP, transformers | LUT |
-| `MEAN` | **no** | — | Fallback | Fallback | EfficientNet, MobileCLIP (GAP) | Map to average pool |
-| `FULLY_CONNECTED` | verify | NN (verify) | verify | verify | classifier heads | Measure |
-| `SOFTMAX`, `NMS`, `TopK` | no (by design) | — | CPU | CPU | detection post-processing | Keep on CPU (better precision) |
+Units on the chip: **NN** (A733: 8 cores, T527: 6), **TP** (A733: 0, T527: 2), **PPU** shader core (1 on both, not used by Teflon today).
 
-Driver and platform features (not operators):
+### 7.2 Map (source reading of Mesa 26.1.7 + our patches, 2026-12-08; "measured" entries come from bench reports)
 
-| Feature | Where | A733 | T527 | Test (section 8) |
+Placement: **NPU** = Teflon claims it and the NPU raises IRQs; **CLAIMED** = claimed, CPU-staged inside Mesa; **CPU** = declined, TFLite runs it on the Cortex-A; **?** = not measured yet. The T527 column is for stock Mesa until the A5E applies the patches (§2).
+
+| TFLite op | Probe | (1) Teflon | (2) etnaviv gate | A733 `0x9202` | T527 `0x9003` | Models that need it | Unit that should run it / next step |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `CONV_2D` (incl. fused ReLU/ReLU6, 1×1, stride 2, int8) | `conv2d_*` | yes | yes (per-tensor quant, no dilation) | **NPU** (measured: smoke test, MobileNet, Inception) | ? | all CNNs | NN. Dilation and per-channel quant are declined: add them. |
+| `DEPTHWISE_CONV_2D` | `dwconv_*` | yes | yes | **NPU** (MobileNetV1/V2) | ? | MobileNet, YOLO-lite | NN |
+| `FULLY_CONNECTED` | `fully_connected_64x16` | yes (u8/i8) | input channels < 1280 | ? | ? | classifier heads | NN |
+| `ADD` / `SUB` | `add`, `add_relu6`, `sub` | yes | **no on A733**: declined when `NN_TENSOR_ADD_EXT_CMD` is set (`0002`) | CPU | ? | MobileNetV2, ResNet, YOLOv8 `C2f`, MobileCLIP | NN: turn `etna_ml_lower_add_v8()` back on; fix fused ReLU copy, mixed layouts, aliased inputs (TODO) |
+| `MUL` | `mul` | **no case** | — | CPU | CPU | YOLOv8/v11 SiLU, attention | Frontend case + NN elementwise or PPU |
+| `CONCATENATION` axis 3 | `concat_axis3` | yes | yes (axis 3 / −1 only) | ? (expect CLAIMED) | ? | Inception, YOLO neck | NN (output offsets) |
+| `CONCATENATION` other axis | `concat_axis1` | yes | no | CPU | CPU | some detectors | layout change + NN |
+| `PAD` | `pad_1` | yes (zero pad, no batch pad) | needs a TP core | CPU | ? | MobileNetV2 stride 2 | A733: PPU or fold into the next conv's padding |
+| `STRIDED_SLICE` | `strided_slice_ch` | yes | **no case** | CPU | CPU | YOLO split | TP (T527), PPU or NN slice (A733) |
+| `MAX_POOL_2D` | `maxpool_2x2_s2`, `maxpool_5x5_s1_same` | yes | **no case** | CPU | CPU | Inception, YOLO `SPPF` (5×5 s1) | NN pooling (vendor NN engine has it) / TP |
+| `AVERAGE_POOL_2D` | `avgpool_2x2_s2` | yes | **no case** | CPU | CPU | MobileNet GAP | NN pooling / TP |
+| `RESIZE_NEAREST_NEIGHBOR` | `resize_nearest_2x` | yes | **no case** | CPU | CPU | YOLO FPN 2× upsample | TP (T527), PPU (A733) |
+| `RELU` (standalone) | `relu` | yes | needs a TP core | CPU | ? | rare (usually fused) | fuse into the previous NN op |
+| `RELU6` (standalone) | `relu6` | **no case** | — | CPU | CPU | rare | fuse |
+| `LOGISTIC` | `logistic` | yes | needs a TP core | CPU | ? | YOLO heads, SiLU | TP LUT (T527), PPU 256-entry LUT (A733) |
+| `TANH` | `tanh` | **no case** | — | CPU | CPU | MobileCLIP, transformers | TP/PPU LUT |
+| `ABS` | `abs_int8` | yes | needs a TP core | CPU | ? | rare | TP/PPU LUT |
+| `LEAKY_RELU` | `leaky_relu` | **no case** | — | CPU | CPU | YOLOv3/v4-tiny | TP/PPU LUT |
+| `HARD_SWISH` | `hard_swish` | **no case** | — | CPU | CPU | MobileNetV3 | TP/PPU LUT |
+| `MEAN` | `mean_hw` | **no case** | — | CPU | CPU | EfficientNet, MobileCLIP | map to average pool |
+| `TRANSPOSE` (NHWC↔NCHW) | `transpose_nhwc_nchw` | yes | yes (two perms) | ? (expect CLAIMED: NEON `0004`) | ? | every graph boundary | PPU shader (TODO gap 3) |
+| `RESHAPE` | `reshape` | yes | yes | ? (expect CLAIMED) | ? | most models | no data movement |
+| `SOFTMAX` | `softmax` | **no case** (by design) | — | CPU | CPU | classifiers | keep on the CPU (precision) |
+
+Driver and platform features:
+
+| Feature | Where | A733 | T527 | Bench stage |
 | :--- | :--- | :--- | :--- | :--- |
-| MMUv2 PDMODE (`0x003B4`, `MODE1_K`) | kernel `etnaviv_iommu_v2.c` | **PASS** | not used (standard PTA) | preflight + every model |
-| VIP SRAM mux (`SYSCTRL+0x08` bit 1) | kernel `sunxi_sram.c` | **PASS** (cleared at boot) | n/a | preflight |
-| NN init command buffer (`0x384c`, `0x3954`, …) | kernel `etnaviv_buffer.c` | **PASS** (gated on model/revision; must move to a feature bit) | n/a | every model |
-| Runtime PM suspend/resume | kernel `etnaviv_gpu.c` + `PD_NPU` | PASS | verify | many models with idle gaps between them |
-| `rmmod`/`insmod` re-probe | kernel + PCK-600 | **FAIL** (`GC0, revision: 0`) | verify | `--reload N` |
-| Model switching in one process | Mesa Teflon | verify | verify | switch stage |
-| Zero-copy V4L2/CMA `dma-buf` → NPU | kernel PRIME | **PASS** (`npu-v4l2-dmabuf-test`) | verify | on-target tool |
-| PPU compute shader | kernel + `npu-ppu-test` | **PASS** | verify | on-target tool |
-| DRM GEM leak | kernel | open (TODO) | verify | leak stage |
+| MMUv2 PDMODE (`0x003B4`, `MODE1_K`) | kernel `etnaviv_iommu_v2.c` | **PASS** | not used | every op/model |
+| VIP SRAM mux (`SYSCTRL+0x08` bit 1) | kernel `sunxi_sram.c` | **PASS** (cleared at boot) | n/a | every op/model |
+| NN init command buffer (`0x384c`, `0x3954`, …) | kernel `etnaviv_buffer.c` | **PASS** (gated on model/revision; must move to a feature bit) | n/a | every op/model |
+| Runtime PM suspend/resume | kernel `etnaviv_gpu.c` + `PD_NPU` | PASS | ? | ops (many short jobs with idle gaps) |
+| `rmmod`/`insmod` re-probe | kernel + PCK-600 | **FAIL** (`GC0, revision: 0`) | ? | `--reload N` |
+| Model switching in one process | Mesa Teflon | ? | ? | switch |
+| No etnaviv/NPU kernel errors | kernel | checked after every stage | same | all |
+| DRM GEM leak | kernel | ? | ? | leak |
+| Zero-copy V4L2/CMA `dma-buf` → NPU | kernel PRIME | **PASS** (`npu-v4l2-dmabuf-test`) | ? | on-target tool |
+| PPU compute shader | kernel + `npu-ppu-test` | **PASS** | ? | on-target tool |
+
+### 7.3 Why the vendor stack is faster today
+
+The vendor flow (Radxa / Banana Pi / AWNPU Model Zoo: Acuity → `.nb` network binary → VIPLite on the closed `vipcore` driver) maps the whole graph **offline**. Each op is assigned to NN, TP or a **PPU shader kernel** when the `.nb` is built, so a YOLO graph stays on the NPU end to end. Teflon maps at runtime and only uses NN (and TP where it exists). Every op it cannot place goes back to the CPU, which splits the graph and adds a CPU↔NPU round trip each time. On the A733 (no TP) that is most of the non-conv ops in §7.2. The way to be faster than the vendor: (a) NN for everything the NN engine can do (ADD/SUB, pooling, concat), (b) **PPU shaders** for the TP-class ops on the A733 (LUT activations, transpose, resize, slice, pad), (c) keep whole graphs in one command buffer, and (d) zero-copy `dma-buf` input. We know the PPU path works (`npu-ppu-test`, 0.071 ms) but Teflon does not use it yet.
+
+### 7.4 Audit register
+
+One row per audit. Findings that need work go into TODO.md. The dated details stay in the debug log.
+
+| Date | Audit | Source | Finding | Tracked in |
+| :--- | :--- | :--- | :--- | :--- |
+| 2026-11-25 | Radxa 5.15 vendor oracle (`vipcore` 2.0.3.0) | live register/MMU dump on A7A | VIP SRAM window collides with low GPU VAs; vendor `initcmd`, PDMODE, pulse eater values | [ORACLE_DIFF.md](../../logs/a7a-npu-oracle-20261125/ORACLE_DIFF.md), debug log §14–§15 |
+| 2026-11-30 | NN DRAM-read root cause | live A/B on 5.15 and 7.1 | `SYSCTRL+0x08` bit 1 gives the VIP SRAM to the CPU; clearing it fixes NN | debug log §16 |
+| 2026-12-07 | Banana Pi BPI-M8 (A733) AI demo ([linuxgizmos](https://linuxgizmos.com/banana-pi-bpi-m8-demonstrates-ai-acceleration-under-armbian/)) | article | YOLOv5 via the vendor AWNPU Model Zoo under Armbian, i.e. the closed offline-compiled stack. No performance numbers published. See §7.3 for the mapping difference | this guide §7.3 |
+| 2026-12-08 | Upstream readiness (Mesa + kernel) | source reading | HW ADD/SUB available in Mesa (`etna_ml_lower_add_v8`), PDMODE gating should use a feature bit, `sunxi_sram` claim, Buildroot `-Dteflon` | TODO Part III §2 handoff, debug log §18 |
+| 2026-12-08 | Op coverage (this map) | `tfl_device.c`, `etnaviv_ml.c` | pooling, strided slice and resize are declined on **both** SoCs; MUL/TANH/LEAKY_RELU/HARD_SWISH/MEAN have no frontend case; A733 loses every TP op; PPU unused | §7.2, `npu_matrix.json` |
+| 2026-12-08 | Build audit | `bld.a5e`, defconfigs | A5E applies no Mesa patch (no `BR2_GLOBAL_PATCH_DIR`) | §2, TODO |
 
 ---
 
 ## 8. NPU Test Bench (A733 + T527)
 
-[`testing/npu_sweep.py`](../../testing/npu_sweep.py) runs on the host PC and drives the board over SSH. It uses only the Python standard library on both sides. It copies [`tools/npu_perf_compare.py`](../../tools/npu_perf_compare.py) and the models to `/tmp/npu-sweep` on the board, and every model runs through the Teflon delegate and the TFLite CPU reference.
+The bench runs on the host PC and drives the board over SSH, using only the Python standard library on both sides.
 
-Stages:
-1. **preflight**: kernel release, DT model, `etnaviv` model/revision from `dmesg`, `/dev/dri/renderD128`, `libteflon.so` + `libtensorflow-lite.so`, the NPU IRQ line. It works out the board (`a733` / `t527`) from the DT model or the NPU revision.
-2. **models**: one process per entry in [`testing/npu_models.json`](../../testing/npu_models.json). The verdict comes from the cosine against the CPU reference, an NPU IRQ delta > 0 (so a silent CPU fallback cannot pass), and a latency limit per board. Entries marked `"expect": "partial"` (for example YOLOv8n) report **KNOWN-GAP** instead of FAIL until the ops in section 7 are done.
-3. **switch**: A→B→A… in **one** process (model switching inside one libteflon instance). Every load must pass, and the same model must give the same cosine each time.
-4. **reload** (`--reload N`): `rmmod etnaviv` / `modprobe etnaviv` N times, then re-run the synthetic models. This needs `CONFIG_DRM_ETNAVIV=m`; it is the regression test for the `GC0, revision: 0` re-probe bug.
-5. **leak**: DRM GEM object count before and after (debugfs).
+| File | Role |
+| :--- | :--- |
+| [`testing/npu_sweep.py`](../../testing/npu_sweep.py) | the bench (stages below) |
+| [`testing/npu_matrix.json`](../../testing/npu_matrix.json) | board profiles, op probe expectations, models, switch pairs |
+| [`testing/npu_op_probes.py`](../../testing/npu_op_probes.py) | writes one single-op `.tflite` per probe (pure Python FlatBuffers writer, no TensorFlow needed) |
+| [`testing/test_npu_sweep.py`](../../testing/test_npu_sweep.py) | offline tests: parsers, verdicts, baseline comparison, a full run against a simulated board, and every probe loaded in the real aarch64 TFLite 2.11 under `qemu-aarch64` (from `bld.a7a/target`, read only) |
+| [`tools/npu_perf_compare.py`](../../tools/npu_perf_compare.py) | on-target runner (Teflon vs. CPU reference: cosine, max diff, NPU IRQs, latency) |
 
-Usage:
+Stages (`--stages`, default all except `reload`):
+1. **preflight**: `/lib/modules/$(uname -r)` exists, `etnaviv` probed with the NPU revision of the board profile (`9202` / `9003`), `renderD128` bound to `etnaviv`, `CONFIG_DRM_ETNAVIV`, `libteflon.so` + `libtensorflow-lite.so`, NPU IRQ line, NPU temperature, existing etnaviv errors in `dmesg`. A required check that fails stops the run (`--force` to continue).
+2. **ops**: every probe in its own process with `TEFLON_DEBUG=verbose`. From Teflon's support table, the NPU IRQ delta and the CPU reference (cosine ≥ 0.999, max diff ≤ 2) the bench records **NPU / CLAIMED / CPU / WRONG / ERROR** and compares it with the matrix: PASS, FAIL, KNOWN-GAP (expected CPU fallback), NEW (better than the matrix: update §7.2 and the JSON) or MEASURED (no expectation yet). The report lists the ops still on the CPU, grouped by the layer that declines them.
+3. **models**: each real model in its own process: cosine, NPU IRQs (no silent CPU fallback), per-board latency limit, and which ops Teflon left on the CPU (from the same verbose table).
+4. **switch**: model pairs from the matrix loaded A→B→A… in **one** process. Every load must pass and give the same result each time.
+5. **reload** (`--reload N`): `rmmod`/`modprobe etnaviv`, re-check the revision (catches `GC0, revision: 0`) and run the conv probe. Skipped when etnaviv is built in.
+6. **leak**: DRM GEM object count before and after.
+
+After every probe, model and stage the new kernel log lines are checked for etnaviv/NPU errors (MMU fault, hang, recover, timeout, oops). Any such line fails the run.
+
 ```sh
-# models are read from ../downloads/tflite-models by default (--model-dir to change)
-testing/npu_sweep.py --host 192.168.0.194                      # A7A
-testing/npu_sweep.py --host <a5e-ip> --only 'synthetic|mobilenet'  # A5E
-testing/npu_sweep.py --host 192.168.0.194 --save-baseline testing/baselines/a733.json
-testing/npu_sweep.py --host 192.168.0.194 --baseline testing/baselines/a733.json --reload 5
-testing/npu_sweep.py --host 192.168.0.194 --dry-run             # print ssh/scp commands only
+python3 -m unittest testing/test_npu_sweep.py -v                  # offline, no board
+testing/npu_sweep.py --host 192.168.1.12                           # A7A: preflight, ops, models, switch, leak
+testing/npu_sweep.py --host <a5e-ip> --stages preflight,ops         # A5E op map
+testing/npu_sweep.py --host 192.168.1.12 --save-baseline testing/baselines/a733.json
+testing/npu_sweep.py --host 192.168.1.12 --baseline testing/baselines/a733.json   # regression gate
+testing/npu_sweep.py --host 192.168.1.12 --dry-run                 # print ssh/scp commands only
+testing/npu_op_probes.py --list                                    # probe names
 ```
-Results go to `logs/npu-sweep-<board>-<timestamp>/report.md` (matrix table) and `report.json`, and raw tool logs to `raw/`. The exit code is 0 only when the whole run passes. With `--baseline`, the run fails if a model that passed before now fails, if its cosine drops, or if its latency rises by more than `--latency-slack` (15 % by default).
+Models are read from `../downloads/tflite-models` (`--model-dir`). Results go to `logs/npu-sweep-<board>-<timestamp>/report.md` and `report.json`, with raw logs, Teflon tables and the probe files in `raw/`. The exit code is 0 only when the whole run passes. With `--baseline` the run fails if an op moves back toward the CPU (NPU → CLAIMED → CPU), a passing model fails, a cosine drops, a latency rises by more than `--latency-slack` (15 %), or a model has more ops on the CPU than before.
 
-To add a model: copy the `.tflite` file into the model directory, add an entry to `npu_models.json` with its `features` (the rows of section 7), `boards`, `expect`, `min_cosine` and an optional `max_latency_ms`, then refresh the board baseline.
+To add an op: add a builder to `PROBES` in `npu_op_probes.py`, add the entry (expectations per board and `declined_by`) to `npu_matrix.json`, and add the row to §7.2. `test_matrix_and_probes_agree` fails if the two files differ. To add a model: put the `.tflite` into the model directory, add it to `models` in the matrix, then refresh the baseline.

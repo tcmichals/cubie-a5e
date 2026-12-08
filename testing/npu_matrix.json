@@ -1,0 +1,111 @@
+{
+  "_comment": [
+    "NPU test matrix for testing/npu_sweep.py. The human-readable view is docs/common/NPU_ACCELERATION_GUIDE.md section 7; keep the two in step (the sweep prints EXPECT-MISMATCH / NEW when a board does better or worse than written here).",
+    "boards: what preflight checks on each SoC. mesa_patches is what the Buildroot defconfig actually applies.",
+    "op_probes: one single-op model per entry (testing/npu_op_probes.py). expect per board: npu = Teflon claims it and the NPU raises IRQs; claimed = Teflon claims it, IRQs not required (Mesa CPU-staged path); cpu = Teflon declines it (known gap); unknown = not measured yet. declined_by names the layer that turns the op away today (source reading of Mesa 26.1.7 + our patches).",
+    "models: real .tflite files from --model-dir. expect npu = must offload (NPU IRQs > 0) and meet min_cosine / max_latency_ms; ops that Teflon declines are listed per model, not failed. partial = may not offload yet (a failure is reported as KNOWN-GAP)."
+  ],
+  "boards": {
+    "a733": {
+      "boards": ["Cubie A7A", "Cubie A7Z"],
+      "npu_model": "9000",
+      "npu_revision": "9202",
+      "nn_cores": 8,
+      "tp_cores": 0,
+      "mesa_patches": ["0001", "0002", "0003", "0004"],
+      "kernel_config": ["CONFIG_DRM_ETNAVIV"],
+      "irq_name": "3600000.npu"
+    },
+    "t527": {
+      "boards": ["Cubie A5E"],
+      "npu_model": "9000",
+      "npu_revision": "9003",
+      "nn_cores": 6,
+      "tp_cores": 2,
+      "mesa_patches": [],
+      "mesa_patches_note": "cubie_a5e_defconfig sets no BR2_GLOBAL_PATCH_DIR, so board/radxa/cubie_a5e/patches/packages/mesa3d/0001 is not applied (bld.a5e mesa3d-26.1.7 has no hwdb/allwinner). Results on the A5E are for stock Mesa until that is fixed.",
+      "kernel_config": ["CONFIG_DRM_ETNAVIV"],
+      "irq_name": "7122000.npu"
+    }
+  },
+  "op_probes": [
+    {"name": "conv2d_3x3_s1",         "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "conv2d_3x3_s2",         "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "conv2d_1x1",            "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "conv2d_3x3_relu6",      "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "conv2d_3x3_valid",      "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "conv2d_3x3_int8",       "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "dwconv_3x3_s1",         "op": "DEPTHWISE_CONV_2D",  "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "dwconv_3x3_s2",         "op": "DEPTHWISE_CONV_2D",  "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "fully_connected_64x16", "op": "FULLY_CONNECTED",    "expect": {"a733": "unknown", "t527": "unknown"}, "declined_by": null},
+    {"name": "add",                   "op": "ADD",                "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"a733": "mesa: etna_ml_operation_supported() returns false when NN_TENSOR_ADD_EXT_CMD is set (patch 0002)"}},
+    {"name": "add_relu6",             "op": "ADD",                "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"a733": "mesa: patch 0002 (as add); fused ReLU6 also not copied in the v7/v8 lowering"}},
+    {"name": "sub",                   "op": "SUB",                "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"a733": "mesa: patch 0002 (as add)"}},
+    {"name": "mul",                   "op": "MUL",                "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "teflon: fill_operation() has no MUL case"}},
+    {"name": "concat_axis3",          "op": "CONCATENATION",      "expect": {"a733": "claimed", "t527": "unknown"}, "declined_by": null},
+    {"name": "concat_axis1",          "op": "CONCATENATION",      "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: only axis 3 / -1"}},
+    {"name": "pad_1",                 "op": "PAD",                "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"a733": "mesa: PAD needs a TP core (tp_core_count == 0)"}},
+    {"name": "strided_slice_ch",      "op": "STRIDED_SLICE",      "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: etna_ml_operation_supported() has no STRIDED_SLICE case"}},
+    {"name": "maxpool_2x2_s2",        "op": "MAX_POOL_2D",        "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: etna_ml_operation_supported() has no POOLING case"}},
+    {"name": "maxpool_5x5_s1_same",   "op": "MAX_POOL_2D",        "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: no POOLING case (YOLO SPPF)"}},
+    {"name": "avgpool_2x2_s2",        "op": "AVERAGE_POOL_2D",    "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: no POOLING case"}},
+    {"name": "resize_nearest_2x",     "op": "RESIZE_NEAREST_NEIGHBOR", "expect": {"a733": "cpu", "t527": "cpu"}, "declined_by": {"all": "mesa: etna_ml_operation_supported() has no RESIZE case"}},
+    {"name": "relu",                  "op": "RELU",               "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"a733": "mesa: RELU needs a TP core"}},
+    {"name": "relu6",                 "op": "RELU6",              "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "teflon: no standalone RELU6 case"}},
+    {"name": "logistic",              "op": "LOGISTIC",           "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"a733": "mesa: LOGISTIC needs a TP core"}},
+    {"name": "tanh",                  "op": "TANH",               "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "teflon: no TANH case"}},
+    {"name": "abs_int8",              "op": "ABS",                "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"a733": "mesa: ABS needs a TP core"}},
+    {"name": "leaky_relu",            "op": "LEAKY_RELU",         "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "teflon: no LEAKY_RELU case"}},
+    {"name": "hard_swish",            "op": "HARD_SWISH",         "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "teflon: no HARD_SWISH case"}},
+    {"name": "mean_hw",               "op": "MEAN",               "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "teflon: no MEAN case"}},
+    {"name": "transpose_nhwc_nchw",   "op": "TRANSPOSE",          "expect": {"a733": "claimed", "t527": "unknown"}, "declined_by": null},
+    {"name": "reshape",               "op": "RESHAPE",            "expect": {"a733": "claimed", "t527": "unknown"}, "declined_by": null},
+    {"name": "softmax",               "op": "SOFTMAX",            "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "teflon: no SOFTMAX case (kept on the CPU on purpose)"}}
+  ],
+  "models": [
+    {
+      "name": "mobilenet_v1_quant",
+      "file": "mobilenet_v1_1.0_224_quant.tflite",
+      "boards": ["a733", "t527"],
+      "expect": "npu",
+      "min_cosine": 0.999,
+      "max_latency_ms": {"a733": 6.0},
+      "features": ["CONV_2D", "DEPTHWISE_CONV_2D", "AVERAGE_POOL_2D", "RESHAPE", "SOFTMAX"]
+    },
+    {
+      "name": "mobilenet_v2_quant",
+      "file": "mobilenet_v2_1.0_224_quant.tflite",
+      "boards": ["a733", "t527"],
+      "expect": "npu",
+      "min_cosine": 0.999,
+      "max_latency_ms": {"a733": 6.5},
+      "features": ["CONV_2D", "DEPTHWISE_CONV_2D", "ADD", "AVERAGE_POOL_2D"]
+    },
+    {
+      "name": "ssd_mobilenet_v1_quant",
+      "file": "ssd_mobilenet_v1_quant.tflite",
+      "boards": ["a733", "t527"],
+      "expect": "partial",
+      "min_cosine": 0.99,
+      "features": ["CONV_2D", "DEPTHWISE_CONV_2D", "CONCATENATION", "RESHAPE", "LOGISTIC"]
+    },
+    {
+      "name": "inception_v1_quant",
+      "file": "inception_v1_224_quant.tflite",
+      "boards": ["a733", "t527"],
+      "expect": "npu",
+      "min_cosine": 0.999,
+      "max_latency_ms": {"a733": 22.0},
+      "features": ["CONV_2D", "MAX_POOL_2D", "CONCATENATION", "AVERAGE_POOL_2D"]
+    },
+    {
+      "name": "yolov8n_int8",
+      "file": "yolov8n_int8.tflite",
+      "boards": ["a733", "t527"],
+      "expect": "partial",
+      "min_cosine": 0.98,
+      "features": ["CONV_2D", "LOGISTIC", "MUL", "ADD", "RESIZE_NEAREST_NEIGHBOR", "MAX_POOL_2D", "CONCATENATION", "STRIDED_SLICE"]
+    }
+  ],
+  "switch": {"_comment": "model pairs loaded A->B->A in one process", "pairs": [["mobilenet_v1_quant", "mobilenet_v2_quant"], ["conv2d_3x3_s1", "mobilenet_v1_quant"]]}
+}
