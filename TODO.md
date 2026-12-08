@@ -1280,6 +1280,8 @@ bit 0 = DSP sharing (reset 1); `STA_ADD` resets to `0x3FFC0000`; ARM msgbox bank
 
 ## 6. Camera & Video Input Subsystem (MIPI-CSI & CSIC DMA 1.40)
 
+- [ ] **Camera pipeline test standard (owner, 2026-12-08), same as the NPU**: every block is tested on its own and end to end, with a saved baseline and a regression gate: sensor/MIPI CSI-2 (frame rate, CRC/errors), CSI DMA (frame integrity, drops, timestamps), ISP (3A stats, image quality metrics against a reference frame), encoder/compression (bitrate, PSNR/SSIM against the source), dma-buf hand-off to NPU/VE (zero-copy, no CPU copy). A host-side bench like `testing/npu_sweep.py`; details in `docs/common/CAMERA_V4L2_GUIDE.md`.
+
 * **Silicon Architecture & Status**:
   - **Vendor Reference**: Verified in official Radxa Cubie A7A kernel tree (`A7A_kernel/linux-a733/device-a733/configs/cubie_a7a/linux-6.6/board.dts`).
   - **Hardware DMA Engine**: Dedicated **VINC (Video Input Capture DMA)** controller located at `0x05830000` (driven by Allwinner CSIC DMA 1.40 architecture via `dma140_reg.c`).
@@ -1367,6 +1369,9 @@ bit 0 = DSP sharing (reset 1); `STA_ADD` resets to `0x3FFC0000`; ARM msgbox bank
   - [ ] **Close the Teflon vs. VIPLite Operator & Subgraph Partition Gap (`HW_V83` / `TP_ENGINE = 0`)**:
     - **Ranked plan: `NPU_A733_T527_MAPPING.md` §9 (utilization review 2026-12-08, gaps G1-G8, R1-R5).** Order: step 0 baseline + VIPLite reference on the A733 → G1 per-channel quant → G2/G3 NN placement (ADD/SUB first) → G4/G5 per-invoke overhead + compiled-graph cache → G7 PPU resize/upsample → R1-R5 robustness → T527.
     - [ ] **G1 Per-channel quantization (top speed gap)**: `etnaviv_ml.c:640-647` declines per-channel scales although 0x9202 has `NN_PER_CHANNEL_QUANT(_ASYM)`; every per-channel int8 model (TF/Ultralytics exports) runs its convs on the CPU. Add a per-channel probe to `npu_op_probes.py` first (expect cpu today).
+    - [ ] **G9 SiLU (LOGISTIC + MUL) on the NPU — main YOLO gap**: 57 SiLU per Ultralytics YOLO (zoo ONNX op counts); Teflon has no MUL, so YOLO splits into ~60 partitions. Fuse LOGISTIC+MUL into one NN activation. Vendor A733 target: YOLOv8n 12.6 ms, YOLOv5s 20.1 ms.
+    - [ ] **Zoo models in the bench**: take the zoo's cut `yolov5s_rt.onnx` / `yolov8n_6.onnx` (`~/projects/cubie/vendor-ref-npu/awnpu-model-zoo-radxa/`, 318 MB, delete the 209 MB tarball when done) and convert with onnx2tf `-oiqt -qt per-channel` (needs a Python env with TensorFlow, not on this PC yet) to full-int8 `.tflite`; add to `npu_matrix.json` with the vendor A733 times as `max_latency_ms` targets.
+    - [ ] **Mesa dev tree**: `~/projects/cubie/mesa-npu` (git, branch `npu`, tag `shipped-a7a-20261208` = shipped A7A Mesa); `tools/mesa_npu_build.sh a7a` cross-builds `libteflon.so` out of tree (checked 2026-12-08). New Mesa work is done there as commits and exported with `git format-patch` into the board patch dirs only after a bench run.
     - [ ] **G4/G5 Teflon per-invoke overhead + graph cache**: pipe context created/destroyed every invoke (`tfl_device.c:619,665`), int8 sign loop on the CPU (`etnaviv_ml.c:903-915`), recompiles at every interpreter creation (`tfl_device.c:526,556`).
     - [ ] **R1-R5 NPU robustness**: 500 ms drm_sched timeout vs. long NN jobs (`etnaviv_sched.c:150`), no priority/cancel (hwdb `NN_JOB_CANCELATION`), re-probe bug, Mesa ML statics (`etnaviv_ml.c:893,918`), 200 ms autosuspend + full re-init on resume.
     - [ ] **VIPLite reference on the A733**: run MobileNetV1/V2 + SSD `.nb` with `vpm_run` on the Radxa 5.15 image and merge with `npu_perf_compare.py --compare` (vendor T527 reference: MobileNetV1 2.88 ms at 696 MHz).

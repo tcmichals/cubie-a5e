@@ -35,6 +35,8 @@
     {"name": "conv2d_3x3_relu6",      "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
     {"name": "conv2d_3x3_valid",      "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
     {"name": "conv2d_3x3_int8",       "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "conv2d_3x3_int8_perchannel", "op": "CONV_2D",       "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: tensor_quantization_supported() rejects per-channel scales (etnaviv_ml.c:640); HW has NN_PER_CHANNEL_QUANT (gap G1)"}},
+    {"name": "dwconv_3x3_int8_perchannel", "op": "DEPTHWISE_CONV_2D", "expect": {"a733": "cpu", "t527": "cpu"}, "declined_by": {"all": "mesa: per-channel scales rejected (gap G1)"}},
     {"name": "dwconv_3x3_s1",         "op": "DEPTHWISE_CONV_2D",  "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
     {"name": "dwconv_3x3_s2",         "op": "DEPTHWISE_CONV_2D",  "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
     {"name": "fully_connected_64x16", "op": "FULLY_CONNECTED",    "expect": {"a733": "unknown", "t527": "unknown"}, "declined_by": null},

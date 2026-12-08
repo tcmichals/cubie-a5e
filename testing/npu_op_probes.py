@@ -173,9 +173,10 @@ class Graph:
     def __init__(self):
         self.tensors = []
 
-    def tensor(self, name, shape, ttype, scale=None, zp=None, data=None):
+    def tensor(self, name, shape, ttype, scale=None, zp=None, data=None, qdim=0):
+        """scale/zp may be lists (per-channel quantization along axis qdim)."""
         self.tensors.append(dict(name=name, shape=list(shape), type=ttype,
-                                 scale=scale, zp=zp, data=data))
+                                 scale=scale, zp=zp, data=data, qdim=qdim))
         return len(self.tensors) - 1
 
     def build(self, op_name, inputs, outputs, opt_name=None, opt_fields=(), opt_vectors=()):
@@ -195,11 +196,15 @@ class Graph:
         for i, t in enumerate(self.tensors):
             q_off = None
             if t["scale"] is not None:
-                s_off = b.scalar_vector("f", [t["scale"]])
-                z_off = b.scalar_vector("q", [t["zp"]])
+                scales = t["scale"] if isinstance(t["scale"], list) else [t["scale"]]
+                zps = t["zp"] if isinstance(t["zp"], list) else [t["zp"]]
+                s_off = b.scalar_vector("f", scales)
+                z_off = b.scalar_vector("q", zps)
                 b.start()
                 b.add_off(2, s_off)
                 b.add_off(3, z_off)
+                if len(scales) > 1:
+                    b.add(6, "i", t["qdim"])
                 q_off = b.end()
             name_off = b.string(t["name"])
             shape_off = b.scalar_vector("i", t["shape"])
@@ -287,7 +292,10 @@ def i32_const(g, name, values, shape=None):
 
 
 def conv(kh=3, kw=3, cin=8, cout=16, hw=16, stride=1, padding=SAME, act_fn=ACT_NONE,
-         dtype=UINT8, depthwise=False):
+         dtype=UINT8, depthwise=False, per_channel=False):
+    """per_channel: int8 weights with one scale per output channel (TFLite/Ultralytics
+    int8 export style; Mesa etnaviv declines it today, etnaviv_ml.c tensor_quantization_supported())."""
+    assert not per_channel or dtype == INT8, "TFLite per-channel quantization is int8 only"
     g = Graph()
     x = act(g, "input", [1, hw, hw, cin], dtype)
     w_scale = 0.02
@@ -301,11 +309,21 @@ def conv(kh=3, kw=3, cin=8, cout=16, hw=16, stride=1, padding=SAME, act_fn=ACT_N
         w = g.tensor("weights", wshape, UINT8, w_scale, 128, lcg_bytes(n, 7, 120, 136))
     else:
         raw = lcg_bytes(n, 7, 0, 16)
-        w = g.tensor("weights", wshape, INT8, w_scale, 0, bytes((v - 8) & 0xFF for v in raw))
+        qdim = 3 if depthwise else 0
+        if per_channel:
+            w_scales = [w_scale * (0.5 + 0.1 * (c % 8)) for c in range(cout)]
+            w = g.tensor("weights", wshape, INT8, w_scales, [0] * cout,
+                         bytes((v - 8) & 0xFF for v in raw), qdim=qdim)
+        else:
+            w = g.tensor("weights", wshape, INT8, w_scale, 0, bytes((v - 8) & 0xFF for v in raw))
     bias_vals = [((i * 37) % 21) - 10 for i in range(cout)]
     in_scale = IN_SCALE if dtype == UINT8 else I8_SCALE
-    b = g.tensor("bias", [cout], INT32, in_scale * w_scale, 0,
-                 struct.pack("<%di" % cout, *bias_vals))
+    if per_channel:
+        b = g.tensor("bias", [cout], INT32, [in_scale * ws for ws in w_scales], [0] * cout,
+                     struct.pack("<%di" % cout, *bias_vals))
+    else:
+        b = g.tensor("bias", [cout], INT32, in_scale * w_scale, 0,
+                     struct.pack("<%di" % cout, *bias_vals))
     out_hw = (hw + stride - 1) // stride if padding == SAME else (hw - kh) // stride + 1
     if act_fn == ACT_RELU6:
         y = act(g, "output", [1, out_hw, out_hw, cout], dtype,
@@ -444,6 +462,8 @@ PROBES = {
     "conv2d_3x3_relu6":       ("CONV_2D", lambda: conv(act_fn=ACT_RELU6)),
     "conv2d_3x3_valid":       ("CONV_2D", lambda: conv(padding=VALID)),
     "conv2d_3x3_int8":        ("CONV_2D", lambda: conv(dtype=INT8)),
+    "conv2d_3x3_int8_perchannel": ("CONV_2D", lambda: conv(dtype=INT8, per_channel=True)),
+    "dwconv_3x3_int8_perchannel": ("DEPTHWISE_CONV_2D", lambda: conv(dtype=INT8, depthwise=True, per_channel=True)),
     "dwconv_3x3_s1":          ("DEPTHWISE_CONV_2D", lambda: conv(depthwise=True)),
     "dwconv_3x3_s2":          ("DEPTHWISE_CONV_2D", lambda: conv(depthwise=True, stride=2)),
     "fully_connected_64x16":  ("FULLY_CONNECTED", lambda: fully_connected()),

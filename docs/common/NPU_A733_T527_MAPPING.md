@@ -203,6 +203,14 @@ Build findings (2026-12-08, source):
 
 Vendor placement on the A733 (Allwinner `NPU_算子支持列表` v1.5, §3 "MR536/T536/A733/T736", in `tina-source/docs/Software 软件类文档/SDK模块开发指南/NPU模块开发指南/`; checked 2026-12-08): for i8/u8/i16, conv/fc, add, subtract, multiply, concat, pad, permute, slice, strided_slice, pool and the activations run on the **NN** engine; resize and upsample run on the **PPU** for every data type; float runs on the PPU. The A733 has no TP because its NN v8 engine took over the TP work. On the T527 (§2 of the same list) activations, concat, pad, permute and slice run on the TP.
 
+Vendor A733 inference times (published by Radxa for the AWNPU Model Zoo, `docs.radxa.com/en/cubie/a7a/app-dev/npu-dev/model-zoo/`; per frame, NPU only): MobileNetV1 uint8 **1.8 ms**, MobileNetV2 per-channel 2.0 ms, ResNet50 (TFLite) 7.3 ms, SqueezeNet 2.5 ms, YOLOv8n 640 **12.6 ms**, YOLOv5s 640 20.1 ms (+32 ms CPU post-processing), RetinaFace-R50 15.7 ms. T527: MobileNetV1 3.8 ms, YOLOv8n 31.0 ms. These are the targets for §9.
+
+How the vendor gets a zoo model running (zoo v0.9.0 scripts, Radxa and Banana Pi BPI-M8 guides): ACUITY in the vendor Docker image (A733 `ubuntu-npu:v2.0.10.2`) runs `pegasus import` (ONNX/TFLite/Caffe/…), `pegasus quantize` (uint8 asymmetric, int8 per-channel "pcq", int16, bf16; 12 calibration images), `pegasus export ovxlib --pack-nbg-unify --optimize VIP9000NANODI_PLUS_PID0X1000003B` (T527: `VIP9000NANOSI_PLUS_PID0X10000016`) into a target-specific `.nb`, which VIPLite 2.0.3 loads through `/dev/vipcore`. The YOLO head is cut off before export (`onnx_extract.py`): sigmoid/DFL decode, NMS and letterbox run on the CPU, because 8-bit quantization of the head loses accuracy. To do the same on this stack: take the same cut ONNX, convert with onnx2tf to full-int8 per-channel TFLite (`-oiqt -qt per-channel`), run it through Teflon and reuse the same CPU post-processing. Vendor per-layer placement can be dumped on the host (`VIV_VX_DEBUG_LEVEL=1 VSIMULATOR_DEBUG=4 VIV_VX_ENABLE_GRAPH_TRANSFORM=-Dump` with `pegasus export`) and on the board (`vpm_run --layer_profile_dump 1`).
+
+Biggest YOLO gap (op counts of the zoo ONNX: yolov5s/yolov8n each have 57 Sigmoid + 57 Mul = SiLU, plus 3 MaxPool 5×5 s1, 2 Resize, 6-7 Add, 13 Concat): Teflon has no MUL, so every SiLU splits the graph; the vendor runs SiLU as one activation on NN (A733) / TP (T527). Vendor NN pool limits: max pool ≤ 3×3 stride ≤ 2, average pool ≤ 15, so SPPF 5×5 s1 needs decomposing (two 3×3) on the NPU.
+
+Note: the vendor op list and the Vivante app note carry confidentiality marks; this document only summarises them.
+
 Vendor speed reference (Allwinner `T527_NPU_常见网络性能_测试报告`, VIPLite, T527, uint8): MobileNetV1 1.0 347.58 FPS (2.88 ms) at 696 MHz, DRAM read 4.36 MB and write 1.29 MB per frame; MobileNetV2 348.43 FPS; ssd_mobilenet_v1 155.35 FPS. Not yet measured on the A733 with VIPLite.
 
 How to be faster than the vendor: put on the **NN** engine everything the A733 NN v8 engine can do (ADD/SUB/MUL, pooling, concat/slice/pad, transpose, activations), use **PPU shaders** only for resize/upsample (and float), keep whole graphs in one submit, cut per-invoke CPU work, and feed input zero-copy through `dma-buf`. See §9 for the ranked plan.
@@ -223,6 +231,7 @@ One row per audit. Findings that need work go into TODO.md.
 | 2026-12-08 | Op coverage | `tfl_device.c`, `etnaviv_ml.c` | pooling, strided slice, resize declined on both SoCs; MUL/TANH/LEAKY_RELU/HARD_SWISH/MEAN have no frontend case; A733 loses every TP op; PPU unused | §3, §4, `npu_matrix.json` |
 | 2026-12-08 | Build audit | `bld.a5e`, `bld.a7a`, defconfigs, Buildroot | A5E applies no Mesa patch and has no `libteflon.so`; `BR2_PACKAGE_MESA3D_TEFLON` does not exist; Teflon comes from `0001` | §6, TODO |
 | 2026-12-08 | Model switching (source) | `etnaviv_gpu.c` | a submit with another MMU context resets the NPU on the A733 | §2, bench switch stage |
+| 2026-12-08 | AWNPU Model Zoo / BPI-M8 / Radxa NPU docs | zoo v0.9.0 (Radxa mirror, kept in `~/projects/cubie/vendor-ref-npu/`), docs.radxa.com, docs.banana-pi.org, ZIFENG278/ai-sdk, community repos | vendor A733 times (MobileNetV1 1.8 ms, YOLOv8n 12.6 ms); offline ACUITY flow; YOLO head cut to the CPU; SiLU = LOGISTIC+MUL is the main YOLO gap for Teflon | §7, §9 (G9) |
 | 2026-12-08 | Vendor driver vs. etnaviv/Teflon | `old-kernels/linux-a733/bsp/drivers/npu/aw_nna_vip/vip2` (VIPLite 2.0.3), Allwinner op list v1.5 and T527 performance report | per-channel quantization declined by Mesa although the hardware has it; A733 vendor runs nearly all quantized ops on NN; per-invoke context churn and no compiled-graph cache in Teflon; 500 ms hang check, no priority/cancel | §9, TODO |
 
 ---
@@ -231,7 +240,7 @@ One row per audit. Findings that need work go into TODO.md.
 
 **Is the NPU fully used? No.** On the A733 Teflon runs only CONV / DEPTHWISE_CONV / FULLY_CONNECTED on the NN engine (plus concat/reshape bookkeeping). The vendor runs nearly every quantized op on NN. The PPU is idle in Teflon. Everything below is from source and vendor documents; the bench (general guide §7) has not yet run on silicon, so placements and costs are to be confirmed by measurement. "src" = checked in source (file:line), "inf" = inferred.
 
-Speed reference: vendor T527 MobileNetV1 uint8 2.88 ms at 696 MHz (6 NN cores). Scaled to the A733 (8 cores, 1008 MHz, ×1.9) that is about 1.5 ms (inf); ours is 4.92 ms (measured, debug log §16). Gap about 3× (inf, to be confirmed with VIPLite on the A733).
+Speed reference: vendor A733 MobileNetV1 uint8 **1.8 ms** (Radxa model zoo page); ours 4.92 ms (measured, debug log §16): **2.7× behind** on the one model that is fully on the NPU. YOLOv8n: vendor 12.6 ms; ours not measured yet (needs MUL/SiLU first, see G9).
 
 ### 9.1 Gaps (vendor has it, we do not)
 
@@ -245,6 +254,7 @@ Speed reference: vendor T527 MobileNetV1 uint8 2.88 ms at 696 MHz (6 NN cores). 
 | G6 | VIP SRAM planning / coefficient preload | inf: vendor `vpmdPRELOAD_COEFF 2` and 4.36 MB/frame DRAM read | speed/bandwidth | measure DRAM bandwidth first (MC counters) | L |
 | G7 | PPU kernels for resize/upsample/float | vendor list §3; PPU proven by `npu-ppu-test` | speed for YOLO necks | Mesa PPU shader path | L |
 | G8 | Zero-copy input into Teflon | src: TFLite tensors are CPU memory; kernel PRIME works | camera → NPU copy | Teflon custom option for a dma-buf input | M |
+| G9 | SiLU = LOGISTIC + MUL (57× per Ultralytics YOLO) | src: Teflon has no MUL case; A733 LOGISTIC needs TP; zoo ONNX op counts | **Speed, critical for YOLO**: ~60 graph splits per invoke | fuse LOGISTIC+MUL into one NN activation (Teflon pattern + Mesa) | M–L |
 | R1 | Hang check 500 ms | src: `etnaviv_sched.c:34-70,150`; vendor 20 s | robustness: a long NN job may be judged hung (inf) | count NN busy as progress or a longer NPU timeout (kernel) | S–M |
 | R2 | No priority / cancel | src: none in the etnaviv submit path; hwdb `NN_JOB_CANCELATION` | flight work cannot preempt background NPU work | drm_sched priorities (kernel) | M |
 | R3 | `rmmod`/`insmod` re-probe | known: `GC0, revision: 0` | robustness | vendor clock/reset order (kernel) | M |
@@ -257,9 +267,9 @@ At parity or better: all NN cores are used (`etnaviv_ml_nn_v8.c:44-66`), async F
 
 | Step | Work | Gaps |
 | :--- | :--- | :--- |
-| 0 | A733 baseline (`testing/baselines/a733.json`) and the same models with VIPLite on the Radxa 5.15 image (`npu_perf_compare.py --compare`) | reference |
+| 0 | A733 baseline (`testing/baselines/a733.json`); zoo models (cut yolov5s/yolov8n ONNX → onnx2tf full-int8) in the bench; VIPLite on the Radxa 5.15 image for the same models | reference |
 | 1 | Per-channel quantization | G1 |
-| 2 | A733 NN placement: ADD/SUB first, then pool, transpose, concat/slice/pad, activations | G2, G3 |
+| 2 | A733 NN placement: ADD/SUB first, then SiLU (LOGISTIC+MUL), pool (5×5 as two 3×3), transpose, concat/slice/pad, activations | G2, G3, G9 |
 | 3 | Per-invoke overhead and graph cache | G4, G5 |
 | 4 | PPU shaders for resize/upsample | G7 |
 | 5 | Robustness | R1–R5 |

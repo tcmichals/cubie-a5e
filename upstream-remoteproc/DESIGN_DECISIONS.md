@@ -308,6 +308,13 @@ faster than the vendor VIPLite/Acuity stack and better tested than any other A73
   bench) and `docs/common/NPU_A733_T527_MAPPING.md` (SSOT for how it works: op → Teflon → Mesa →
   kernel map, register maps, audit register in its §8).
 
+## Camera pipeline: the same test standard as the NPU (owner, 2026-12-08)
+
+Every block of the camera/video pipeline (sensor and MIPI CSI-2, CSI DMA, ISP, encoder/compression,
+dma-buf hand-off to the NPU and VE) is tested on its own and end to end, with measured video quality
+(for example PSNR/SSIM against a reference, frame integrity, drops, timing), a saved baseline and a
+regression gate, like the NPU bench. Tracked in TODO.md §6.
+
 ## Workflow
 
 ### Commit and push when work is done
