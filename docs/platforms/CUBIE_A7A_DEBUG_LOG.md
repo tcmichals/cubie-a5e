@@ -2126,3 +2126,22 @@ Full disassembly of `vipdrv_hw_trigger` (`0x1bb0`), `mmu_alloc_page_info` (`0xcb
   3. `drivers/watchdog/sunxi_wdt.c`: dropped the broken `WDT_SRST_REG (+0x08)` shortcut so A733 uses U-Boot's exact 0.5 s hardware WDT timeout, at restart priority `192` (`SYS_OFF_PRIO_HIGH`).
   4. `drivers/mfd/axp20x.c`: leave `AXP8191_PWROK_RESTART_EN` (`REG 55H[3]`) clear (`0x33`) and keep `axp8191_restart` at default priority (`128`) as fallback.
   - **Pending**: Flash rebuilt `sdcard.img` (`cdfa3cdee...`) and verify plain `reboot` end-to-end on live A7Z v2 silicon.
+
+---
+
+## §18. NPU Baseline: Upstream Audit, Gap Matrix and Host Test Bench (2026-12-08)
+
+**Context.** The NN engine has worked since §16 (MobileNetV1 4.92 ms, V2 5.37 ms, InceptionV1 18.66 ms). This entry records the audit for the upstream cleanups and the operator gap, and the start of automated testing. Only source reading and tooling were done; nothing in this entry was run on silicon.
+
+**Audit findings (source only, not yet tested on silicon):**
+- **HW ADD/SUBTRACT is available already.** Mesa 26.1.7 `etna_ml_lower_add_v8()` (`etnaviv_ml_nn.c` ~760–893) lowers ADD to a 2-input-channel conv for `nn_core_version >= 8`. Our `0002` patch turned it off on Nov 21, before the VIP SRAM fix of Nov 30, so the original reason may no longer apply. Before turning it back on: copy the fused `relu` in the v7/v8 lowering, check ReLU6/activation in the `tfl_device.c` ADD path, force NCHW when the two inputs have different layouts, and reject aliased inputs.
+- **Frontend coverage.** `tfl_device.c` already parses Max/AvgPool, Logistic, Relu, Abs, Pad, StridedSlice and ResizeNearest. The ops that are not parsed are MUL, HARD_SWISH, LEAKY_RELU, MEAN and TANH.
+- **PDMODE gating.** The vendor checks `gcFEATURE_BIT_MMU_PAGE_DESCRIPTOR` (`gc_hal_kernel_hardware_func.c:3122,3335`; the vipcore field is `mmu_pd_mode`). Our kernel uses `model == 0x9000 && revision >= 0x9100` in 8 places. Register names: `0x384c` = `VIVS_GL_API_MODE`, `0x3884` = `VIVS_GL_USC_CONTROL`, `0x08b0` = `VIVS_VS_ICACHE_INVALIDATE`. The vendor source has no names for `0x0a28`, `0x3848` and `0x3954`.
+- **Re-probe (`GC0, revision: 0`).** The vendor `npu_clk_init()` deasserts the AHB, AXI, then core reset, then enables the AHB gate, sets the rate, then the MBUS gate and the module clock. etnaviv enables the clocks first (rpm resume) and deasserts reset afterwards in `etnaviv_gpu_init()`. This is the first thing to check on hardware.
+- **Buildroot.** `mesa3d.mk` does not pass `-Dteflon`, so the `meson.options` hunk in `0001` has to move to a Buildroot-only patch before `0001` goes upstream.
+
+**New tooling.**
+- `testing/npu_sweep.py` and `testing/npu_models.json`: a host-side sweep (preflight, one process per model, switching in one process, `rmmod`/`insmod` cycles, GEM leak check, baseline regression). Documented in `NPU_ACCELERATION_GUIDE.md` §8. So far it has only been checked with a byte-compile and `--dry-run`.
+- `NPU_ACCELERATION_GUIDE.md` §7: the operator → layer → model gap matrix.
+
+**Next.** Run the sweep on the A7A (and the A5E), save `testing/baselines/{a733,t527}.json`, then turn ADD/SUBTRACT back on and measure the change with the sweep.

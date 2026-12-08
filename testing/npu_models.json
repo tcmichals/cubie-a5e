@@ -1,0 +1,48 @@
+{
+  "_comment": "NPU sweep model matrix. 'boards' lists the boards a model is expected to work on (a733 = Cubie A7A/A7Z, t527 = Cubie A5E). 'expect' is 'npu' (must offload with IRQ delta > 0 and meet accuracy) or 'partial'/'cpu' (known gap, recorded but not a failure). 'features' links the model to the feature matrix in docs/common/NPU_ACCELERATION_GUIDE.md section 7. Model files are looked up in --model-dir on the host.",
+  "models": [
+    {
+      "name": "synthetic",
+      "file": null,
+      "boards": ["a733", "t527"],
+      "expect": "npu",
+      "min_cosine": 0.99,
+      "features": ["CONV_2D"]
+    },
+    {
+      "name": "mobilenet_v1_quant",
+      "file": "mobilenet_v1_1.0_224_quant.tflite",
+      "boards": ["a733", "t527"],
+      "expect": "npu",
+      "min_cosine": 0.999,
+      "max_latency_ms": {"a733": 6.0},
+      "features": ["CONV_2D", "DEPTHWISE_CONV_2D", "AVERAGE_POOL_2D", "RESHAPE", "SOFTMAX"]
+    },
+    {
+      "name": "mobilenet_v2_quant",
+      "file": "mobilenet_v2_1.0_224_quant.tflite",
+      "boards": ["a733", "t527"],
+      "expect": "npu",
+      "min_cosine": 0.999,
+      "max_latency_ms": {"a733": 6.5},
+      "features": ["CONV_2D", "DEPTHWISE_CONV_2D", "ADD", "AVERAGE_POOL_2D"]
+    },
+    {
+      "name": "inception_v1_quant",
+      "file": "inception_v1_224_quant.tflite",
+      "boards": ["a733", "t527"],
+      "expect": "npu",
+      "min_cosine": 0.999,
+      "max_latency_ms": {"a733": 22.0},
+      "features": ["CONV_2D", "MAX_POOL_2D", "CONCATENATION", "AVERAGE_POOL_2D"]
+    },
+    {
+      "name": "yolov8n_int8",
+      "file": "yolov8n_int8.tflite",
+      "boards": ["a733", "t527"],
+      "expect": "partial",
+      "min_cosine": 0.98,
+      "features": ["CONV_2D", "LOGISTIC", "MUL", "ADD", "RESIZE_NEAREST_NEIGHBOR", "MAX_POOL_2D", "CONCATENATION", "STRIDED_SLICE"]
+    }
+  ]
+}
