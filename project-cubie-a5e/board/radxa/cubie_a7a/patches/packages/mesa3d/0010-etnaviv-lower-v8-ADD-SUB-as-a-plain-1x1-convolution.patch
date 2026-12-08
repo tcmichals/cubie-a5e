@@ -1,0 +1,60 @@
+From abfae814c9530280007e5c68fda74180f6263d72 Mon Sep 17 00:00:00 2001
+From: Tim Michals <tcmichals@gmail.com>
+Date: Tue, 8 Dec 2026 17:27:35 -0600
+Subject: [PATCH] etnaviv: lower v8 ADD/SUB as a plain 1x1 convolution
+
+etna_ml_lower_add_v8() reshaped the element-wise operation so that the
+NN job had an output width of 1 (or an input width of 3). The NN engine
+runs that shape slowly. Measured on the A733 (Cubie A7Z, one process
+pinned to a Cortex-A76, 30 iterations), ADD of two uint8 tensors:
+
+  shape       reshaped   1x1 conv   CPU (1 thread)
+  56x56x24    1.767 ms   0.218 ms   0.344 ms
+  28x28x32    0.497 ms   0.122 ms   0.121 ms
+  14x14x96    0.397 ms   0.101 ms   0.091 ms
+  7x7x160     0.082 ms   0.093 ms   0.041 ms
+
+ADD is element-wise, so the 1x1 convolution over the two inputs stacked
+as 2C channels is correct for any tensor layout. Use it whenever the
+width and height fit the 13-bit image size fields; keep the reshaped
+forms as the fallback. Bit-exact against the TFLite CPU kernels in all
+cases above; MobileNetV2 runs fully on the NPU at 5.94 ms with cosine
+0.99986 (the shipped Mesa runs its ADDs on the CPU at 5.61 ms but gives
+cosine 0.978).
+---
+ src/gallium/drivers/etnaviv/etnaviv_ml_nn.c | 19 ++++++++++++++++++-
+ 1 file changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c b/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
+index a96dc54..621dd4a 100644
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
+@@ -782,7 +782,24 @@ etna_ml_lower_add_v8(struct etna_ml_subgraph *subgraph,
+    unsigned input_channels = poperation->input_tensors[0]->dims[3];
+ 
+    operation->input_count = 2;
+-   if (input_width % 2 == 0 &&
++   /* The reshaped forms below give the NN engine an output width of 1 (or an
++    * input width of 3), which it runs slowly: on the A733 an ADD of
++    * 56x56x24 took 1.77 ms that way against 0.34 ms on one Cortex-A55.
++    * ADD is element-wise, so the plain 1x1 convolution over the two inputs
++    * stacked as 2C channels is correct for any layout; use it whenever the
++    * dimensions fit. */
++   if (input_width <= max_input_dim && input_height <= max_input_dim) {
++      operation->input_width = input_width;
++      operation->input_height = input_height;
++      operation->input_channels = (input_channels * 2) / 1;
++
++      operation->output_width = input_width;
++      operation->output_height = input_height;
++      operation->output_channels = input_channels;
++
++      operation->weight_width = 1;
++      operation->weight_height = 1;
++   } else if (input_width % 2 == 0 &&
+        input_height * input_channels <= max_input_dim) {
+       operation->input_width = 4;
+       operation->input_height = input_height * input_channels;
+-- 
+2.53.0
+

@@ -156,6 +156,8 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(npu_sweep.evaluate_model(e, "a733", [teflon_result(irq=0)])[0], "FAIL")
         self.assertEqual(npu_sweep.evaluate_model(dict(e, expect="partial"), "a733", [teflon_result(irq=0)])[0], "KNOWN-GAP")
         self.assertEqual(npu_sweep.evaluate_model(e, "a733", [])[0], "FAIL")
+        # wrong output fails even when the model is only expected to run partly on the NPU
+        self.assertEqual(npu_sweep.evaluate_model(dict(e, expect="partial"), "a733", [teflon_result(cos=0.24)])[0], "FAIL")
 
     def test_compare_baseline(self):
         base = {"ops": [{"name": "add", "placement": "NPU"}, {"name": "mul", "placement": "CPU"}],

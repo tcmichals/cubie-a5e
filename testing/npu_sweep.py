@@ -352,6 +352,10 @@ def evaluate_model(entry, board, results):
             problems.append(f"latency {lat:.2f} ms > {limit} ms")
     if not problems:
         return "PASS", ""
+    # Wrong output and run errors always fail; "partial"/"cpu" only excuses
+    # missing offload and latency.
+    if any(p.startswith("cosine") for p in problems) or any(r.get("status") != "ok" for r in results):
+        return "FAIL", "; ".join(problems)
     if entry.get("expect") in ("partial", "cpu"):
         return "KNOWN-GAP", "; ".join(problems)
     return "FAIL", "; ".join(problems)
@@ -507,6 +511,7 @@ class Bench:
                f"python3 {REMOTE_DIR}/npu_perf_compare.py",
                "--backends teflon,cpu", "--cpu-threads 1", "--no-synthetic",
                f"--teflon-lib {self.teflon_lib}",
+               f"--pin-cpu {self.args.pin_cpu}" if self.args.pin_cpu is not None else "",
                f"--iters {iters}", f"--warmup {warmup}", f"--label {shlex.quote(tag)}",
                f"--out {remote_json}"]
         for mp in model_paths:
@@ -796,6 +801,9 @@ def main(argv=None):
     ap.add_argument("--save-baseline", default=None)
     ap.add_argument("--out-dir", default=None)
     ap.add_argument("--force", action="store_true", help="continue after a failed preflight")
+    ap.add_argument("--pin-cpu", type=int, default=None,
+                    help="pin every on-board run to this CPU (A733: 6 or 7 = Cortex-A76; T527: 4-7 = "
+                         "Cortex-A55 big cluster); recorded in the report. Unpinned latency is not comparable.")
     ap.add_argument("--env", action="append", default=[], metavar="KEY=VALUE",
                     help="extra environment for every on-board run, e.g. TEFLON_PER_CHANNEL=requant "
                          "or ETNA_MESA_DEBUG=ml_msgs (repeatable; recorded in the report)")
@@ -834,7 +842,7 @@ def main(argv=None):
         if "=" not in e:
             ap.error(f"--env needs KEY=VALUE, got {e!r}")
     report = {"schema": "npu-sweep/3", "date": stamp, "only": args.only,
-              "iters": args.iters, "op_iters": args.op_iters, "host": args.host or f"serial:{args.serial}",
+              "iters": args.iters, "op_iters": args.op_iters, "pin_cpu": args.pin_cpu, "host": args.host or f"serial:{args.serial}",
               "stages": stages, "env": args.env,
               "preflight": pf, "ops": [], "models": [], "switch": []}
     if not pf["ok"] and not args.force and not args.dry_run:

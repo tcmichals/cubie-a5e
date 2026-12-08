@@ -1,7 +1,11 @@
 {
-  "schema": "npu-sweep/2",
-  "date": "20261208-084811",
-  "host": "serial:/dev/ttyUSB0",
+  "schema": "npu-sweep/3",
+  "date": "20261208-172739",
+  "only": null,
+  "iters": 20,
+  "op_iters": 20,
+  "pin_cpu": 7,
+  "host": "192.168.1.11",
   "stages": [
     "preflight",
     "ops"
@@ -56,17 +60,19 @@
       },
       "npu_irq_line": {
         "ok": true,
-        "value": "14:        241          0          0          0          0          0          0          0    GICv3  97 Level     3600000.npu",
+        "value": "14:       8693          0          0          0          0          0          0          0    GICv3  97 Level     3600000.npu",
         "required": true
       },
       "npu_temp": {
         "ok": true,
-        "value": "npu-thermal 41974",
+        "value": "npu-thermal 45694",
         "required": false
       },
       "dmesg_clean_at_start": {
-        "ok": true,
-        "value": [],
+        "ok": false,
+        "value": [
+          "[38942.214490] etnaviv-gpu 3600000.npu: timed out waiting for idle: idle=0x7ffbfff7"
+        ],
         "required": false
       }
     },
@@ -104,7 +110,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0929,
+      "latency_ms": 0.1045,
+      "samples": 20,
       "irq_delta": 20
     },
     {
@@ -118,7 +125,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.1924,
+      "latency_ms": 0.1097,
+      "samples": 20,
       "irq_delta": 20
     },
     {
@@ -132,7 +140,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0945,
+      "latency_ms": 0.1109,
+      "samples": 20,
       "irq_delta": 20
     },
     {
@@ -146,7 +155,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0946,
+      "latency_ms": 0.0986,
+      "samples": 20,
       "irq_delta": 20
     },
     {
@@ -160,7 +170,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0949,
+      "latency_ms": 0.1094,
+      "samples": 20,
       "irq_delta": 20
     },
     {
@@ -174,7 +185,8 @@
       "teflon_log": true,
       "cosine": 0.999986,
       "max_diff": 1,
-      "latency_ms": 0.1916,
+      "latency_ms": 0.2108,
+      "samples": 20,
       "irq_delta": 20
     },
     {
@@ -188,7 +200,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0681,
+      "latency_ms": 0.0339,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -203,6 +216,7 @@
       "cosine": 1.0,
       "max_diff": 0.0,
       "latency_ms": 0.0076,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -216,7 +230,8 @@
       "teflon_log": true,
       "cosine": 0.999888,
       "max_diff": 1,
-      "latency_ms": 0.0926,
+      "latency_ms": 0.1062,
+      "samples": 20,
       "irq_delta": 20
     },
     {
@@ -230,7 +245,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0763,
+      "latency_ms": 0.1061,
+      "samples": 20,
       "irq_delta": 20
     },
     {
@@ -244,49 +260,53 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0992,
+      "latency_ms": 0.1011,
+      "samples": 20,
       "irq_delta": 20
     },
     {
       "name": "add",
       "op": "ADD",
-      "expect": "cpu",
+      "expect": "npu",
       "placement": "NPU",
-      "verdict": "NEW",
+      "verdict": "PASS",
       "detail": "",
-      "declined_by": "mesa: etna_ml_operation_supported() returns false when NN_TENSOR_ADD_EXT_CMD is set (patch 0002)",
+      "declined_by": "",
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0808,
+      "latency_ms": 0.1039,
+      "samples": 20,
       "irq_delta": 20
     },
     {
       "name": "add_relu6",
       "op": "ADD",
-      "expect": "cpu",
+      "expect": "npu",
       "placement": "NPU",
-      "verdict": "NEW",
+      "verdict": "PASS",
       "detail": "",
-      "declined_by": "mesa: patch 0002 (as add); fused ReLU6 also not copied in the v7/v8 lowering",
+      "declined_by": "",
       "teflon_log": true,
       "cosine": 0.999999,
       "max_diff": 1,
-      "latency_ms": 0.1665,
+      "latency_ms": 0.1052,
+      "samples": 20,
       "irq_delta": 20
     },
     {
       "name": "add_relu",
       "op": "ADD",
-      "expect": "cpu",
+      "expect": "npu",
       "placement": "NPU",
-      "verdict": "NEW",
+      "verdict": "PASS",
       "detail": "",
-      "declined_by": "mesa: patch 0002 (as add); fused ReLU not copied before mesa-npu adc1b50",
+      "declined_by": "",
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.102,
+      "latency_ms": 0.084,
+      "samples": 20,
       "irq_delta": 20
     },
     {
@@ -296,25 +316,27 @@
       "placement": "CPU",
       "verdict": "KNOWN-GAP",
       "detail": "",
-      "declined_by": "mesa: patch 0002; aliased inputs declined in mesa-npu adc1b50",
+      "declined_by": "mesa: aliased inputs (x + x) declined (patch 0005)",
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0148,
+      "latency_ms": 0.0061,
+      "samples": 20,
       "irq_delta": 0
     },
     {
       "name": "residual_conv_add",
       "op": "CONV_2D+ADD",
-      "expect": "partial",
+      "expect": "npu",
       "placement": "NPU",
-      "verdict": "NEW",
+      "verdict": "PASS",
       "detail": "",
-      "declined_by": "mesa: ADD declined by patch 0002 (conv on NN, add on the CPU); full NPU expected with mesa-npu adc1b50",
+      "declined_by": "",
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.2857,
+      "latency_ms": 0.1804,
+      "samples": 20,
       "irq_delta": 40
     },
     {
@@ -328,21 +350,23 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.021,
+      "latency_ms": 0.0078,
+      "samples": 20,
       "irq_delta": 0
     },
     {
       "name": "sub",
       "op": "SUB",
-      "expect": "cpu",
+      "expect": "npu",
       "placement": "NPU",
-      "verdict": "NEW",
+      "verdict": "PASS",
       "detail": "",
-      "declined_by": "mesa: patch 0002 (as add)",
+      "declined_by": "",
       "teflon_log": true,
       "cosine": 0.999989,
       "max_diff": 1,
-      "latency_ms": 0.1339,
+      "latency_ms": 0.1009,
+      "samples": 20,
       "irq_delta": 20
     },
     {
@@ -356,7 +380,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0051,
+      "latency_ms": 0.0047,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -370,7 +395,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0226,
+      "latency_ms": 0.0222,
+      "samples": 20,
       "irq_delta": 1
     },
     {
@@ -384,7 +410,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0072,
+      "latency_ms": 0.0024,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -399,6 +426,7 @@
       "cosine": 1.0,
       "max_diff": 0.0,
       "latency_ms": 0.0025,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -412,7 +440,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0049,
+      "latency_ms": 0.0055,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -426,7 +455,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0112,
+      "latency_ms": 0.0047,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -440,7 +470,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0481,
+      "latency_ms": 0.0379,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -454,7 +485,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0155,
+      "latency_ms": 0.0054,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -468,7 +500,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.005,
+      "latency_ms": 0.0042,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -482,7 +515,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0354,
+      "latency_ms": 0.0139,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -496,7 +530,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0192,
+      "latency_ms": 0.0159,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -510,7 +545,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0053,
+      "latency_ms": 0.0039,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -524,7 +560,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0041,
+      "latency_ms": 0.0038,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -538,7 +575,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0141,
+      "latency_ms": 0.013,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -552,7 +590,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0421,
+      "latency_ms": 0.0148,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -566,7 +605,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.004,
+      "latency_ms": 0.0034,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -580,7 +620,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0131,
+      "latency_ms": 0.0119,
+      "samples": 20,
       "irq_delta": 0
     },
     {
@@ -594,49 +635,53 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0596,
+      "latency_ms": 0.0191,
+      "samples": 20,
       "irq_delta": 0
     },
     {
       "name": "transpose_nchw_nhwc",
       "op": "TRANSPOSE",
-      "expect": "unknown",
-      "placement": "CLAIMED",
-      "verdict": "MEASURED",
+      "expect": "claimed",
+      "placement": "NPU",
+      "verdict": "PASS",
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0604,
-      "irq_delta": 0
+      "latency_ms": 0.0183,
+      "samples": 20,
+      "irq_delta": 1
     },
     {
       "name": "conv_transpose_nchw",
       "op": "CONV_2D+TRANSPOSE",
-      "expect": "unknown",
+      "expect": "claimed",
       "placement": "NPU",
-      "verdict": "MEASURED",
+      "verdict": "PASS",
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0846,
+      "latency_ms": 0.1127,
+      "samples": 20,
       "irq_delta": 20
     },
     {
       "name": "conv_transpose_nhwc",
       "op": "CONV_2D+TRANSPOSE",
-      "expect": "unknown",
+      "expect": "claimed",
       "placement": "NPU",
-      "verdict": "MEASURED",
+      "verdict": "PASS",
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0995,
+      "latency_ms": 0.1055,
+      "samples": 20,
       "irq_delta": 20
     },
     {
@@ -650,7 +695,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0514,
+      "latency_ms": 0.0141,
+      "samples": 20,
       "irq_delta": 1
     },
     {
@@ -664,7 +710,8 @@
       "teflon_log": true,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0022,
+      "latency_ms": 0.0019,
+      "samples": 20,
       "irq_delta": 0
     }
   ],
@@ -672,10 +719,11 @@
   "switch": [],
   "teflon_lib": {
     "host_path": "../mesa-npu-build-a7a/src/gallium/targets/teflon/libteflon.so",
-    "md5": "8e4bbda88a6e3436848fdfbfb932fd96",
-    "mesa_npu": "shipped-a7a-20261208-5-gda32597"
+    "md5": "8b0a265da9f895a3f99609594f744a16",
+    "mesa_npu": "shipped-a7a-20261208-6-gabfae81"
   },
   "kernel_errors": [],
   "regressions": [],
-  "overall": "PASS"
+  "overall": "PASS",
+  "incomplete": []
 }

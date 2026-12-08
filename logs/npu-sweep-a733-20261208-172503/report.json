@@ -1,0 +1,214 @@
+{
+  "schema": "npu-sweep/3",
+  "date": "20261208-172503",
+  "only": "mobilenet|ssd",
+  "iters": 100,
+  "op_iters": 5,
+  "pin_cpu": 7,
+  "host": "192.168.1.11",
+  "stages": [
+    "preflight",
+    "models"
+  ],
+  "env": [],
+  "preflight": {
+    "board": "a733",
+    "kernel": "7.1.0",
+    "dt_model": "Radxa Cubie A7Z",
+    "gpu_model": "9000",
+    "gpu_revision": "9202",
+    "checks": {
+      "kernel_modules_dir": {
+        "ok": true,
+        "value": "/lib/modules/7.1.0",
+        "required": true
+      },
+      "etnaviv_probed": {
+        "ok": true,
+        "value": "GC9000 rev 9202",
+        "required": true
+      },
+      "npu_revision_matches": {
+        "ok": true,
+        "value": "expected 9202, got 9202",
+        "required": true
+      },
+      "render_node_etnaviv": {
+        "ok": true,
+        "value": "etnaviv",
+        "required": true
+      },
+      "kconfig_etnaviv": {
+        "ok": true,
+        "value": "CONFIG_DRM_ETNAVIV=y",
+        "required": false
+      },
+      "etnaviv_is_module": {
+        "ok": true,
+        "value": false,
+        "required": false
+      },
+      "teflon_libs": {
+        "ok": true,
+        "value": "/usr/lib/libteflon.so, /usr/lib/libtensorflow-lite.so",
+        "required": true
+      },
+      "python3": {
+        "ok": true,
+        "value": "Python 3.14.7",
+        "required": true
+      },
+      "npu_irq_line": {
+        "ok": true,
+        "value": "14:       4734          0          0          0          0          0          0          0    GICv3  97 Level     3600000.npu",
+        "required": true
+      },
+      "npu_temp": {
+        "ok": true,
+        "value": "npu-thermal 45632",
+        "required": false
+      },
+      "dmesg_clean_at_start": {
+        "ok": false,
+        "value": [
+          "[38942.214490] etnaviv-gpu 3600000.npu: timed out waiting for idle: idle=0x7ffbfff7"
+        ],
+        "required": false
+      }
+    },
+    "ok": true,
+    "profile": {
+      "boards": [
+        "Cubie A7A",
+        "Cubie A7Z"
+      ],
+      "npu_model": "9000",
+      "npu_revision": "9202",
+      "nn_cores": 8,
+      "tp_cores": 0,
+      "mesa_patches": [
+        "0001",
+        "0002",
+        "0003",
+        "0004"
+      ],
+      "kernel_config": [
+        "CONFIG_DRM_ETNAVIV"
+      ],
+      "irq_name": "3600000.npu"
+    }
+  },
+  "ops": [],
+  "models": [
+    {
+      "name": "mobilenet_v1_quant",
+      "expect": "npu",
+      "features": [
+        "CONV_2D",
+        "DEPTHWISE_CONV_2D",
+        "AVERAGE_POOL_2D",
+        "RESHAPE",
+        "SOFTMAX"
+      ],
+      "verdict": "PASS",
+      "details": "",
+      "runs": [
+        {
+          "workload": "mobilenet_v1_1.0_224_quant",
+          "status": "ok",
+          "cosine": 0.999958,
+          "max_diff": 31,
+          "latency_ms": 5.1446,
+          "samples": 100,
+          "irq_delta": 200,
+          "error": null
+        }
+      ],
+      "ops_on_npu": {
+        "CONV": 15,
+        "DWCONV": 13,
+        "RESHAPE": 1
+      },
+      "ops_on_cpu": {
+        "AVGPOOL": 1,
+        "SOFTMAX": 1
+      }
+    },
+    {
+      "name": "mobilenet_v2_quant",
+      "expect": "npu",
+      "features": [
+        "CONV_2D",
+        "DEPTHWISE_CONV_2D",
+        "ADD",
+        "AVERAGE_POOL_2D"
+      ],
+      "verdict": "FAIL",
+      "details": "cosine 0.978065 < 0.999",
+      "runs": [
+        {
+          "workload": "mobilenet_v2_1.0_224_quant",
+          "status": "ok",
+          "cosine": 0.978065,
+          "max_diff": 79,
+          "latency_ms": 5.6107,
+          "samples": 100,
+          "irq_delta": 1200,
+          "error": null
+        }
+      ],
+      "ops_on_npu": {
+        "CONV": 36,
+        "DWCONV": 17,
+        "RESHAPE": 1
+      },
+      "ops_on_cpu": {
+        "ADD": 10,
+        "AVGPOOL": 1
+      }
+    },
+    {
+      "name": "ssd_mobilenet_v1_quant",
+      "expect": "partial",
+      "features": [
+        "CONV_2D",
+        "DEPTHWISE_CONV_2D",
+        "CONCATENATION",
+        "RESHAPE",
+        "LOGISTIC"
+      ],
+      "verdict": "FAIL",
+      "details": "cosine 0.240769 < 0.99",
+      "runs": [
+        {
+          "workload": "ssd_mobilenet_v1_quant",
+          "status": "ok",
+          "cosine": 0.240769,
+          "max_diff": 80.0,
+          "latency_ms": 12.5486,
+          "samples": 100,
+          "irq_delta": 894,
+          "error": null
+        }
+      ],
+      "ops_on_npu": {
+        "CONV": 28,
+        "DWCONV": 13,
+        "RESHAPE": 13
+      },
+      "ops_on_cpu": {
+        "CONV": 6,
+        "CONCAT": 2,
+        "LOG": 1,
+        "unknown": 1
+      }
+    }
+  ],
+  "switch": [],
+  "teflon_lib": {
+    "board_path": "/usr/lib/libteflon.so"
+  },
+  "kernel_errors": [],
+  "overall": "FAIL",
+  "incomplete": []
+}

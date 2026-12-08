@@ -1134,6 +1134,9 @@ def parse_args(argv=None):
         default=None,
         help="Custom run label for JSON & comparison tables (auto-detected if omitted)",
     )
+    p.add_argument("--pin-cpu", type=int, default=None,
+                   help="Run on this CPU only (os.sched_setaffinity). On the A733 CPUs 0-5 are "
+                        "Cortex-A55 and 6-7 Cortex-A76; unpinned timings vary by about 1.6x.")
     p.add_argument("--out", default=None, help="Write structured JSON results to this file")
     p.add_argument("--out-md", default=None, help="Write Markdown report to this file")
     p.add_argument(
@@ -1170,7 +1173,10 @@ def main(argv=None):
     backends = [b.strip().lower() for b in args.backends.split(",") if b.strip()]
     cpu_threads = [int(x.strip()) for x in args.cpu_threads.split(",") if x.strip()]
 
+    if args.pin_cpu is not None:
+        os.sched_setaffinity(0, {args.pin_cpu})
     sys_info = collect_system_info()
+    sys_info["pinned_cpu"] = args.pin_cpu
     kern_short = ".".join(sys_info["kernel_release"].split(".")[:2])
     run_label = args.label or f"{sys_info['board']} ({sys_info['ram_hint']}, Linux {kern_short})"
 
