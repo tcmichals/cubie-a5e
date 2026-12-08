@@ -195,15 +195,19 @@ def classify_probe(result, tables):
     cos, mdiff = acc.get("cosine"), acc.get("max_diff")
     irq = result.get("npu_irq_delta") or 0
     if tables:
-        claimed = any(sup for (_, _, _, sup) in tables[0])
+        flags = [sup for (_, _, _, sup) in tables[0]]
+        claimed, partial = any(flags), any(flags) and not all(flags)
     else:
-        claimed = irq > 0          # no verbose log: IRQs are the only evidence
+        claimed, partial = irq > 0, False   # no verbose log: IRQs are the only evidence
     if not claimed:
         return "CPU", ""
     if cos is None:
         return "ERROR", "no accuracy data"
     if cos < PROBE_MIN_COSINE or (mdiff is not None and mdiff > PROBE_MAX_DIFF):
         return "WRONG", f"cosine {cos}, max_diff {mdiff}"
+    if partial:
+        declined = sorted({op for (_, op, _, sup) in tables[0] if not sup})
+        return "PARTIAL", "on the CPU: " + ", ".join(declined)
     return ("NPU" if irq > 0 else "CLAIMED"), ""
 
 
@@ -217,6 +221,8 @@ def probe_verdict(expect, placement):
         return "PASS" if placement == "NPU" else "FAIL"
     if expect == "claimed":
         return "PASS" if placement in ("NPU", "CLAIMED") else "FAIL"
+    if expect == "partial":
+        return {"PARTIAL": "KNOWN-GAP", "NPU": "NEW", "CLAIMED": "NEW"}.get(placement, "FAIL")
     if expect == "cpu":
         return "KNOWN-GAP" if placement == "CPU" else "NEW"
     return "MEASURED"
@@ -265,7 +271,7 @@ def summarize_runs(results):
     return out
 
 
-GOOD_PLACEMENT = {"NPU": 2, "CLAIMED": 1, "CPU": 0, "WRONG": -1, "ERROR": -1}
+GOOD_PLACEMENT = {"NPU": 3, "CLAIMED": 2, "PARTIAL": 1, "CPU": 0, "WRONG": -1, "ERROR": -1}
 
 
 def compare_baseline(report, baseline, slack):
@@ -311,6 +317,7 @@ class Bench:
         self.args = args
         self.raw_dir = raw_dir
         self.dmesg_mark = None      # last kernel log line seen
+        self.teflon_lib = "/usr/lib/libteflon.so"
         self.kernel_errors = []
 
     # kernel log -------------------------------------------------------------
@@ -384,6 +391,7 @@ class Bench:
         remote_json = f"{REMOTE_DIR}/{tag}.json"
         cmd = ["TEFLON_DEBUG=verbose", f"python3 {REMOTE_DIR}/npu_perf_compare.py",
                "--backends teflon,cpu", "--cpu-threads 1", "--no-synthetic",
+               f"--teflon-lib {self.teflon_lib}",
                f"--iters {iters}", f"--warmup {warmup}", f"--label {shlex.quote(tag)}",
                f"--out {remote_json}"]
         for mp in model_paths:
@@ -553,6 +561,7 @@ def write_markdown(report, path):
          f"- NPU: GC{pf.get('gpu_model')} rev {pf.get('gpu_revision')}"
          + (f" (profile: {prof.get('nn_cores')} NN / {prof.get('tp_cores')} TP cores, Mesa patches "
             f"{', '.join(prof.get('mesa_patches') or []) or 'none'})" if prof else ""),
+         f"- Teflon: `{json.dumps(report.get('teflon_lib', {}))}`",
          f"- **Overall: {report['overall']}**", ""]
     if pf.get("checks"):
         L += ["## Preflight", "", "| Check | OK | Value |", "| --- | --- | --- |"]
@@ -562,8 +571,9 @@ def write_markdown(report, path):
         L.append("")
     if report.get("ops"):
         L += ["## Operator map (single-op probes)", "",
-              "Placement: NPU = Teflon claimed it and the NPU raised IRQs; CLAIMED = Teflon claimed it, "
-              "no IRQ (Mesa CPU-staged); CPU = Teflon declined it; WRONG = claimed but output differs.", "",
+              "Placement: NPU = Teflon claimed every node and the NPU raised IRQs; CLAIMED = claimed, "
+              "no IRQ (Mesa CPU-staged); PARTIAL = some nodes on the CPU; CPU = Teflon declined it; "
+              "WRONG = claimed but output differs.", "",
               "| Probe | TFLite op | Expect | Placement | Verdict | IRQs | Cosine | Max diff | ms | Declined by / detail |",
               "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
         for p in report["ops"]:
@@ -639,6 +649,9 @@ def main(argv=None):
     ap.add_argument("--save-baseline", default=None)
     ap.add_argument("--out-dir", default=None)
     ap.add_argument("--force", action="store_true", help="continue after a failed preflight")
+    ap.add_argument("--teflon-lib", default=None,
+                    help="host path of a libteflon.so to test (e.g. from tools/mesa_npu_build.sh); it is "
+                         "copied to the board's sweep directory, /usr/lib is not touched")
     ap.add_argument("--dry-run", action="store_true", help="print the ssh/scp commands only")
     args = ap.parse_args(argv)
 
@@ -672,6 +685,18 @@ def main(argv=None):
     else:
         t.run(f"mkdir -p {REMOTE_DIR}", check=not args.dry_run)
         t.push(PERF_TOOL, f"{REMOTE_DIR}/npu_perf_compare.py")
+        if args.teflon_lib:
+            t.push(args.teflon_lib, f"{REMOTE_DIR}/libteflon.so")
+            bench.teflon_lib = f"{REMOTE_DIR}/libteflon.so"
+            with open(args.teflon_lib, "rb") as f:
+                report["teflon_lib"] = {"host_path": args.teflon_lib, "md5": hashlib.md5(f.read()).hexdigest()}
+            src = os.path.join(os.path.dirname(REPO), "mesa-npu")
+            if os.path.isdir(os.path.join(src, ".git")):
+                r = subprocess.run(["git", "-C", src, "describe", "--tags", "--always", "--dirty"],
+                                   capture_output=True, text=True)
+                report["teflon_lib"]["mesa_npu"] = r.stdout.strip()
+        else:
+            report["teflon_lib"] = {"board_path": "/usr/lib/libteflon.so"}
         pushed = {}
         if "leak" in stages:
             report["gem_before"] = bench.gem_count()

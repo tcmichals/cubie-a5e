@@ -62,8 +62,8 @@ class ProbeModels(unittest.TestCase):
             self.assertEqual(e["op"], npu_op_probes.PROBES[e["name"]][0], e["name"])
             for board, exp in e["expect"].items():
                 self.assertIn(board, matrix["boards"])
-                self.assertIn(exp, ("npu", "claimed", "cpu", "unknown"), e["name"])
-                if exp == "cpu":
+                self.assertIn(exp, ("npu", "claimed", "partial", "cpu", "unknown"), e["name"])
+                if exp in ("cpu", "partial"):
                     self.assertTrue(npu_sweep.declined_by(e, board), f"{e['name']}: cpu without declined_by")
 
     @unittest.skipUnless(shutil.which("qemu-aarch64") and os.path.exists(
@@ -129,6 +129,8 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(npu_sweep.classify_probe(teflon_result(max_diff=9), sup)[0], "WRONG")
         self.assertEqual(npu_sweep.classify_probe(teflon_result(status="error"), sup)[0], "ERROR")
         self.assertEqual(npu_sweep.classify_probe(None, sup)[0], "ERROR")
+        mixed = [[(0, "CONV", 1, True), (1, "ADD", 1, False)]]
+        self.assertEqual(npu_sweep.classify_probe(teflon_result(), mixed), ("PARTIAL", "on the CPU: ADD"))
         # no verbose log: fall back to IRQs
         self.assertEqual(npu_sweep.classify_probe(teflon_result(), [])[0], "NPU")
         self.assertEqual(npu_sweep.classify_probe(teflon_result(irq=0), [])[0], "CPU")
@@ -143,6 +145,9 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(v("cpu", "NPU"), "NEW")
         self.assertEqual(v("cpu", "WRONG"), "FAIL")
         self.assertEqual(v("unknown", "CPU"), "MEASURED")
+        self.assertEqual(v("partial", "PARTIAL"), "KNOWN-GAP")
+        self.assertEqual(v("partial", "NPU"), "NEW")
+        self.assertEqual(v("partial", "CPU"), "FAIL")
 
     def test_evaluate_model(self):
         e = {"expect": "npu", "min_cosine": 0.999, "max_latency_ms": {"a733": 6.0}}

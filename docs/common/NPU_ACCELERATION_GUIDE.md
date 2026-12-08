@@ -251,7 +251,7 @@ The bench runs on the host PC and drives the board over SSH, using only the Pyth
 
 Stages (`--stages`, default all except `reload`):
 1. **preflight**: `/lib/modules/$(uname -r)` exists, `etnaviv` probed with the NPU revision of the board profile (`9202` / `9003`), `renderD128` bound to `etnaviv`, `CONFIG_DRM_ETNAVIV`, `libteflon.so` + `libtensorflow-lite.so`, NPU IRQ line, NPU temperature, existing etnaviv errors in `dmesg`. A required check that fails stops the run (`--force` to continue).
-2. **ops**: every probe in its own process with `TEFLON_DEBUG=verbose`. From Teflon's support table, the NPU IRQ delta and the CPU reference (cosine ≥ 0.999, max diff ≤ 2) the bench records **NPU / CLAIMED / CPU / WRONG / ERROR** and compares it with the matrix: PASS, FAIL, KNOWN-GAP (expected CPU fallback), NEW (better than the matrix: update the [mapping file](NPU_A733_T527_MAPPING.md) §3 and the JSON) or MEASURED (no expectation yet). The report lists the ops still on the CPU, grouped by the layer that declines them.
+2. **ops**: every probe in its own process with `TEFLON_DEBUG=verbose`. From Teflon's support table, the NPU IRQ delta and the CPU reference (cosine ≥ 0.999, max diff ≤ 2) the bench records **NPU / CLAIMED / PARTIAL / CPU / WRONG / ERROR** (PARTIAL: a multi-op probe with some nodes on the CPU) and compares it with the matrix: PASS, FAIL, KNOWN-GAP (expected CPU fallback), NEW (better than the matrix: update the [mapping file](NPU_A733_T527_MAPPING.md) §3 and the JSON) or MEASURED (no expectation yet). The report lists the ops still on the CPU, grouped by the layer that declines them.
 3. **models**: each real model in its own process: cosine, NPU IRQs (no silent CPU fallback), per-board latency limit, and which ops Teflon left on the CPU (from the same verbose table).
 4. **switch**: model pairs from the matrix loaded A→B→A… in **one** process. Every load must pass and give the same result each time.
 5. **reload** (`--reload N`): `rmmod`/`modprobe etnaviv`, re-check the revision (catches `GC0, revision: 0`) and run the conv probe. Skipped when etnaviv is built in.
@@ -265,9 +265,36 @@ testing/npu_sweep.py --host 192.168.1.12                           # A7A: prefli
 testing/npu_sweep.py --host <a5e-ip> --stages preflight,ops         # A5E op map
 testing/npu_sweep.py --host 192.168.1.12 --save-baseline testing/baselines/a733.json
 testing/npu_sweep.py --host 192.168.1.12 --baseline testing/baselines/a733.json   # regression gate
-testing/npu_sweep.py --host 192.168.1.12 --dry-run                 # print ssh/scp commands only
+testing/npu_sweep.py --host 192.168.1.12 --teflon-lib ../mesa-npu-build-a7a/src/gallium/targets/teflon/libteflon.so \
+    --baseline testing/baselines/a733.json                         # A/B: dev Mesa vs. baseline
+testing/npu_sweep.py --host 192.168.1.12 --dry-run                 # print ssh commands only
 testing/npu_op_probes.py --list                                    # probe names
 ```
 Models are read from `../downloads/tflite-models` (`--model-dir`). Results go to `logs/npu-sweep-<board>-<timestamp>/report.md` and `report.json`, with raw logs, Teflon tables and the probe files in `raw/`. The exit code is 0 only when the whole run passes. With `--baseline` the run fails if an op moves back toward the CPU (NPU → CLAIMED → CPU), a passing model fails, a cosine drops, a latency rises by more than `--latency-slack` (15 %), or a model has more ops on the CPU than before.
 
 To add an op: add a builder to `PROBES` in `npu_op_probes.py`, add the entry (expectations per board and `declined_by`) to `npu_matrix.json`, and add the row to the [mapping file](NPU_A733_T527_MAPPING.md) §3. `test_matrix_and_probes_agree` fails if the two files differ. To add a model: put the `.tflite` into the model directory, add it to `models` in the matrix, then refresh the baseline.
+
+Probes include multi-op patterns from real models: `residual_conv_add` (conv output + graph input, the MobileNetV2/ResNet residual with mixed NCHW/NHWC inputs), `silu` (LOGISTIC → MUL, 57 per Ultralytics YOLO) and `add_alias` (`x + x`), plus per-channel int8 conv/depthwise (gap G1).
+
+### 7.1 Developer workflow: change Mesa, prove it, ship it
+
+1. **Edit** in the Mesa dev tree `~/projects/cubie/mesa-npu` (git, branch `npu`; tag `shipped-a7a-20261208` is the Mesa in the shipped A7A image). One commit per change, with the reason in the message. Never edit `bld.*/build/mesa3d-*`.
+2. **Build** `libteflon.so` for the board: `tools/mesa_npu_build.sh a7a` (cross build out of tree with Buildroot's toolchain and the same meson options; about 1 minute after the first build).
+3. **Prove** it on the board without installing it: `testing/npu_sweep.py --host <board> --teflon-lib <built libteflon.so> --baseline testing/baselines/a733.json`. The library is copied to `/tmp/npu-sweep/`; `/usr/lib/libteflon.so` is untouched. The target op must move (e.g. `add` CPU → NPU, verdict NEW), nothing may regress, and the report records the library md5 and the `mesa-npu` commit.
+4. **Ship**: `git format-patch shipped-a7a-20261208..npu` into `project-cubie-a5e/board/radxa/<board>/patches/packages/mesa3d/`, update the matrix expectations and the [mapping file](NPU_A733_T527_MAPPING.md) §3/§9, save the new baseline, commit.
+
+### 7.2 Debugging an NPU problem
+
+| Layer | Switch / file | What it shows |
+| :--- | :--- | :--- |
+| Teflon | `TEFLON_DEBUG=verbose` | per node: op, version, **supported/unsupported**, tensor types; graph compile and per-invoke time |
+| Mesa etnaviv | `ETNA_MESA_DEBUG=ml_msgs` | lowering decisions: transposes/detransposes inserted, tensor layouts, job list |
+| Mesa etnaviv | `ETNA_MESA_DEBUG=npu_no_batching` | one submit per NN/TP job: isolates which job faults or hangs |
+| TFLite | `tools/npu_perf_compare.py --backends teflon,cpu --model m.tflite` | cosine / max diff vs. the CPU, NPU IRQ delta (a delta of 0 means a silent CPU fallback) |
+| Kernel | `dmesg \| grep etnaviv`; `/sys/kernel/debug/dri/*/gpu`, `gem`, `mm`, `ring` | probe/revision, MMU faults, hangs and recoveries, GEM objects, MMU map, command ring |
+| Kernel | `/proc/interrupts` (`3600000.npu` / `7122000.npu`) | IRQ count per job |
+| Power | `/sys/bus/platform/devices/3600000.npu/power/runtime_status` (T527: `7122000.npu`) | only read NPU registers (`devmem`) when this says `active` (board-hang rule) |
+| Vendor reference | 5.15 image: `vpm_run --layer_profile_dump 1`; host ACUITY: `VIV_VX_DEBUG_LEVEL=1 VSIMULATOR_DEBUG=4 VIV_VX_ENABLE_GRAPH_TRANSFORM=-Dump` with `pegasus export` | the vendor's per-layer NN/TP/PPU placement and timing for the same model |
+
+A typical session: run the probe for the op in question with `--stages ops --only <probe>`; read `raw/op_<probe>.log` (Teflon table and ML messages); if the output is WRONG, rerun with `ETNA_MESA_DEBUG=ml_msgs,npu_no_batching` on the board using `npu_perf_compare.py` directly; any kernel error appears in the report's "Kernel errors" section with the stage that caused it.
+

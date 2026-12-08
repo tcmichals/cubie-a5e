@@ -180,6 +180,11 @@ class Graph:
         return len(self.tensors) - 1
 
     def build(self, op_name, inputs, outputs, opt_name=None, opt_fields=(), opt_vectors=()):
+        return self.build_ops([dict(op=op_name, inputs=inputs, outputs=outputs, opt=opt_name,
+                                    fields=opt_fields, vectors=opt_vectors)], outputs)
+
+    def build_ops(self, ops, graph_outputs):
+        """Several operators in one subgraph (run in list order)."""
         b = Builder()
         # buffers: 0 = sentinel, then one per tensor
         buf_offs = []
@@ -217,30 +222,41 @@ class Graph:
                 b.add_off(4, q_off)
             tensor_offs.append(b.end())
 
-        opt_off = None
-        if opt_name:
-            vec_offs = {slot: b.scalar_vector(fmt, vals) for slot, fmt, vals in opt_vectors}
+        codes = []
+        op_offs = []
+        for o in ops:
+            if OP[o["op"]] not in codes:
+                codes.append(OP[o["op"]])
+            opt_off = None
+            if o["opt"]:
+                vec_offs = {slot: b.scalar_vector(fmt, vals) for slot, fmt, vals in o["vectors"]}
+                b.start()
+                for slot, fmt, val in o["fields"]:
+                    b.add(slot, fmt, val)
+                for slot, voff in vec_offs.items():
+                    b.add_off(slot, voff)
+                opt_off = b.end()
+            in_off = b.scalar_vector("i", o["inputs"])
+            out_off = b.scalar_vector("i", o["outputs"])
             b.start()
-            for slot, fmt, val in opt_fields:
-                b.add(slot, fmt, val)
-            for slot, voff in vec_offs.items():
-                b.add_off(slot, voff)
-            opt_off = b.end()
-        in_off = b.scalar_vector("i", inputs)
-        out_off = b.scalar_vector("i", outputs)
-        b.start()
-        b.add(0, "I", 0)
-        b.add_off(1, in_off)
-        b.add_off(2, out_off)
-        if opt_off is not None:
-            b.add(3, "B", OPT[opt_name])
-            b.add_off(4, opt_off)
-        op_off = b.end()
+            b.add(0, "I", codes.index(OP[o["op"]]))
+            b.add_off(1, in_off)
+            b.add_off(2, out_off)
+            if opt_off is not None:
+                b.add(3, "B", OPT[o["opt"]])
+                b.add_off(4, opt_off)
+            op_offs.append(b.end())
+        produced = {t for o in ops for t in o["outputs"]}
+        consumed = [t for o in ops for t in o["inputs"]]
+        g_inputs = []
+        for t in consumed:
+            if t not in produced and self.tensors[t]["data"] is None and t not in g_inputs:
+                g_inputs.append(t)
 
         tens_vec = b.offset_vector(tensor_offs)
-        g_in = b.scalar_vector("i", [i for i in inputs if self.tensors[i]["data"] is None])
-        g_out = b.scalar_vector("i", outputs)
-        ops_vec = b.offset_vector([op_off])
+        g_in = b.scalar_vector("i", g_inputs)
+        g_out = b.scalar_vector("i", graph_outputs)
+        ops_vec = b.offset_vector(op_offs)
         sg_name = b.string("main")
         b.start()
         b.add_off(0, tens_vec)
@@ -250,17 +266,18 @@ class Graph:
         b.add_off(4, sg_name)
         sg_off = b.end()
 
-        code = OP[op_name]
-        b.start()
-        b.add(0, "b", min(code, 127))
-        b.add(2, "i", 1)
-        b.add(3, "i", code)
-        opcode_off = b.end()
+        opcode_offs = []
+        for code in codes:
+            b.start()
+            b.add(0, "b", min(code, 127))
+            b.add(2, "i", 1)
+            b.add(3, "i", code)
+            opcode_offs.append(b.end())
 
-        opcodes = b.offset_vector([opcode_off])
+        opcodes = b.offset_vector(opcode_offs)
         subgraphs = b.offset_vector([sg_off])
         buffers = b.offset_vector([sentinel] + buf_offs)
-        desc = b.string("npu-op-probe " + op_name)
+        desc = b.string("npu-op-probe " + "+".join(o["op"] for o in ops))
         b.start()
         b.add(0, "I", 3)
         b.add_off(1, opcodes)
@@ -453,6 +470,43 @@ def softmax():
     return g.build("SOFTMAX", [x], [y], "SoftmaxOptions", [(0, "f", 1.0)])
 
 
+def residual_conv_add():
+    """conv(x) + x: MobileNetV2/ResNet residual; one ADD input is the NHWC graph
+    input, the other an NCHW NN output (mixed layouts)."""
+    g = Graph()
+    x = act(g, "input", [1, 16, 16, 8])
+    w = g.tensor("weights", [8, 3, 3, 8], UINT8, 0.02, 128, lcg_bytes(8 * 9 * 8, 7, 120, 136))
+    bias = g.tensor("bias", [8], INT32, IN_SCALE * 0.02, 0, struct.pack("<8i", *range(-4, 4)))
+    y = act(g, "conv_out", [1, 16, 16, 8], scale=0.05, zp=128)
+    z = act(g, "output", [1, 16, 16, 8], scale=0.08, zp=128)
+    return g.build_ops([
+        dict(op="CONV_2D", inputs=[x, w, bias], outputs=[y], opt="Conv2DOptions",
+             fields=[(0, "B", SAME), (1, "i", 1), (2, "i", 1), (3, "B", ACT_NONE), (4, "i", 1), (5, "i", 1)],
+             vectors=()),
+        dict(op="ADD", inputs=[y, x], outputs=[z], opt="AddOptions", fields=[(0, "B", ACT_NONE)], vectors=()),
+    ], [z])
+
+
+def silu():
+    """x * sigmoid(x): the SiLU activation, 57 times in an Ultralytics YOLO (gap G9)."""
+    g = Graph()
+    x = act(g, "input", [1, 16, 16, 8])
+    sgm = act(g, "sigmoid", [1, 16, 16, 8], scale=1.0 / 256, zp=0)
+    y = act(g, "output", [1, 16, 16, 8], scale=0.02, zp=128)
+    return g.build_ops([
+        dict(op="LOGISTIC", inputs=[x], outputs=[sgm], opt=None, fields=(), vectors=()),
+        dict(op="MUL", inputs=[x, sgm], outputs=[y], opt="MulOptions", fields=[(0, "B", ACT_NONE)], vectors=()),
+    ], [y])
+
+
+def add_alias():
+    """x + x: both ADD inputs are the same tensor (must be declined or handled)."""
+    g = Graph()
+    x = act(g, "input", [1, 16, 16, 8])
+    y = act(g, "output", [1, 16, 16, 8], scale=0.1, zp=128)
+    return g.build("ADD", [x, x], [y], "AddOptions", [(0, "B", ACT_NONE)])
+
+
 # name -> (TFLite op, builder). Keep the names stable: baselines and
 # testing/npu_matrix.json refer to them.
 PROBES = {
@@ -468,7 +522,11 @@ PROBES = {
     "dwconv_3x3_s2":          ("DEPTHWISE_CONV_2D", lambda: conv(depthwise=True, stride=2)),
     "fully_connected_64x16":  ("FULLY_CONNECTED", lambda: fully_connected()),
     "add":                    ("ADD", lambda: binary("ADD")),
+    "add_relu":               ("ADD", lambda: binary("ADD", ACT_RELU)),
     "add_relu6":              ("ADD", lambda: binary("ADD", ACT_RELU6)),
+    "add_alias":              ("ADD", lambda: add_alias()),
+    "residual_conv_add":      ("CONV_2D+ADD", lambda: residual_conv_add()),
+    "silu":                   ("LOGISTIC+MUL", lambda: silu()),
     "sub":                    ("SUB", lambda: binary("SUB")),
     "mul":                    ("MUL", lambda: binary("MUL")),
     "concat_axis3":           ("CONCATENATION", lambda: concat(3)),
