@@ -50,6 +50,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -115,6 +116,100 @@ class Target:
         if p.returncode != 0 or got != [want]:
             raise RuntimeError(f"push {local} -> {remote} failed: rc={p.returncode} md5={got} want={want} "
                                f"{p.stderr.decode(errors='replace')[-300:]}")
+
+
+class SerialTarget:
+    """Runs the bench over a logged-in root shell on the serial console.
+
+    For boards without network. Commands are wrapped in unique markers and the
+    exit code is echoed; stderr goes to a file and is read back separately.
+    Files are sent base64-encoded in chunks (no flow control on the console)
+    and checked with md5sum. Console printk is muted for the run and restored.
+    """
+
+    def __init__(self, port, baud=115200, dry_run=False):
+        self.port = port
+        self.dry_run = dry_run
+        self.n = 0
+        self.saved_printk = None
+        if dry_run:
+            return
+        import serial  # pyserial, only needed for this transport
+        self.s = serial.Serial(port, baud, timeout=0.2)
+        self._raw("\n")
+        self._read_until(lambda b: b.rstrip().endswith(b"#"), 3)
+        self._raw("stty -echo; mkdir -p /tmp/npu-sweep\n")
+        self._read_until(lambda b: b.rstrip().endswith(b"#"), 3)
+        rc, out, _ = self.run("cat /proc/sys/kernel/printk")
+        self.saved_printk = out.split()[0] if rc == 0 and out.split() else None
+        self.run("echo 1 > /proc/sys/kernel/printk")
+
+    def close(self):
+        if self.dry_run:
+            return
+        if self.saved_printk:
+            self.run(f"echo {self.saved_printk} > /proc/sys/kernel/printk")
+        self._raw("stty echo\n")
+        self.s.close()
+
+    def _raw(self, text):
+        self.s.write(text.encode())
+
+    def _read_until(self, pred, timeout):
+        buf = b""
+        end = time.time() + timeout
+        while time.time() < end:
+            buf += self.s.read(65536)
+            if pred(buf):
+                return buf
+        return buf
+
+    def run(self, cmd, timeout=600, check=False):
+        if self.dry_run:
+            print("[dry-run serial]", cmd)
+            return 0, "", ""
+        self.n += 1
+        tag = f"NPUSW{os.getpid()}x{self.n}"
+        err = f"/tmp/npu-sweep/.err{self.n % 4}"
+        self.s.reset_input_buffer()
+        self._raw(f"echo {tag}B; ( {cmd} ) 2>{err}; rc=$?; echo; echo {tag}E$rc\n")
+        rx = re.compile((tag + r"E(\d+)").encode())
+        buf = self._read_until(lambda b: rx.search(b) is not None, timeout)
+        m = rx.search(buf)
+        if not m:
+            return 124, "", f"serial timeout after {timeout}s: {cmd}"
+        start = buf.find((tag + "B").encode())
+        body = buf[start + len(tag) + 1:m.start()].decode(errors="replace").replace("\r", "")
+        body = body[1:] if body.startswith("\n") else body
+        body = body[:-1] if body.endswith("\n") else body
+        rc = int(m.group(1))
+        e = ""
+        if not cmd.startswith("cat /tmp/npu-sweep/.err"):
+            _, e, _ = self.run(f"cat {err}")
+        if check and rc != 0:
+            raise RuntimeError(f"remote command failed ({rc}): {cmd}\n{e}")
+        return rc, body, e
+
+    def push(self, local, remote):
+        import base64
+        if self.dry_run:
+            print("[dry-run serial] push", local, "->", remote)
+            return
+        with open(local, "rb") as f:
+            data = f.read()
+        b64 = base64.b64encode(data).decode()
+        tmp = remote + ".b64"
+        self.run(f"rm -f {shlex.quote(tmp)}")
+        step = 768
+        for i in range(0, len(b64), step):
+            rc, _, e = self.run(f"echo {b64[i:i + step]} >> {shlex.quote(tmp)}", timeout=30)
+            if rc != 0:
+                raise RuntimeError(f"serial push {local}: chunk {i // step} failed: {e}")
+        want = hashlib.md5(data).hexdigest()
+        rc, out, e = self.run(f"base64 -d {shlex.quote(tmp)} > {shlex.quote(remote)} && rm -f {shlex.quote(tmp)} "
+                              f"&& md5sum {shlex.quote(remote)}")
+        if rc != 0 or out.split()[:1] != [want]:
+            raise RuntimeError(f"serial push {local} -> {remote} failed: rc={rc} md5={out.split()[:1]} want={want} {e}")
 
 
 # ---------------------------------------------------------------------------
@@ -632,7 +727,10 @@ def write_markdown(report, path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--host", required=True, help="board IP or hostname")
+    ap.add_argument("--host", default=None, help="board IP or hostname (SSH)")
+    ap.add_argument("--serial", default=None, metavar="TTY",
+                    help="use a logged-in root shell on this serial console instead of SSH "
+                         "(slow: keep to small files, e.g. --stages preflight,ops)")
     ap.add_argument("--user", default="root")
     ap.add_argument("--port", type=int, default=22)
     ap.add_argument("--matrix", default=DEFAULT_MATRIX)
@@ -669,7 +767,9 @@ def main(argv=None):
 
     with open(args.matrix) as f:
         matrix = json.load(f)
-    t = Target(args.host, args.user, args.port, args.dry_run)
+    if bool(args.host) == bool(args.serial):
+        ap.error("give exactly one of --host or --serial")
+    t = SerialTarget(args.serial, dry_run=args.dry_run) if args.serial else Target(args.host, args.user, args.port, args.dry_run)
 
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     bench = Bench(t, matrix, args, None)
@@ -686,7 +786,8 @@ def main(argv=None):
     for e in args.env:
         if "=" not in e:
             ap.error(f"--env needs KEY=VALUE, got {e!r}")
-    report = {"schema": "npu-sweep/2", "date": stamp, "host": args.host, "stages": stages, "env": args.env,
+    report = {"schema": "npu-sweep/2", "date": stamp, "host": args.host or f"serial:{args.serial}",
+              "stages": stages, "env": args.env,
               "preflight": pf, "ops": [], "models": [], "switch": []}
     if not pf["ok"] and not args.force and not args.dry_run:
         print("preflight failed (use --force to continue)", file=sys.stderr)
@@ -729,6 +830,8 @@ def main(argv=None):
             report["gem_after"] = bench.gem_count()
         bench.check_dmesg("end")
     report["kernel_errors"] = bench.kernel_errors
+    if hasattr(t, "close"):
+        t.close()
 
     if args.baseline:
         with open(args.baseline) as f:

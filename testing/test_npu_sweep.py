@@ -237,5 +237,64 @@ class EndToEnd(unittest.TestCase):
             shutil.rmtree(out)
 
 
+class FakeSerialPort:
+    """Pretends to be a root shell on a serial console: every line written is run
+    by /bin/sh in a sandbox directory (/tmp/npu-sweep and the printk file are
+    redirected there), and the output is returned with CRLF line ends."""
+
+    def __init__(self, sandbox):
+        self.sandbox = sandbox
+        self.pending = b"# "
+        os.makedirs(os.path.join(sandbox, "npu-sweep"), exist_ok=True)
+        with open(os.path.join(sandbox, "printk"), "w") as f:
+            f.write("7\t4\t1\t7\n")
+
+    def write(self, data):
+        for line in data.decode().splitlines():
+            line = line.replace("/tmp/npu-sweep", os.path.join(self.sandbox, "npu-sweep"))
+            line = line.replace("/proc/sys/kernel/printk", os.path.join(self.sandbox, "printk"))
+            if line.strip() in ("", "stty -echo", "stty echo") or line.startswith("stty -echo;"):
+                self.pending += b"\r\n# "
+                continue
+            out = subprocess.run(["/bin/sh", "-c", line], capture_output=True).stdout
+            self.pending += out.replace(b"\n", b"\r\n") + b"# "
+
+    def read(self, n):
+        data, self.pending = self.pending[:n], self.pending[n:]
+        return data
+
+    def reset_input_buffer(self):
+        self.pending = b""
+
+    def close(self):
+        pass
+
+
+class SerialTransport(unittest.TestCase):
+    def test_run_push_and_printk_restore(self):
+        sandbox = tempfile.mkdtemp(prefix="npu-serial-", dir=HERE)
+        try:
+            port = FakeSerialPort(sandbox)
+            fake_mod = mock.MagicMock()
+            fake_mod.Serial.return_value = port
+            with mock.patch.dict(sys.modules, {"serial": fake_mod}):
+                t = npu_sweep.SerialTarget("/dev/fake")
+                self.assertEqual(open(os.path.join(sandbox, "printk")).read().split()[0], "1")
+                self.assertEqual(t.run("echo hello; echo world"), (0, "hello\nworld\n", ""))  # same as ssh
+                rc, out, err = t.run("ls /definitely/missing")
+                self.assertNotEqual(rc, 0)
+                self.assertIn("missing", err)
+                src = os.path.join(sandbox, "blob.bin")
+                with open(src, "wb") as f:
+                    f.write(bytes(range(256)) * 9)      # several base64 chunks
+                t.push(src, "/tmp/npu-sweep/blob.bin")
+                with open(os.path.join(sandbox, "npu-sweep", "blob.bin"), "rb") as f:
+                    self.assertEqual(f.read(), bytes(range(256)) * 9)
+                t.close()
+                self.assertEqual(open(os.path.join(sandbox, "printk")).read().split()[0], "7")
+        finally:
+            shutil.rmtree(sandbox)
+
+
 if __name__ == "__main__":
     unittest.main()

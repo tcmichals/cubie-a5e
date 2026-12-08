@@ -267,10 +267,12 @@ testing/npu_sweep.py --host 192.168.1.12 --save-baseline testing/baselines/a733.
 testing/npu_sweep.py --host 192.168.1.12 --baseline testing/baselines/a733.json   # regression gate
 testing/npu_sweep.py --host 192.168.1.12 --teflon-lib ../mesa-npu-build-a7a/src/gallium/targets/teflon/libteflon.so \
     --baseline testing/baselines/a733.json                         # A/B: dev Mesa vs. baseline
+testing/npu_sweep.py --host 192.168.1.12 --env TEFLON_PER_CHANNEL=requant --stages ops --only perchannel
+testing/npu_sweep.py --serial /dev/ttyUSB0 --stages preflight,ops  # no network: logged-in root shell on the console
 testing/npu_sweep.py --host 192.168.1.12 --dry-run                 # print ssh commands only
 testing/npu_op_probes.py --list                                    # probe names
 ```
-Models are read from `../downloads/tflite-models` (`--model-dir`). Results go to `logs/npu-sweep-<board>-<timestamp>/report.md` and `report.json`, with raw logs, Teflon tables and the probe files in `raw/`. The exit code is 0 only when the whole run passes. With `--baseline` the run fails if an op moves back toward the CPU (NPU → CLAIMED → CPU), a passing model fails, a cosine drops, a latency rises by more than `--latency-slack` (15 %), or a model has more ops on the CPU than before.
+`--serial` runs the same bench over the serial console (pyserial on the host, root logged in on the board): commands are wrapped in markers, files are sent base64 in chunks with an md5 check (about 0.8 KB/s at 115200 baud, so keep it to the probes; models and a dev `libteflon.so` need SSH), and console printk is muted for the run and restored. Models are read from `../downloads/tflite-models` (`--model-dir`). Results go to `logs/npu-sweep-<board>-<timestamp>/report.md` and `report.json`, with raw logs, Teflon tables and the probe files in `raw/`. The exit code is 0 only when the whole run passes. With `--baseline` the run fails if an op moves back toward the CPU (NPU → CLAIMED → CPU), a passing model fails, a cosine drops, a latency rises by more than `--latency-slack` (15 %), or a model has more ops on the CPU than before.
 
 To add an op: add a builder to `PROBES` in `npu_op_probes.py`, add the entry (expectations per board and `declined_by`) to `npu_matrix.json`, and add the row to the [mapping file](NPU_A733_T527_MAPPING.md) §3. `test_matrix_and_probes_agree` fails if the two files differ. To add a model: put the `.tflite` into the model directory, add it to `models` in the matrix, then refresh the baseline.
 
