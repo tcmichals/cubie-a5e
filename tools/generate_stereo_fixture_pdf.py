@@ -57,12 +57,16 @@ C_WHITE = (1.0, 1.0, 1.0)
 FONT_SANS = "Liberation Sans"
 FONT_MONO = "Liberation Mono"
 
-# Key fixture dimensions (all in mm) — Rev 2.1 CAD-verified (flush rear USB-C power)
+# Key fixture dimensions (all in mm) — Rev 2.2 CAD-verified (stiffened & serviceable)
 PLATE_T = 3.0            # Wall thickness (3.0 mm PETG/CF-PLA; 2.0 mm Al/FR4 alt)
 FRONT_W = 112.0          # Front stereo faceplate width (clears 32x32 cams at +/-35)
 FRONT_H = 46.0           # Front stereo faceplate height
 BASE_W = 92.0            # Horizontal carrier plate width (X = -46..+46, outer ribs clear slots)
 BASE_D = 51.0            # Overall depth (Z = 0..51; A7Z rear @ Z=50 so USB-C overhangs Z=51.4)
+ROOT_FILLET_R = 2.0      # Inside corner fillet @ (Z=3, Y=3); ends @ Y=5.0 below Y=5.5 FPC slot
+REAR_EDGE_R = 1.5        # Upper rear deck roundover @ (Z=51, Y=3) so CSI-L FPC cannot crease
+J7_NOTCH_W = 14.0        # Local rear-edge relief width under J7 (X = -14.4..-0.4 @ X=-7.4)
+J7_NOTCH_D = 1.5         # Local rear-edge relief setback (Z = 51.0 -> 49.5, clears OTG boot)
 
 BASELINE = 70.0          # Optical baseline (CSI-L at -35.0, CSI-R at +35.0)
 OPT_Y = 28.0             # Optical axis height above bottom datum (Y = 0)
@@ -106,12 +110,22 @@ MOUNT_Z_CTR = 28.0       # CG datum for 30.5x30.5 FC, 20.0x20.0 FC, and 1/4"-20 
 QUAD_30_P = 30.5         # Standard FC / quad frame M3 pattern
 QUAD_20_P = 20.0         # Micro FC M2/M3 pattern
 QUAD_HOLE_D = 3.2        # M3 thru hole dia
-TRIPOD_D = 6.5           # 1/4"-20 tripod / handheld grip thru hole
+M3_NUT_AF = 5.6          # Top-side captive M3 hex nut pocket across-flats (1.8 mm deep)
+TRIPOD_D = 6.5           # 1/4"-20 tripod / handheld grip core thru hole
+TRIPOD_INSERT_D = 8.0    # 1/4"-20 brass heat-set / flanged insert seat dia
 
-# Outer-edge side stiffening gussets (X = +/-43.0..+/-46.0, Z = 3..18; leaves 86mm bay wide open)
-GUSSET_T = 3.0           # Rib wall thickness (clears X=+/-42 slot & X=+/-49 outer M2 nut)
+# Full-height stiffening gussets: 2x outer ribs (X = +/-43..+/-46) + 1x center spine (X = -1.5..+1.5)
+GUSSET_T = 3.0           # Rib wall thickness (clears X=+/-42 slot, X=+/-49 M2 & X=+/-19 cam PCBs)
 GUSSET_D = 15.0          # Rib depth behind faceplate (Z = 3..18, stops 2mm ahead of A7Z @ Z=20)
-GUSSET_H = 35.0          # Rib height above base plate (Y = 3..38)
+GUSSET_H = 43.0          # Full faceplate height above base plate (Y = 3..46, stiffens 70mm baseline)
+
+# Under-bay zip-tie anchor slot pairs (3.5 x 1.6 mm slots, 6.0 mm pair spacing)
+ZIP_SLOT_W = 3.5
+ZIP_SLOT_H = 1.6
+ZIP_ANCHORS = (
+    (-22.5, 32.0), (-22.5, 38.0),  # Left bay bridge: locks CSI-L 180-deg half-twist before J7
+    (22.5, 25.0),  (22.5, 31.0),   # Right bay bridge: tacks CSI-R S-loop slack before J5
+)
 
 
 def set_color(ctx, col, alpha=1.0):
@@ -198,6 +212,26 @@ def draw_hole(ctx, cx, cy, dia, centermark=True, lw=0.28, color=C_BLACK, fill=C_
     ctx.restore()
     if centermark:
         draw_centermark(ctx, cx, cy, r, ext=max(1.2, r * 0.6))
+
+
+def draw_hex_pocket(ctx, cx, cy, across_flats, lw=0.20, color=C_DARK):
+    """Draw a top-side hexagonal captive nut pocket around a mounting hole."""
+    r_circ = across_flats / math.sqrt(3.0)
+    ctx.save()
+    ctx.new_path()
+    for k in range(6):
+        ang = math.radians(30.0 + 60.0 * k)
+        vx = cx + r_circ * math.cos(ang)
+        vy = cy + r_circ * math.sin(ang)
+        if k == 0:
+            ctx.move_to(vx, vy)
+        else:
+            ctx.line_to(vx, vy)
+    ctx.close_path()
+    set_color(ctx, color)
+    ctx.set_line_width(lw)
+    ctx.stroke()
+    ctx.restore()
 
 
 def draw_arrowhead(ctx, x, y, angle_rad, length=2.0, half_w=0.48, color=C_DIM):
@@ -423,7 +457,11 @@ def draw_top_plan_view(ctx, ox, oy_front):
     a7z_z0 = A7Z_Z_CTR - A7Z_D / 2.0   # 20.0 (40-pin GPIO right near front wall!)
     a7z_z1 = A7Z_Z_CTR + A7Z_D / 2.0   # 50.0 (USB-C ports overhang Z=51.0 back edge!)
 
-    # --- 1. Outer T-shaped fixture footprint (Front faceplate 112x3 + Base 92x48) ---
+    # --- 1. Outer T-shaped fixture footprint (Front faceplate 112x3 + Base 92x48 + J7 notch) ---
+    nx_r = A7Z_CSI_REAR_X + J7_NOTCH_W / 2.0   # -0.4 (clears USB-C OTG @ +4.3)
+    nx_l = A7Z_CSI_REAR_X - J7_NOTCH_W / 2.0   # -14.4 (clears uHDMI @ -21.5)
+    nz = BASE_D - J7_NOTCH_D                   # 49.5 (1.5 mm local setback for J7 FPC loop)
+
     ctx.save()
     ctx.new_path()
     ctx.move_to(px(-FRONT_W / 2), py(0))
@@ -432,6 +470,11 @@ def draw_top_plan_view(ctx, ox, oy_front):
     ctx.line_to(px(BASE_W / 2), py(PLATE_T))
     ctx.line_to(px(BASE_W / 2), py(BASE_D - 3.0))
     ctx.arc_negative(px(BASE_W / 2 - 3.0), py(BASE_D - 3.0), 3.0, 0, -math.pi / 2)
+    # Local 14.0 x 1.5 mm J7 FPC relief notch along Z = 51.0 rear edge
+    ctx.line_to(px(nx_r + 1.0), py(BASE_D))
+    ctx.line_to(px(nx_r), py(nz))
+    ctx.line_to(px(nx_l), py(nz))
+    ctx.line_to(px(nx_l - 1.0), py(BASE_D))
     ctx.line_to(px(-BASE_W / 2 + 3.0), py(BASE_D))
     ctx.arc_negative(px(-BASE_W / 2 + 3.0), py(BASE_D - 3.0), 3.0, -math.pi / 2, -math.pi)
     ctx.line_to(px(-BASE_W / 2), py(PLATE_T))
@@ -443,14 +486,23 @@ def draw_top_plan_view(ctx, ox, oy_front):
     ctx.set_line_width(0.42)
     ctx.stroke()
 
-    # Front faceplate inner edge line (Z = 3.0 across base width)
+    # Front faceplate inner edge line (Z = 3.0) + R2.0 root fillet tangent line (Z = 5.0)
     ctx.move_to(px(-BASE_W / 2), py(PLATE_T))
     ctx.line_to(px(BASE_W / 2), py(PLATE_T))
     ctx.set_line_width(0.32)
     ctx.stroke()
+    ctx.save()
+    set_color(ctx, C_DARK)
+    ctx.set_line_width(0.16)
+    ctx.move_to(px(-BASE_W / 2 + GUSSET_T), py(PLATE_T + ROOT_FILLET_R))
+    ctx.line_to(px(-GUSSET_T / 2), py(PLATE_T + ROOT_FILLET_R))
+    ctx.move_to(px(GUSSET_T / 2), py(PLATE_T + ROOT_FILLET_R))
+    ctx.line_to(px(BASE_W / 2 - GUSSET_T), py(PLATE_T + ROOT_FILLET_R))
+    ctx.stroke()
+    ctx.restore()
 
-    # Outer-edge stiffening ribs (X = +/-43.0..+/-46.0, Z = 3..18; leaves 86mm bay wide open)
-    for sx in (-BASE_W / 2, BASE_W / 2 - GUSSET_T):
+    # 3x Full-height stiffening ribs: 2x outer (X=+/-43..+/-46) + 1x center spine (X=-1.5..+1.5), Z=3..18
+    for sx in (-BASE_W / 2, -GUSSET_T / 2, BASE_W / 2 - GUSSET_T):
         ctx.rectangle(px(sx), py(PLATE_T + GUSSET_D), GUSSET_T, GUSSET_D)
         set_color(ctx, C_FILL_GUSSET)
         ctx.fill_preserve()
@@ -585,11 +637,11 @@ def draw_top_plan_view(ctx, ox, oy_front):
 
     draw_text(ctx, px(-12.0), py(a7z_z0 + 3.1), "40-PIN GPIO (NEAR WALL)",
               size=1.28, color=C_REF, align="center", valign="middle", bold=True)
-    draw_text(ctx, px(1.5), py(15.0), "J5 CSI",
+    draw_text(ctx, px(2.7), py(15.2), "J5 CSI",
               size=1.28, color=C_FPC, align="left", valign="middle", bold=True)
     draw_text(ctx, px(A7Z_CSI_REAR_X - 6.2), py(a7z_z1 - 1.8), "J7 CSI",
               size=1.28, color=C_FPC, align="right", valign="middle", bold=True)
-    draw_text(ctx, px(-20.0), py(31.8), "A7Z v2",
+    draw_text(ctx, px(3.5), py(44.2), "A7Z v2",
               size=1.42, color=C_REF, align="center", valign="middle", bold=True)
 
     set_color(ctx, C_WHITE, 0.88)
@@ -606,20 +658,37 @@ def draw_top_plan_view(ctx, ox, oy_front):
             draw_hole(ctx, px(sx * A7Z_HOLE_X / 2), py(A7Z_Z_CTR + sz * A7Z_HOLE_Z / 2),
                       A7Z_HOLE_D, centermark=True)
 
-    # 5b. 4x Quad-Frame 30.5 x 30.5 M3 mounting holes (centered at CG Z=28.0)
+    # 5b. 4x Quad-Frame 30.5 x 30.5 M3 mounting holes + captive M3 hex nut pockets (centered at CG Z=28.0)
     for sx in (-1, 1):
         for sz in (-1, 1):
-            draw_hole(ctx, px(sx * QUAD_30_P / 2), py(MOUNT_Z_CTR + sz * QUAD_30_P / 2),
-                      QUAD_HOLE_D, centermark=True)
+            hx = px(sx * QUAD_30_P / 2)
+            hy = py(MOUNT_Z_CTR + sz * QUAD_30_P / 2)
+            draw_hex_pocket(ctx, hx, hy, M3_NUT_AF)
+            draw_hole(ctx, hx, hy, QUAD_HOLE_D, centermark=True)
 
-    # 5c. 4x Micro-Quad 20.0 x 20.0 M2/M3 mounting holes (centered at CG Z=28.0)
+    # 5c. 4x Micro-Quad 20.0 x 20.0 M3 mounting holes + captive M3 hex nut pockets (centered at CG Z=28.0)
     for sx in (-1, 1):
         for sz in (-1, 1):
-            draw_hole(ctx, px(sx * QUAD_20_P / 2), py(MOUNT_Z_CTR + sz * QUAD_20_P / 2),
-                      QUAD_HOLE_D, centermark=True)
+            hx = px(sx * QUAD_20_P / 2)
+            hy = py(MOUNT_Z_CTR + sz * QUAD_20_P / 2)
+            draw_hex_pocket(ctx, hx, hy, M3_NUT_AF)
+            draw_hole(ctx, hx, hy, QUAD_HOLE_D, centermark=True)
 
-    # 5d. Center 1/4"-20 tripod / handheld grip hole (dia 6.5 THRU at CG Z=28.0)
+    # 5d. Center 1/4"-20 tripod / grip hole + dia 8.0 brass heat-set insert pocket (CG Z=28.0)
+    draw_hole(ctx, px(0), py(MOUNT_Z_CTR), TRIPOD_INSERT_D, centermark=False,
+              lw=0.20, color=C_DARK, fill=None)
     draw_hole(ctx, px(0), py(MOUNT_Z_CTR), TRIPOD_D, centermark=True)
+
+    # 5e. 4x Under-bay zip-tie anchor slots (2 pairs of 3.5 x 1.6 mm) to tack 5.5" FPC slack
+    for zx, zz in ZIP_ANCHORS:
+        ctx.save()
+        draw_slot(ctx, px(zx), py(zz), ZIP_SLOT_W, ZIP_SLOT_H)
+        set_color(ctx, C_WHITE)
+        ctx.fill_preserve()
+        set_color(ctx, C_DARK)
+        ctx.set_line_width(0.22)
+        ctx.stroke()
+        ctx.restore()
 
     # Symmetry & CG centerlines
     draw_centerline(ctx, px(0), py(-2.0), px(0), py(BASE_D + 2.5), lw=0.16)
@@ -656,15 +725,15 @@ def draw_top_plan_view(ctx, ox, oy_front):
           py(A7Z_Z_CTR - A7Z_HOLE_Z / 2), text="58.0 (A7Z M2.5)", size=1.9)
 
     # Right-margin hole callout leaders (zero crossings)
-    draw_leader(ctx, px(QUAD_30_P / 2) + 1.2, py(MOUNT_Z_CTR + QUAD_30_P / 2) - 1.0,
+    draw_leader(ctx, px(QUAD_30_P / 2) + 1.6, py(MOUNT_Z_CTR + QUAD_30_P / 2) - 1.2,
                 px(FRONT_W / 2 + 16.0), py(BASE_D + 2.0), px(FRONT_W / 2 + 18.0),
-                ["8× Ø3.2 THRU (M3)", "30.5 & 20.0 @ Z=28"], size=1.52)
+                ["8× Ø3.2 + M3 HEX TRAP", "(5.6 AF×1.8 DP, 30.5/20)"], size=1.48)
     draw_leader(ctx, px(A7Z_HOLE_X / 2) + 1.1, py(A7Z_Z_CTR - A7Z_HOLE_Z / 2) + 0.8,
                 px(FRONT_W / 2 + 16.0), py(14.0), px(FRONT_W / 2 + 18.0),
-                ["4× Ø2.8 THRU", "(M2.5 A7Z @ Z=35)"], size=1.52)
-    draw_leader(ctx, px(0) + TRIPOD_D / 2 * 0.707, py(MOUNT_Z_CTR) + TRIPOD_D / 2 * 0.707,
+                ["4× Ø2.8 THRU + ZIP SLOTS", "(M2.5 A7Z & 4× 3.5×1.6)"], size=1.48)
+    draw_leader(ctx, px(0) + TRIPOD_INSERT_D / 2 * 0.707, py(MOUNT_Z_CTR) + TRIPOD_INSERT_D / 2 * 0.707,
                 px(FRONT_W / 2 + 16.0), py(2.0), px(FRONT_W / 2 + 18.0),
-                ["Ø6.5 THRU (1/4\"-20)", "CG TRIPOD / GRIP"], size=1.52)
+                ["1/4\"-20 HEAT-SET (Ø8.0)", "CAPTIVE CG TRIPOD"], size=1.48)
 
     draw_text(ctx, ox, py(0) + 20.5,
               "TOP PLAN VIEW — REAR USB-C POWER & FRONT 40-PIN GPIO  (SCALE 1:1)",
@@ -696,14 +765,14 @@ def draw_front_elevation(ctx, ox, oy_bot):
     ctx.set_line_width(0.42)
     ctx.stroke()
 
-    # Hidden line for horizontal base plate top surface (Y = 3.0 across X = -46..+46)
+    # Hidden line for horizontal base plate top surface (Y = 3.0) + R2.0 root fillet (Y = 5.0)
     ctx.set_dash([2.0, 1.2])
     set_color(ctx, C_DARK)
     ctx.set_line_width(0.22)
     ctx.move_to(px(-BASE_W / 2), py(PLATE_T))
     ctx.line_to(px(BASE_W / 2), py(PLATE_T))
-    # Hidden lines for outer-edge stiffening ribs (X = +/-43.0..+/-46.0, Y = 3..38)
-    for sx in (-BASE_W / 2, BASE_W / 2 - GUSSET_T):
+    # Hidden lines for 3x full-height stiffening ribs (2x outer @ +/-43..+/-46, 1x center @ -1.5..+1.5)
+    for sx in (-BASE_W / 2, -GUSSET_T / 2, BASE_W / 2 - GUSSET_T):
         ctx.rectangle(px(sx), py(PLATE_T + GUSSET_H), GUSSET_T, GUSSET_H)
     ctx.stroke()
     ctx.set_dash([])
@@ -809,24 +878,31 @@ def draw_side_profile(ctx, ox_front, oy_bot):
     def px(z): return ox_front + z
     def py(y): return oy_bot - y
 
-    # --- 1. L-Bracket Cross-Section (Front wall Z=0..3, Y=0..46; Base Z=0..51, Y=0..3) ---
+    # --- 1. L-Bracket Cross-Section (Front wall Z=0..3, Y=0..46; Base Z=0..51, Y=0..3; R2.0 root + R1.5 rear) ---
     ctx.save()
     ctx.new_path()
     ctx.move_to(px(0), py(0))
     ctx.line_to(px(BASE_D), py(0))
-    ctx.line_to(px(BASE_D), py(PLATE_T))
-    ctx.line_to(px(PLATE_T), py(PLATE_T))
+    ctx.line_to(px(BASE_D), py(PLATE_T - REAR_EDGE_R))
+    # R1.5 upper rear deck roundover at (Z = 51.0, Y = 3.0) to protect CSI-L FPC
+    ctx.arc_negative(px(BASE_D - REAR_EDGE_R), py(PLATE_T - REAR_EDGE_R),
+                     REAR_EDGE_R, 0, -math.pi / 2)
+    ctx.line_to(px(PLATE_T + ROOT_FILLET_R), py(PLATE_T))
+    # R2.0 inner root fillet at (Z = 3.0, Y = 3.0) stopping @ Y = 5.0 below Y = 5.5 FPC slot
+    ctx.arc(px(PLATE_T + ROOT_FILLET_R), py(PLATE_T + ROOT_FILLET_R),
+            ROOT_FILLET_R, math.pi / 2, math.pi)
     ctx.line_to(px(PLATE_T), py(FRONT_H))
     ctx.line_to(px(0), py(FRONT_H))
     ctx.close_path()
     set_color(ctx, C_FILL_PLATE)
     ctx.fill_preserve()
+    ctx.save()
+    ctx.clip_preserve()
+    draw_hatching(ctx, px(0), py(FRONT_H), BASE_D, FRONT_H, spacing=1.8)
+    ctx.restore()
     set_color(ctx, C_BLACK)
     ctx.set_line_width(0.42)
     ctx.stroke()
-
-    draw_hatching(ctx, px(0), py(FRONT_H), PLATE_T, FRONT_H, spacing=1.8)
-    draw_hatching(ctx, px(PLATE_T), py(PLATE_T), BASE_D - PLATE_T, PLATE_T, spacing=1.8)
 
     # FPC horizontal slot cut through front wall (Y = 5.5..9.5)
     ctx.rectangle(px(0), py(SLOT_Y + SLOT_H / 2), PLATE_T, SLOT_H)
@@ -836,19 +912,22 @@ def draw_side_profile(ctx, ox_front, oy_bot):
     ctx.set_line_width(0.24)
     ctx.stroke()
 
-    # Triangular stiffening rib behind faceplate (Z = 3..18, Y = 3..38)
+    # Full-height stiffening rib (2x outer + 1x center spine: Z = 3..18, Y = 3..46)
     ctx.new_path()
-    ctx.move_to(px(PLATE_T), py(PLATE_T))
+    ctx.move_to(px(PLATE_T + ROOT_FILLET_R), py(PLATE_T))
     ctx.line_to(px(PLATE_T + GUSSET_D), py(PLATE_T))
-    ctx.line_to(px(PLATE_T), py(PLATE_T + GUSSET_H))
+    ctx.line_to(px(PLATE_T), py(FRONT_H))
+    ctx.line_to(px(PLATE_T), py(PLATE_T + ROOT_FILLET_R))
+    ctx.arc_negative(px(PLATE_T + ROOT_FILLET_R), py(PLATE_T + ROOT_FILLET_R),
+                     ROOT_FILLET_R, math.pi, math.pi / 2)
     ctx.close_path()
     set_color(ctx, C_FILL_GUSSET, 0.7)
     ctx.fill_preserve()
     set_color(ctx, C_BLACK)
     ctx.set_line_width(0.32)
     ctx.stroke()
-    draw_text(ctx, px(PLATE_T + 4.4), py(PLATE_T + 14.0), "RIB",
-              size=1.45, color=C_DARK, align="center", valign="middle")
+    draw_text(ctx, px(PLATE_T + 4.8), py(PLATE_T + 16.0), "3× RIB",
+              size=1.40, color=C_DARK, align="center", valign="middle")
     ctx.restore()
 
     # --- 2. Reference Radxa Camera 13M 214 (32 x 32 PCB + 4 mm M2 Standoffs + 6.4 mm VCM) ---
@@ -1014,9 +1093,9 @@ def draw_side_profile(ctx, ox_front, oy_bot):
     dim_h(ctx, px(-CAM_STANDOFF), px(0), py(0) + 4.8,
           py(OPT_Y - CAM_H / 2), py(0), text="4.0", size=1.75, outside=True,
           text_x=px(-CAM_STANDOFF - 5.5), text_offset=0.6)
-    draw_leader(ctx, px(BASE_D - 5.0), py(PLATE_T / 2.0),
-                px(BASE_D - 1.0), py(0) + 5.2, px(BASE_D + 3.0),
-                ["3.0 WALL (TYP.)"], size=1.55)
+    draw_leader(ctx, px(BASE_D - 1.2), py(PLATE_T - 0.4),
+                px(BASE_D - 1.0), py(0) + 5.2, px(BASE_D + 2.5),
+                ["3.0 WALL • R2.0 ROOT / R1.5 REAR"], size=1.48)
 
     draw_text(ctx, px(-CAM_STANDOFF - 5.2), py(OPT_Y + CAM_H / 2 + 2.0), "13M 214",
               size=1.55, color=C_REF, align="center", bold=True)
@@ -1049,13 +1128,13 @@ def draw_bom_and_notes(ctx, x, y, w, h):
     col_x = [x, x + 7.5, x + 15.0, x + 72.5, x + w]
     headers = ["#", "QTY", "COMPONENT / FASTENER", "SPEC / LOCATION"]
     rows = [
-        ("1", "1", "Stereo Camera Fixture Bracket (Rev 2.1)", "3.0mm PETG / CF-PLA"),
+        ("1", "1", "Stereo Camera Fixture Bracket (Rev 2.2)", "3.0mm PETG / CF-PLA"),
         ("2", "2", "Radxa Camera 13M 214 (IMX214, 32×32mm)", "28×28 M2, CSI-L / CSI-R"),
-        ("3", "2", "Radxa 31-Pin 0.3mm Opposite-Side FPC", "5.5\" (139.7mm, ~10mm W)"),
+        ("3", "2", "Radxa 31-Pin 0.3mm Opposite-Side FPC", "5.5\" (139.7mm) + 2× Zip-Tie"),
         ("4", "1", "Radxa Cubie A7Z v2.00 SBC (65×30mm)", "USB-C Flush Back, 40P Wall"),
-        ("5", "8", "M2×4mm Brass Standoff + M2×6 SHCS (×16)", "2× Camera 13M 214 Front"),
+        ("5", "8", "M2×4 Standoff + M2×6 SHCS + Nylon Wsh", "×16 Wsh (Protects Cam PCB)"),
         ("6", "4", "M2.5×12mm Standoff + M2.5×6 Screw (×8)", "A7Z v2 (12mm FPC Bay)"),
-        ("7", "4", "M3×8mm Screw + Locknut + 1/4\"-20 Insert", "30.5/20.0 FC & CG Tripod"),
+        ("7", "8", "M3 Nut (5.6 AF Trap) + 1/4\"-20 Insert", "Captive FC & Ø8.0 CG Tripod"),
     ]
 
     sub_h = 4.0
@@ -1107,14 +1186,14 @@ def draw_bom_and_notes(ctx, x, y, w, h):
     draw_text(ctx, x + 1.8, ny + 3.2, "FABRICATION & 5.5\" FPC ROUTING NOTES:", size=1.75,
               bold=True, color=C_BLACK)
     notes = [
-        "1. 3D PRINT: PETG or CF-PLA, 3.0mm wall, 4 perimeters, ≥40% gyroid infill; print flat on",
-        "   bottom datum (Y=0) with bridge/tree support in 14×4mm FPC slots; ream holes to size.",
-        "2. CAMERA 13M 214: Both 32×32mm PCBs mount upright (31P FPC at bottom) on 4× M2×4mm",
-        "   standoffs (28×28mm). Ø13.0mm apertures also clear 8.5×8.5mm VCM for rear-mount option.",
-        "3. 5.5\" (139.7mm) 31P FPCs: Pass thru 14×4mm slots (R≥5.5mm): CSI-R S-loops flat to front",
-        "   J5; CSI-L takes one gentle 180° half-twist in 12mm bay before rear J7 (keeps cam upright).",
-        "4. REAR USB-C POWER: A7Z rear overhangs Z=51mm back edge (zero deck under USB-C plug boot);",
-        "   40-pin GPIO sits near front wall (Z=20.8mm); µSD right; PCIe left; heatsink/fan top.",
+        "1. 3D PRINT: PETG / CF-PLA, 3.0mm wall, 4 perimeters, ≥40% gyroid; print flat on Y=0;",
+        "   R2.0 inner root fillet prevents layer shear; 3× full-height (Y=46) ribs lock 70mm baseline.",
+        "2. CAMERA 13M 214: Mount both 32×32mm PCBs upright on M2×4mm standoffs with nylon M2",
+        "   washers under screw heads/standoffs to protect corner solder mask & VCM traces.",
+        "3. 5.5\" 31P FPC STRAIN RELIEF: R1.5 rear roundover + 14×1.5mm J7 notch clear OTG boots;",
+        "   tack CSI-L 180° half-twist & CSI-R S-loop to 4× 3.5×1.6mm bay zip-tie anchor slots.",
+        "4. CAPTIVE UNDER-BAY MOUNTS: Press M3 nuts into 8× top hex traps (5.6 AF×1.8mm) and",
+        "   1/4\"-20 heat-set insert (Ø8.0) BEFORE bolting A7Z v2 onto 12mm M2.5 standoffs.",
     ]
     for i, n in enumerate(notes):
         draw_text(ctx, x + 1.8, ny + 6.3 + i * 2.85, n, size=1.42, color=C_DARK)
@@ -1220,10 +1299,10 @@ def draw_title_block(ctx, x, y, w, h):
     draw_text(ctx, c1 + 1.8, r3_y + 7.2, "1 : 1 (A4)", size=1.95, bold=True)
 
     draw_text(ctx, c3 + 1.8, r3_y + 2.8, "DATE", size=1.32, bold=True, color=C_DARK)
-    draw_text(ctx, c3 + 1.8, r3_y + 7.2, "2026-12-07", size=1.80, bold=True)
+    draw_text(ctx, c3 + 1.8, r3_y + 7.2, "2026-12-08", size=1.80, bold=True)
 
     draw_text(ctx, c2 + 1.8, r3_y + 2.8, "REV", size=1.32, bold=True, color=C_DARK)
-    draw_text(ctx, c2 + 1.8, r3_y + 7.2, "2.1", size=2.05, bold=True)
+    draw_text(ctx, c2 + 1.8, r3_y + 7.2, "2.2", size=2.05, bold=True)
 
     draw_text(ctx, c4 + 1.8, r3_y + 2.8, "SHEET", size=1.32, bold=True, color=C_DARK)
     draw_text(ctx, c4 + 1.8, r3_y + 7.2, "1 OF 1", size=1.85, bold=True)
