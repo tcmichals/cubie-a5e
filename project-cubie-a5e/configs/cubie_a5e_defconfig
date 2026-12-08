@@ -1,6 +1,8 @@
 # Architecture Configuration
 BR2_aarch64=y
 BR2_cortex_a55=y
+# Package patches (Mesa 0001: Allwinner NPU hwdb + Teflon build option)
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_CUBIE_A5E_PATH)/board/radxa/cubie_a5e/patches/packages"
 
 # Buildroot toolchain: GCC 16 (C++26, -freflection), glibc, Linux 7.1 headers
 BR2_TOOLCHAIN_BUILDROOT=y

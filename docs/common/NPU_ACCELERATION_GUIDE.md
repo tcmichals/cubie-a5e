@@ -68,17 +68,17 @@ In this Buildroot tree (`project-cubie-a5e`):
 
 | Patch | What it does | A7A / A7Z image (`cubie_a7a_defconfig`) | A5E (`cubie_a5e_defconfig`) |
 | :--- | :--- | :--- | :--- |
-| `0001` hwdb | Allwinner `0x9000` feature database (`0x8303`, `0x9003`, `0x9113`, `0x9202`) | applied | **not applied** (copy exists, no `BR2_GLOBAL_PATCH_DIR`) |
+| `0001` hwdb | Allwinner `0x9000` feature database (`0x8303`, `0x9003`, `0x9113`, `0x9202`) | applied | applied since 2026-12-08 (`BR2_GLOBAL_PATCH_DIR` added) |
 | `0002` HW_V83 / no TP | `TP_ENGINE = 0` CPU fallback for transpose/detranspose/reshuffle, slice strides, `FP_INIMAGE_POST_SCALE`, ADD/SUB declined on ext-cmd cores | applied | not applied |
 | `0003` HW_V83 ext cmd | 192-byte NN descriptor and NN config for `HW_V83` | applied | not applied |
 | `0004` NEON TP | cached NEON 8×8 CPU transpose for the `0002` fallback | applied | not applied |
 
-  **A5E finding (2026-12-08):** `cubie_a5e_defconfig` sets no `BR2_GLOBAL_PATCH_DIR`, so no Mesa patch is applied: `bld.a5e` has no `src/etnaviv/hwdb/allwinner/` and no `/usr/lib/libteflon.so`. The A5E cannot run Teflon until the patch dir is added (TODO). The A7Z boots the A7A image (Part 8, one image for all A733 boards); `cubie_a7z_defconfig` applies no Mesa patch either. What each patch changes: [mapping file](NPU_A733_T527_MAPPING.md) §6.
+  **A5E finding (2026-12-08), fixed 2026-12-08: `cubie_a5e_defconfig` now sets `BR2_GLOBAL_PATCH_DIR`; `bld.a5e` Mesa rebuilt with `0001` (hwdb present, `/usr/lib/libteflon.so` built). Not yet on the board (unreachable); the kernel is unchanged (v4 series untouched). `0002`-`0004` are not applied on the A5E (they target `HW_V83` / no TP).
 
 Quick Buildroot summary:
 * `CONFIG_DRM_ETNAVIV=y` (or `=m` for the reload test) in the board `linux.config`.
 * `BR2_PACKAGE_MESA3D=y`, `BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ETNAVIV=y`, `BR2_PACKAGE_TENSORFLOW_LITE=y`.
-* `BR2_GLOBAL_PATCH_DIR` pointing at the board `patches/packages` (A7A has it; A5E does not yet).
+* `BR2_GLOBAL_PATCH_DIR` pointing at the board `patches/packages` (A7A and, since 2026-12-08, A5E).
 * The legacy vendor packages (`BR2_PACKAGE_SUNXI_GALCORE`, `BR2_PACKAGE_TIMVX_DELEGATE`) stay off. The `timvx-delegate` package directory is still in `project-cubie-a5e/package/` but is not selected.
 
 The NPU needs no board-level overlay: the node is in the SoC `.dtsi` (`compatible = "vivante,gc"`, see §1) and `etnaviv` binds to it.

@@ -180,12 +180,12 @@ Register dumps of vendor vs. mainline: [ORACLE_DIFF.md](../../logs/a7a-npu-oracl
 | :--- | :--- | :--- | :--- | :--- |
 | `0001` | `meson.options` `teflon` default → **true**; new `src/etnaviv/hwdb/allwinner/gc_feature_database.h`; `tp_core_count` from the hwdb | **Teflon is built at all**; NN/TP core counts and feature bits for `0x8303`, `0x9003`, `0x9113`, `0x9202` | applied | **not applied** |
 | `0002` | `etna_ml_operation_supported()`: ADD/SUB → false on ext-cmd cores; PAD/RELU/ABS/LOGISTIC → need TP; TP jobs → CPU when `tp_core_count == 0`; slice strides; `FP_INIMAGE_POST_SCALE` | A733: these ops go to the CPU or the CPU-staged path | applied | not applied |
-| `0003` | `etnaviv_ml_nn.c`: 192-byte `HW_V83` NN descriptor, `0x3930`/`0x3968`/`0x10A0` | NN works on `HW_V83` without hangs | applied | not applied |
+| `0003` | `etnaviv_ml_nn.c`: 192-byte `HW_V83` NN descriptor, `0x3930`/`0x3968`/`0x10A0` | NN works on `HW_V83` without hangs | applied | not applied (A733 only) |
 | `0004` | `etnaviv_ml_tp.c`: cached NEON 8×8 transpose | faster CPU-staged transpose on the A733 | applied | not applied |
 
 Build findings (2026-12-08, source):
 - `BR2_PACKAGE_MESA3D_TEFLON` does not exist in this Buildroot tree, so the line in the defconfigs is dropped from `.config`. Teflon is built only because `0001` changes the meson default.
-- `cubie_a5e_defconfig` sets no `BR2_GLOBAL_PATCH_DIR`, so the A5E applies no Mesa patch: `bld.a5e` has no `hwdb/allwinner` and **no `/usr/lib/libteflon.so`**. The A5E cannot run Teflon until this is fixed (TODO). The bench preflight fails on a missing `libteflon.so`.
+- A5E: fixed 2026-12-08: `cubie_a5e_defconfig` now sets `BR2_GLOBAL_PATCH_DIR`; `bld.a5e` Mesa rebuilt with `0001` (hwdb present, `/usr/lib/libteflon.so` built). Not yet on the board (unreachable); the kernel is unchanged (v4 series untouched). Until 2026-12-08 the A5E applied no Mesa patch and had no `libteflon.so`, so it could not run Teflon at all.
 - The A7Z boots the A7A image; `cubie_a7z_defconfig` applies no Mesa patch either.
 - Upstream: the `meson.options` hunk in `0001` must move to a Buildroot-side option (`-Dteflon=true` in `mesa3d.mk`) before `0001` is sent.
 
