@@ -278,7 +278,7 @@ At parity or better: all NN cores are used (`etnaviv_ml_nn_v8.c:44-66`), async F
 
 ### 9.3 Mesa dev-tree changes and their bench results
 
-**Shipped 2026-12-08 as A7A patches `0005`–`0009`** (`git format-patch shipped-a7a-20261208..npu`; checked to apply in Buildroot order and give the same tree): all bench-checked on the A733 except the opt-in requant. They take effect with the next A7A image build; the A5E still has only `0001`.
+**Shipped 2026-12-08 as A7A patches `0005`–`0010`** (`git format-patch shipped-a7a-20261208..npu`; checked to apply in Buildroot order and give the same tree): all bench-checked on the A733 except the opt-in requant. They take effect with the next A7A image build; the A5E still has only `0001`.
 
 Dev tree `~/projects/cubie/mesa-npu`, branch `npu`, on top of tag `shipped-a7a-20261208` (= the Mesa in the shipped A7A image). Build with `tools/mesa_npu_build.sh a7a`, measure with `testing/npu_sweep.py --teflon-lib … --baseline testing/baselines/a733.json` (general guide §7.1). Nothing here is in a board image until the bench passes.
 
@@ -288,7 +288,20 @@ Dev tree `~/projects/cubie/mesa-npu`, branch `npu`, on top of tag `shipped-a7a-2
 | `b454482` (`0008`) | explicit TRANSPOSE of NHWC data moves the bytes (real transpose / detranspose instead of a relabel) | bug | cross-build | **done**: `transpose_nhwc_nchw` WRONG (cosine 0.95) → correct |
 | `da32597` (`0009`) | channels-last TRANSPOSE of channels-first data (two detransposes) | bug | cross-build | **done**: `conv_transpose_nhwc` WRONG → correct |
 | `e7facf1` (`0006`) | one pipe context per delegate instead of one per invoke; NPU init commands tracked per context (was a process-wide static) | G4, R4 | **done** for probes: conv 3×3 0.21 → 0.11 ms, FC 0.14 → 0.08 ms (5 iterations, noisy). Open: MobileNet latency and switch stage |
+| `abfae81` (`0010`) | v8 ADD/SUB as a plain 1×1 convolution (2C → C) instead of the reshaped width-1 form | G2 speed | cross-build | **done**: ADD 56×56×24 1.77 → 0.22 ms (CPU 0.34 ms), bit-exact; MobileNetV2 fully on the NPU 5.94 ms, cosine 0.99986 (shipped: 5.61 ms, **wrong**, cosine 0.978) |
 | `5b1f436` (`0007`) | opt-in `TEFLON_PER_CHANNEL=requant`: fold per-channel weight scales into one scale at load time (option C below) | G1 | cross-build; host unit test (`testing/test_mesa_npu.py`) | `--env TEFLON_PER_CHANNEL=requant`: `conv2d_3x3_int8_perchannel` / `dwconv_3x3_int8_perchannel` CPU → NPU and their cosine; then real per-channel models |
 
 G1 options: **A** native per-channel through the A733's `NN_PER_CHANNEL_QUANT` (coefficient layout unknown: capture it from a vendor per-channel `.nb` running under VIPLite on the Radxa 5.15 image); **B** split the convolution into groups of channels with similar scales plus a concat (the upstream idea, Tomeu Vizoso, XDC 2025, with fewer jobs than one per channel); **C** requantize to one scale (done, opt-in, accuracy to be measured). C is the stopgap; A is the target.
+
+### 9.4 Measured model results (A733, Cubie A7Z, 2026-12-08, pinned to a Cortex-A76)
+
+Timing must be pinned (`--pin-cpu 7`): the same library gives MobileNetV1 8.9 ms on a Cortex-A55 and 5.07 ms on a Cortex-A76, so roughly 40 % of each "NPU" inference is CPU work (input copy and sign conversion, the NHWC↔NCHW transposes the A733 stages on the CPU, the pooling/softmax tail). Unpinned numbers, including the older 4.92 ms (A7A), are not comparable. Logs: `logs/npu-sweep-a733-20261208-172503` (shipped) and `-172558` (0001–0010).
+
+| Model | Shipped Mesa (0001–0004) | 0001–0010 | Vendor (Radxa zoo page, not same conditions) |
+| :--- | :--- | :--- | :--- |
+| MobileNetV1 uint8 | 5.15 ms, cosine 0.99996 | 5.12 ms, cosine 0.99996; CPU: AVGPOOL, SOFTMAX | 1.8 ms |
+| MobileNetV2 uint8 | 5.61 ms, **cosine 0.978 (wrong)**; CPU: ADD×10, AVGPOOL | **5.94 ms, cosine 0.99986**; CPU: AVGPOOL | 2.0 ms (per-channel build) |
+| SSD MobileNetV1 uint8 | 12.5 ms, **cosine 0.24 (wrong)** | same (not caused by 0005–0010) | — |
+
+Next: find the SSD error (6 CONV declined, LOGISTIC, CONCAT on the CPU), then cut the CPU share (G3 transposes on NN, G4 per-invoke work) — that is where the gap to the vendor's 1.8 ms is.
 
