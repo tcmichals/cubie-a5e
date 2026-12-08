@@ -43,6 +43,7 @@ Examples:
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -100,11 +101,20 @@ class Target:
         return p.returncode, p.stdout, p.stderr
 
     def push(self, local, remote):
-        argv = ["scp", "-q", "-P", self.port] + self.ssh_opts + [local, f"{self.dest}:{remote}"]
+        """Copy a file with `ssh cat` (the boards have no sftp-server) and check its md5."""
+        q = shlex.quote(remote)
+        argv = ["ssh", "-p", self.port] + self.ssh_opts + [self.dest, f"cat > {q} && md5sum {q}"]
         if self.dry_run:
-            print("[dry-run]", " ".join(shlex.quote(a) for a in argv))
+            print("[dry-run]", " ".join(shlex.quote(a) for a in argv), "<", local)
             return
-        subprocess.run(argv, check=True, timeout=600)
+        with open(local, "rb") as f:
+            data = f.read()
+        p = subprocess.run(argv, input=data, capture_output=True, timeout=600)
+        want = hashlib.md5(data).hexdigest()
+        got = p.stdout.decode(errors="replace").split()[:1]
+        if p.returncode != 0 or got != [want]:
+            raise RuntimeError(f"push {local} -> {remote} failed: rc={p.returncode} md5={got} want={want} "
+                               f"{p.stderr.decode(errors='replace')[-300:]}")
 
 
 # ---------------------------------------------------------------------------

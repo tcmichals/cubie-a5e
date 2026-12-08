@@ -201,7 +201,11 @@ Build findings (2026-12-08, source):
 | Portability | a `.nb` built for the T527 does not run on the A733 | the same `.tflite` runs on both |
 | Kernel upgrades | the out-of-tree driver breaks on new kernels (Kbuild `EXTRA_CFLAGS`, `in_irq()`, `MAX_ORDER`, `.remove` returning `void` since 6.11, `-Werror=missing-prototypes`); dropped for that reason | in-tree, follows mainline |
 
-How to be faster than the vendor: put on the NN engine everything it can do (ADD/SUB, pooling, concat), use **PPU shaders** for the TP-class ops on the A733 (LUT activations, transpose, resize, slice, pad), keep whole graphs in one submit, and feed input zero-copy through `dma-buf`. The PPU path itself works (`npu-ppu-test`, 0.071 ms, measured); Teflon does not use it yet.
+Vendor placement on the A733 (Allwinner `NPU_算子支持列表` v1.5, §3 "MR536/T536/A733/T736", in `tina-source/docs/Software 软件类文档/SDK模块开发指南/NPU模块开发指南/`; checked 2026-12-08): for i8/u8/i16, conv/fc, add, subtract, multiply, concat, pad, permute, slice, strided_slice, pool and the activations run on the **NN** engine; resize and upsample run on the **PPU** for every data type; float runs on the PPU. The A733 has no TP because its NN v8 engine took over the TP work. On the T527 (§2 of the same list) activations, concat, pad, permute and slice run on the TP.
+
+Vendor speed reference (Allwinner `T527_NPU_常见网络性能_测试报告`, VIPLite, T527, uint8): MobileNetV1 1.0 347.58 FPS (2.88 ms) at 696 MHz, DRAM read 4.36 MB and write 1.29 MB per frame; MobileNetV2 348.43 FPS; ssd_mobilenet_v1 155.35 FPS. Not yet measured on the A733 with VIPLite.
+
+How to be faster than the vendor: put on the **NN** engine everything the A733 NN v8 engine can do (ADD/SUB/MUL, pooling, concat/slice/pad, transpose, activations), use **PPU shaders** only for resize/upsample (and float), keep whole graphs in one submit, cut per-invoke CPU work, and feed input zero-copy through `dma-buf`. See §9 for the ranked plan.
 
 ---
 
@@ -219,3 +223,45 @@ One row per audit. Findings that need work go into TODO.md.
 | 2026-12-08 | Op coverage | `tfl_device.c`, `etnaviv_ml.c` | pooling, strided slice, resize declined on both SoCs; MUL/TANH/LEAKY_RELU/HARD_SWISH/MEAN have no frontend case; A733 loses every TP op; PPU unused | §3, §4, `npu_matrix.json` |
 | 2026-12-08 | Build audit | `bld.a5e`, `bld.a7a`, defconfigs, Buildroot | A5E applies no Mesa patch and has no `libteflon.so`; `BR2_PACKAGE_MESA3D_TEFLON` does not exist; Teflon comes from `0001` | §6, TODO |
 | 2026-12-08 | Model switching (source) | `etnaviv_gpu.c` | a submit with another MMU context resets the NPU on the A733 | §2, bench switch stage |
+| 2026-12-08 | Vendor driver vs. etnaviv/Teflon | `old-kernels/linux-a733/bsp/drivers/npu/aw_nna_vip/vip2` (VIPLite 2.0.3), Allwinner op list v1.5 and T527 performance report | per-channel quantization declined by Mesa although the hardware has it; A733 vendor runs nearly all quantized ops on NN; per-invoke context churn and no compiled-graph cache in Teflon; 500 ms hang check, no priority/cancel | §9, TODO |
+
+---
+
+## 9. Utilization review (2026-12-08)
+
+**Is the NPU fully used? No.** On the A733 Teflon runs only CONV / DEPTHWISE_CONV / FULLY_CONNECTED on the NN engine (plus concat/reshape bookkeeping). The vendor runs nearly every quantized op on NN. The PPU is idle in Teflon. Everything below is from source and vendor documents; the bench (general guide §7) has not yet run on silicon, so placements and costs are to be confirmed by measurement. "src" = checked in source (file:line), "inf" = inferred.
+
+Speed reference: vendor T527 MobileNetV1 uint8 2.88 ms at 696 MHz (6 NN cores). Scaled to the A733 (8 cores, 1008 MHz, ×1.9) that is about 1.5 ms (inf); ours is 4.92 ms (measured, debug log §16). Gap about 3× (inf, to be confirmed with VIPLite on the A733).
+
+### 9.1 Gaps (vendor has it, we do not)
+
+| # | Gap | Evidence | Impact | Fix (layer) | Effort |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| G1 | Per-channel quantization | src: `etnaviv_ml.c:640-647` requires `scales == NULL`; hwdb 0x9202 has `NN_PER_CHANNEL_QUANT(_ASYM)` | **Speed, critical**: TF/Ultralytics int8 exports are per-channel, so every conv of those models runs on the CPU (our MobileNet test models are per-tensor) | per-channel scales in the NN descriptor (Mesa) | M–L |
+| G2 | A733 op placement on NN | src: §3/§4; vendor list §3 | **Speed**: graph splits and CPU work in MobileNetV2, ResNet, YOLO | ADD/SUB (`etna_ml_lower_add_v8`), pool, concat/slice/pad, transpose (`NN_TRANSPOSE`), activations (Mesa) | L total |
+| G3 | TP-class ops with TP = 0 | src: `etnaviv_ml.c:945-962` + `0002`/`0004`: flush, wait, CPU NEON per op | Speed: one submit/wait round trip per op, at least two layout changes per invoke | NN transpose instead of CPU (Mesa) | M |
+| G4 | Per-invoke CPU overhead | src: `tfl_device.c:619,665` create/destroy a pipe context every invoke; `etnaviv_ml.c:903-915` per-byte sign loop for int8 | Speed: fixed cost per frame | cache the context per delegate; fold the sign flip into the zero point (Teflon/Mesa) | S–M |
+| G5 | Compiled-graph cache | src: `tfl_device.c:526,556` compiles at every interpreter creation; vendor NBG loads in ~4 ms | start-up and model-switch time | cache keyed by model hash (Mesa/Teflon) | M |
+| G6 | VIP SRAM planning / coefficient preload | inf: vendor `vpmdPRELOAD_COEFF 2` and 4.36 MB/frame DRAM read | speed/bandwidth | measure DRAM bandwidth first (MC counters) | L |
+| G7 | PPU kernels for resize/upsample/float | vendor list §3; PPU proven by `npu-ppu-test` | speed for YOLO necks | Mesa PPU shader path | L |
+| G8 | Zero-copy input into Teflon | src: TFLite tensors are CPU memory; kernel PRIME works | camera → NPU copy | Teflon custom option for a dma-buf input | M |
+| R1 | Hang check 500 ms | src: `etnaviv_sched.c:34-70,150`; vendor 20 s | robustness: a long NN job may be judged hung (inf) | count NN busy as progress or a longer NPU timeout (kernel) | S–M |
+| R2 | No priority / cancel | src: none in the etnaviv submit path; hwdb `NN_JOB_CANCELATION` | flight work cannot preempt background NPU work | drm_sched priorities (kernel) | M |
+| R3 | `rmmod`/`insmod` re-probe | known: `GC0, revision: 0` | robustness | vendor clock/reset order (kernel) | M |
+| R4 | Process-wide statics in Mesa ML | src: `etnaviv_ml.c:893,918` | multi-context / re-init after reset (inf) | move into the context (Mesa) | S |
+| R5 | Runtime PM 200 ms autosuspend | src: `etnaviv_gpu.c:1999`; resume = full HW init | latency spike after idle (inf) | `power/autosuspend_delay_ms` now, NPU default later | S |
+
+At parity or better: all NN cores are used (`etnaviv_ml_nn_v8.c:44-66`), async FE wait/link, kernel hang recovery (vendor has it off), thermal cooling device, PRIME import.
+
+### 9.2 Plan (each step is done only when the bench shows it, with no baseline regression)
+
+| Step | Work | Gaps |
+| :--- | :--- | :--- |
+| 0 | A733 baseline (`testing/baselines/a733.json`) and the same models with VIPLite on the Radxa 5.15 image (`npu_perf_compare.py --compare`) | reference |
+| 1 | Per-channel quantization | G1 |
+| 2 | A733 NN placement: ADD/SUB first, then pool, transpose, concat/slice/pad, activations | G2, G3 |
+| 3 | Per-invoke overhead and graph cache | G4, G5 |
+| 4 | PPU shaders for resize/upsample | G7 |
+| 5 | Robustness | R1–R5 |
+| 6 | T527 on the same bench (after the A5E deploy) | — |
+| later | SRAM planning, zero-copy Teflon input | G6, G8 |
