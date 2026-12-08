@@ -318,6 +318,7 @@ class Bench:
         self.raw_dir = raw_dir
         self.dmesg_mark = None      # last kernel log line seen
         self.teflon_lib = "/usr/lib/libteflon.so"
+        self.env = list(getattr(args, "env", None) or [])
         self.kernel_errors = []
 
     # kernel log -------------------------------------------------------------
@@ -389,7 +390,8 @@ class Bench:
     # perf tool --------------------------------------------------------------
     def run_perf(self, tag, model_paths, iters, warmup, timeout=1800):
         remote_json = f"{REMOTE_DIR}/{tag}.json"
-        cmd = ["TEFLON_DEBUG=verbose", f"python3 {REMOTE_DIR}/npu_perf_compare.py",
+        cmd = ["TEFLON_DEBUG=verbose"] + [shlex.quote(e) for e in self.env] + [
+               f"python3 {REMOTE_DIR}/npu_perf_compare.py",
                "--backends teflon,cpu", "--cpu-threads 1", "--no-synthetic",
                f"--teflon-lib {self.teflon_lib}",
                f"--iters {iters}", f"--warmup {warmup}", f"--label {shlex.quote(tag)}",
@@ -649,6 +651,9 @@ def main(argv=None):
     ap.add_argument("--save-baseline", default=None)
     ap.add_argument("--out-dir", default=None)
     ap.add_argument("--force", action="store_true", help="continue after a failed preflight")
+    ap.add_argument("--env", action="append", default=[], metavar="KEY=VALUE",
+                    help="extra environment for every on-board run, e.g. TEFLON_PER_CHANNEL=requant "
+                         "or ETNA_MESA_DEBUG=ml_msgs (repeatable; recorded in the report)")
     ap.add_argument("--teflon-lib", default=None,
                     help="host path of a libteflon.so to test (e.g. from tools/mesa_npu_build.sh); it is "
                          "copied to the board's sweep directory, /usr/lib is not touched")
@@ -678,7 +683,10 @@ def main(argv=None):
     bench.raw_dir = os.path.join(out_dir, "raw")
     os.makedirs(bench.raw_dir, exist_ok=True)
 
-    report = {"schema": "npu-sweep/2", "date": stamp, "host": args.host, "stages": stages,
+    for e in args.env:
+        if "=" not in e:
+            ap.error(f"--env needs KEY=VALUE, got {e!r}")
+    report = {"schema": "npu-sweep/2", "date": stamp, "host": args.host, "stages": stages, "env": args.env,
               "preflight": pf, "ops": [], "models": [], "switch": []}
     if not pf["ok"] and not args.force and not args.dry_run:
         print("preflight failed (use --force to continue)", file=sys.stderr)

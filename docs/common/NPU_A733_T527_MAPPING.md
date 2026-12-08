@@ -275,3 +275,16 @@ At parity or better: all NN cores are used (`etnaviv_ml_nn_v8.c:44-66`), async F
 | 5 | Robustness | R1–R5 |
 | 6 | T527 on the same bench (after the A5E deploy) | — |
 | later | SRAM planning, zero-copy Teflon input | G6, G8 |
+
+### 9.3 Changes in the Mesa dev tree waiting for the bench
+
+Dev tree `~/projects/cubie/mesa-npu`, branch `npu`, on top of tag `shipped-a7a-20261208` (= the Mesa in the shipped A7A image). Build with `tools/mesa_npu_build.sh a7a`, measure with `testing/npu_sweep.py --teflon-lib … --baseline testing/baselines/a733.json` (general guide §7.1). Nothing here is in a board image until the bench passes.
+
+| Commit | Change | Gap | Tested so far | Bench check on the A733 |
+| :--- | :--- | :--- | :--- | :--- |
+| `adc1b50` | ADD/SUB on the NN engine of v8 cores (keep the ext-cmd decline for v7 only); copy the fused ReLU (it was dropped); Teflon checks SUB's activation and the ReLU6 range; decline `x + x` and per-channel; transpose both inputs to NCHW when their layouts differ | G2 | cross-build | `add`, `sub`, `add_relu`, `add_relu6`: CPU → NPU, bit-exact; `add_alias` stays CPU; `residual_conv_add` PARTIAL → NPU; MobileNetV2 fewer CPU ops and faster |
+| `e7facf1` | one pipe context per delegate instead of one per invoke; NPU init commands tracked per context (was a process-wide static) | G4, R4 | cross-build | lower latency on small probes and MobileNetV1; switch stage passes |
+| `5b1f436` | opt-in `TEFLON_PER_CHANNEL=requant`: fold per-channel weight scales into one scale at load time (option C below) | G1 | cross-build; host unit test (`testing/test_mesa_npu.py`) | `--env TEFLON_PER_CHANNEL=requant`: `conv2d_3x3_int8_perchannel` / `dwconv_3x3_int8_perchannel` CPU → NPU and their cosine; then real per-channel models |
+
+G1 options: **A** native per-channel through the A733's `NN_PER_CHANNEL_QUANT` (coefficient layout unknown: capture it from a vendor per-channel `.nb` running under VIPLite on the Radxa 5.15 image); **B** split the convolution into groups of channels with similar scales plus a concat (the upstream idea, Tomeu Vizoso, XDC 2025, with fewer jobs than one per channel); **C** requantize to one scale (done, opt-in, accuracy to be measured). C is the stopgap; A is the target.
+
