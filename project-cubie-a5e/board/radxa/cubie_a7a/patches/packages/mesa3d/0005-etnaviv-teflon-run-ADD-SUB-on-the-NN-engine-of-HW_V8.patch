@@ -1,0 +1,176 @@
+From adc1b50be435aa601ea4404d933b4c89510b2f13 Mon Sep 17 00:00:00 2001
+From: Tim Michals <tcmichals@gmail.com>
+Date: Tue, 8 Dec 2026 08:13:09 -0600
+Subject: [PATCH 5/9] etnaviv/teflon: run ADD/SUB on the NN engine of HW_V83
+ (v8) cores
+
+The NN_TENSOR_ADD_EXT_CMD check declined ADD and SUB on every core that
+has the feature. Only the v7 lowering uses the NN tensor-add fields,
+which HW_V83 cores moved to the extended command; the v8 lowering
+(etna_ml_lower_add_v8) is a plain 2-input-channel convolution. Keep the
+check for v7 cores only.
+
+While here, fix what the v8 path would get wrong:
+- copy the fused activation (operation->relu) in both lowerings; it was
+  dropped, so ADD+ReLU ran without the clamp;
+- Teflon: read SUB's fused activation too, decline activations other
+  than none/ReLU/ReLU6, and check the ReLU6 range against the output
+  quantization as for convolutions;
+- decline aliased inputs (x + x) and per-channel quantized tensors;
+- when the two inputs of an element-wise op have different layouts (a
+  graph input is NHWC, an NN output is NCHW), transpose both to NCHW.
+
+Not yet run on hardware: to be measured with testing/npu_sweep.py
+(probes add, add_relu6, sub) on the A733 before it goes into the board
+patch directory.
+---
+ src/gallium/drivers/etnaviv/etnaviv_ml.c    | 47 ++++++++++++++++++---
+ src/gallium/drivers/etnaviv/etnaviv_ml_nn.c |  2 +
+ src/gallium/frontends/teflon/tfl_device.c   | 31 ++++++++++----
+ 3 files changed, 66 insertions(+), 14 deletions(-)
+
+diff --git a/src/gallium/drivers/etnaviv/etnaviv_ml.c b/src/gallium/drivers/etnaviv/etnaviv_ml.c
+index 43c479b..f00a8fd 100644
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml.c
+@@ -331,6 +331,29 @@ lower_operations(struct etna_ml_subgraph *subgraph,
+       struct etna_operation *operation = calloc(1, sizeof(*operation));
+       assert(poperation->input_count <= MAX_TENSORS);
+       unsigned input_tensors[MAX_TENSORS] = {};
++      bool mixed_layouts = false;
++
++      /* Element-wise operations work in any layout, but both inputs must use
++       * the same one. A graph input is NHWC while the output of an NN job is
++       * NCHW, so transpose both to NCHW when they differ. */
++      if (poperation->type == PIPE_ML_OPERATION_TYPE_ADD ||
++          poperation->type == PIPE_ML_OPERATION_TYPE_SUBTRACT) {
++         enum etna_ml_tensor_layout first = ETNA_ML_LAYOUT_ANY;
++
++         for (int i = 0; i < poperation->input_count; i++) {
++            struct etna_ml_tensor *t = etna_ml_get_tensor(subgraph, poperation->input_tensors[i]->index);
++            enum etna_ml_tensor_layout layout = t->act_layout;
++
++            if (poperation->input_tensors[i]->data != NULL)
++               continue;
++            if (!etna_ml_find_producer(poperations, count, poperation->input_tensors[i]->index))
++               layout = ETNA_ML_LAYOUT_NHWC;
++            if (first == ETNA_ML_LAYOUT_ANY)
++               first = layout;
++            else if (layout != first)
++               mixed_layouts = true;
++         }
++      }
+ 
+       for (int i = 0; i < poperation->input_count; i++) {
+          struct etna_ml_tensor *tensor = etna_ml_get_tensor(subgraph, poperation->input_tensors[i]->index);
+@@ -338,7 +361,8 @@ lower_operations(struct etna_ml_subgraph *subgraph,
+ 
+          if (poperation->type == PIPE_ML_OPERATION_TYPE_CONVOLUTION ||
+              poperation->type == PIPE_ML_OPERATION_TYPE_FULLY_CONNECTED ||
+-             poperation->type == PIPE_ML_OPERATION_TYPE_CONCATENATION)
++             poperation->type == PIPE_ML_OPERATION_TYPE_CONCATENATION ||
++             mixed_layouts)
+             operation_layout = ETNA_ML_LAYOUT_NCHW;
+ 
+          if (!etna_ml_find_producer(poperations, count, poperation->input_tensors[i]->index)) {
+@@ -675,11 +699,22 @@ etna_ml_operation_supported(struct pipe_ml_device *pdevice,
+       }
+       case PIPE_ML_OPERATION_TYPE_SUBTRACT:
+       case PIPE_ML_OPERATION_TYPE_ADD: {
+-         if (etna_core_has_feature(info, ETNA_FEATURE_NN_TENSOR_ADD_EXT_CMD))
+-            supported = false;
+-         else
+-            supported = operation->input_tensors[0]->data == NULL &&
+-                        operation->input_tensors[1]->data == NULL;
++         struct pipe_tensor *in0 = operation->input_tensors[0];
++         struct pipe_tensor *in1 = operation->input_tensors[1];
++
++         /* The v7 lowering uses the NN tensor-add fields, which HW_V83 cores
++          * moved to the extended command. The v8 lowering is a plain
++          * convolution and does not use them. */
++         if (screen->specs.nn_core_version < 8 &&
++             etna_core_has_feature(info, ETNA_FEATURE_NN_TENSOR_ADD_EXT_CMD))
++            break;
++
++         supported = in0->data == NULL &&
++                     in1->data == NULL &&
++                     in0->index != in1->index &&
++                     tensor_quantization_supported(in0) &&
++                     tensor_quantization_supported(in1) &&
++                     tensor_quantization_supported(operation->output_tensors[0]);
+          break;
+       }
+       case PIPE_ML_OPERATION_TYPE_CONCATENATION: {
+diff --git a/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c b/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
+index e13671e..a96dc54 100644
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
+@@ -705,6 +705,7 @@ etna_ml_lower_add_v7(struct etna_ml_subgraph *subgraph,
+ 
+    operation->type = ETNA_JOB_TYPE_NN;
+    operation->addition = true;
++   operation->relu = poperation->add.relu;
+    operation->depthwise = false;
+    operation->pointwise = false;
+    operation->pooling_first_pixel = false;
+@@ -769,6 +770,7 @@ etna_ml_lower_add_v8(struct etna_ml_subgraph *subgraph,
+ 
+    operation->type = ETNA_JOB_TYPE_NN;
+    operation->addition = false;
++   operation->relu = poperation->add.relu;
+    operation->depthwise = false;
+    operation->pointwise = false;
+    operation->pooling_first_pixel = false;
+diff --git a/src/gallium/frontends/teflon/tfl_device.c b/src/gallium/frontends/teflon/tfl_device.c
+index 07bafa7..47ce1da 100644
+--- a/src/gallium/frontends/teflon/tfl_device.c
++++ b/src/gallium/frontends/teflon/tfl_device.c
+@@ -182,12 +182,30 @@ fill_operation(struct teflon_delegate *delegate, TfLiteContext *tf_context, TfLi
+       }
+       break;
+    }
+-   case kTfLiteBuiltinAdd: {
+-      TfLiteAddParams *params = (TfLiteAddParams *)node->builtin_data;
++   case kTfLiteBuiltinAdd:
++   case kTfLiteBuiltinSub: {
++      TfLiteFusedActivation activation;
+ 
+-      operation->type = PIPE_ML_OPERATION_TYPE_ADD;
+-      operation->add.relu = params->activation == kTfLiteActRelu ||
+-                            params->activation == kTfLiteActRelu6;
++      if (node_registration->builtin_code == kTfLiteBuiltinAdd) {
++         operation->type = PIPE_ML_OPERATION_TYPE_ADD;
++         activation = ((TfLiteAddParams *)node->builtin_data)->activation;
++      } else {
++         operation->type = PIPE_ML_OPERATION_TYPE_SUBTRACT;
++         activation = ((TfLiteSubParams *)node->builtin_data)->activation;
++      }
++
++      /* The NN engine can only clamp at zero; ReLU6 also needs the output
++       * range to end at 6, other activations are not supported. */
++      if (activation != kTfLiteActNone &&
++          activation != kTfLiteActRelu &&
++          activation != kTfLiteActRelu6)
++         return false;
++
++      operation->add.relu = activation == kTfLiteActRelu ||
++                            activation == kTfLiteActRelu6;
++
++      if (activation == kTfLiteActRelu6)
++         return fused_relu6_supported(&tf_context->tensors[node->outputs->data[0]]);
+       break;
+    }
+    case kTfLiteBuiltinConcatenation: {
+@@ -252,9 +270,6 @@ fill_operation(struct teflon_delegate *delegate, TfLiteContext *tf_context, TfLi
+    case kTfLiteBuiltinLogistic:
+       operation->type = PIPE_ML_OPERATION_TYPE_LOGISTIC;
+       break;
+-   case kTfLiteBuiltinSub:
+-      operation->type = PIPE_ML_OPERATION_TYPE_SUBTRACT;
+-      break;
+    case kTfLiteBuiltinTranspose: {
+       int32_t *perm = tf_context->tensors[node->inputs->data[1]].data.data;
+ 
+-- 
+2.53.0
+

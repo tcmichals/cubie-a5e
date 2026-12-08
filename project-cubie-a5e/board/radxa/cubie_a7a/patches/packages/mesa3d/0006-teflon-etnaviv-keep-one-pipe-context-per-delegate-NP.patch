@@ -1,0 +1,112 @@
+From e7facf1a9b33b05b4c9a0775885a8234ad749fc3 Mon Sep 17 00:00:00 2001
+From: Tim Michals <tcmichals@gmail.com>
+Date: Tue, 8 Dec 2026 08:15:44 -0600
+Subject: [PATCH 6/9] teflon, etnaviv: keep one pipe context per delegate; NPU
+ init per context
+
+partition_invoke() created and destroyed a compute pipe context on every
+inference, a fixed cost per frame. Create it at the first invoke, keep
+it in the delegate and destroy it with the delegate.
+
+etna_ml_subgraph_invoke() emitted the NPU init commands (OpenCL API
+mode) only once per process, guarded by a function-level static, so
+every context after the first one ran without them. Track it per
+context instead.
+
+Not yet run on hardware: to be measured with testing/npu_sweep.py
+(latency of the small probes and MobileNet, and the model-switch stage)
+on the A733.
+---
+ src/gallium/drivers/etnaviv/etnaviv_context.h |  3 +++
+ src/gallium/drivers/etnaviv/etnaviv_ml.c      |  6 ++----
+ src/gallium/frontends/teflon/tfl_device.c     | 19 +++++++++++++++----
+ 3 files changed, 20 insertions(+), 8 deletions(-)
+
+diff --git a/src/gallium/drivers/etnaviv/etnaviv_context.h b/src/gallium/drivers/etnaviv/etnaviv_context.h
+index 2541fe7..6f9297b 100644
+--- a/src/gallium/drivers/etnaviv/etnaviv_context.h
++++ b/src/gallium/drivers/etnaviv/etnaviv_context.h
+@@ -150,6 +150,9 @@ struct etna_framebuffer_state {
+ struct etna_context {
+    struct pipe_context base;
+ 
++   /* NPU init commands (init_npu) were emitted on this context */
++   bool ml_initialized;
++
+    /* GPU-specific implementation to emit texture state */
+    void (*emit_texture_state)(struct etna_context *pctx);
+    /* Get sampler TS pointer for sampler view */
+diff --git a/src/gallium/drivers/etnaviv/etnaviv_ml.c b/src/gallium/drivers/etnaviv/etnaviv_ml.c
+index f00a8fd..a7914e8 100644
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml.c
+@@ -925,11 +925,9 @@ etna_ml_subgraph_invoke(struct pipe_context *pctx, struct pipe_ml_subgraph *psub
+    unsigned tp_core_count = etna_ml_get_core_info(ctx->screen)->tp_core_count;
+    struct etna_ml_subgraph *subgraph = (struct etna_ml_subgraph *)(psubgraph);
+    struct etna_cmd_stream *stream = ctx->stream;
+-   static bool is_initialized = false;
+-
+-   if (!is_initialized) {
++   if (!ctx->ml_initialized) {
+       init_npu(pctx);
+-      is_initialized = true;
++      ctx->ml_initialized = true;
+    }
+ 
+    bool has_gpu_cmds = false;
+diff --git a/src/gallium/frontends/teflon/tfl_device.c b/src/gallium/frontends/teflon/tfl_device.c
+index 47ce1da..5154ab2 100644
+--- a/src/gallium/frontends/teflon/tfl_device.c
++++ b/src/gallium/frontends/teflon/tfl_device.c
+@@ -47,6 +47,10 @@ struct teflon_delegate {
+    struct pipe_ml_device *ml_dev;
+    struct pipe_tensor *tensors;
+    unsigned tensor_count;
++
++   /* Created at the first invoke and kept for the life of the delegate:
++    * creating a context per invoke costs time on every inference. */
++   struct pipe_context *context;
+ };
+ 
+ struct teflon_subgraph {
+@@ -631,9 +635,16 @@ partition_invoke(TfLiteContext *tf_context, TfLiteNode *node)
+    struct teflon_delegate *delegate = (struct teflon_delegate *)node->delegate;
+    struct teflon_subgraph *tsubgraph = (struct teflon_subgraph *)node->user_data;
+    struct pipe_ml_subgraph *subgraph = tsubgraph->base;
+-   struct pipe_context *context = delegate->screen->context_create(delegate->screen, NULL, PIPE_CONTEXT_COMPUTE_ONLY);
++   struct pipe_context *context;
+    long start = 0, end = 0;
+ 
++   if (!delegate->context) {
++      delegate->context = delegate->screen->context_create(delegate->screen, NULL, PIPE_CONTEXT_COMPUTE_ONLY);
++      if (!delegate->context)
++         return kTfLiteError;
++   }
++   context = delegate->context;
++
+    if (unlikely(debug_get_option_debug_teflon() & TEFLON_DEBUG_VERBOSE)) {
+       struct timespec time;
+       clock_gettime(CLOCK_MONOTONIC, &time);
+@@ -677,9 +688,6 @@ partition_invoke(TfLiteContext *tf_context, TfLiteNode *node)
+       teflon_debug("teflon: invoked graph, took %ld ms\n", (end - start));
+    }
+ 
+-   context->destroy(context);
+-   context = NULL;
+-
+    return kTfLiteOk;
+ }
+ 
+@@ -1042,6 +1050,9 @@ tflite_plugin_destroy_delegate(TfLiteDelegate *tf_delegate)
+    }
+    free(delegate->tensors);
+ 
++   if (delegate->context)
++      delegate->context->destroy(delegate->context);
++
+    delegate->screen->destroy(delegate->screen);
+    pipe_loader_release(&delegate->dev, 1);
+    free(delegate);
+-- 
+2.53.0
+

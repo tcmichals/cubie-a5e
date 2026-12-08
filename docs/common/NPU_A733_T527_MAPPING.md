@@ -56,18 +56,18 @@ Model switching: each TFLite interpreter gets its own delegate and Mesa context.
 
 ## 3. Op map
 
-Source reading of Mesa 26.1.7 + patches, 2026-12-08. The measured columns are filled from bench reports.
+Source reading of Mesa 26.1.7 + patches, 2026-12-08. **A733 column measured** on the Cubie A7Z (2026-12-08, `logs/npu-sweep-a733-20261208-082013` shipped Mesa `0001`–`0004`; `…-082951` and `…-084102` with patches `0005`–`0009`); every source-reading CPU/NPU prediction held. T527 column not measured yet.
 
 Placement: **NPU** = Teflon claims it and the NPU raises IRQs; **CLAIMED** = claimed, CPU-staged inside Mesa; **CPU** = declined, TFLite runs it on the Cortex-A; **?** = not measured yet. The T527 column describes the T527 with the patches applied; the current A5E image has no Teflon at all (§6).
 
 | TFLite op | Probe | (1) Teflon | (2) etnaviv gate | A733 `0x9202` | T527 `0x9003` | Models that need it | Unit that should run it / next step |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `CONV_2D` (incl. fused ReLU/ReLU6, 1×1, stride 2, int8) | `conv2d_*` | yes | yes (per-tensor quant, no dilation) | **NPU** (measured: smoke test, MobileNet, Inception) | ? | all CNNs | NN. Dilation and per-channel quant are declined: add them. |
-| `DEPTHWISE_CONV_2D` | `dwconv_*` | yes | yes | **NPU** (MobileNetV1/V2) | ? | MobileNet, YOLO-lite | NN |
-| `FULLY_CONNECTED` | `fully_connected_64x16` | yes (u8/i8) | input channels < 1280 | ? | ? | classifier heads | NN |
-| `ADD` / `SUB` | `add`, `add_relu6`, `sub` | yes | **no on A733**: declined when `NN_TENSOR_ADD_EXT_CMD` is set (`0002`) | CPU | ? | MobileNetV2, ResNet, YOLOv8 `C2f`, MobileCLIP | NN: turn `etna_ml_lower_add_v8()` back on; fix fused ReLU copy, mixed layouts, aliased inputs (TODO) |
+| `CONV_2D` (incl. fused ReLU/ReLU6, 1×1, stride 2, int8) | `conv2d_*` | yes | yes (per-tensor quant, no dilation) | **NPU**, bit-exact (probes; MobileNet, Inception) | ? | all CNNs | NN. Dilation declined; per-channel: §9.3 G1 |
+| `DEPTHWISE_CONV_2D` | `dwconv_*` | yes | yes | **NPU** (probes, MobileNetV1/V2; max diff 1) | ? | MobileNet, YOLO-lite | NN |
+| `FULLY_CONNECTED` | `fully_connected_64x16` | yes (u8/i8) | input channels < 1280 | **NPU**, bit-exact | ? | classifier heads | NN |
+| `ADD` / `SUB` (incl. fused ReLU/ReLU6, residual) | `add`, `add_relu`, `add_relu6`, `sub`, `residual_conv_add`, `add_alias` | yes (activation checked since `0005`) | v8: conv lowering (`0005`); v7 with ext cmd: declined; `x + x` declined | **NPU**, bit-exact, since `0005` (CPU with `0001`–`0004`); `x + x` CPU | ? | MobileNetV2, ResNet, YOLOv8 `C2f`, MobileCLIP | done (A733) |
 | `MUL` | `mul` | **no case** | — | CPU | CPU | YOLOv8/v11 SiLU, attention | Frontend case + NN elementwise or PPU |
-| `CONCATENATION` axis 3 | `concat_axis3` | yes | yes (axis 3 / −1 only) | ? (expect CLAIMED) | ? | Inception, YOLO neck | NN (output offsets) |
+| `CONCATENATION` axis 3 | `concat_axis3` | yes | yes (axis 3 / −1 only) | CLAIMED (no IRQ), exact | ? | Inception, YOLO neck | NN (output offsets) |
 | `CONCATENATION` other axis | `concat_axis1` | yes | no | CPU | CPU | some detectors | layout change + NN |
 | `PAD` | `pad_1` | yes (zero pad, no batch pad) | needs a TP core | CPU | ? | MobileNetV2 stride 2 | A733: PPU or fold into the next conv's padding |
 | `STRIDED_SLICE` | `strided_slice_ch` | yes | **no case** | CPU | CPU | YOLO split | TP (T527), PPU or NN slice (A733) |
@@ -82,8 +82,8 @@ Placement: **NPU** = Teflon claims it and the NPU raises IRQs; **CLAIMED** = cla
 | `LEAKY_RELU` | `leaky_relu` | **no case** | — | CPU | CPU | YOLOv3/v4-tiny | TP/PPU LUT |
 | `HARD_SWISH` | `hard_swish` | **no case** | — | CPU | CPU | MobileNetV3 | TP/PPU LUT |
 | `MEAN` | `mean_hw` | **no case** | — | CPU | CPU | EfficientNet, MobileCLIP | map to average pool |
-| `TRANSPOSE` (NHWC↔NCHW) | `transpose_nhwc_nchw` | yes | yes (two perms) | ? (expect CLAIMED: NEON `0004`) | ? | every graph boundary | PPU shader (TODO gap 3) |
-| `RESHAPE` | `reshape` | yes | yes | ? (expect CLAIMED) | ? | most models | no data movement |
+| `TRANSPOSE` (NHWC↔NCHW) | `transpose_*`, `conv_transpose_*` | yes | yes (two perms) | correct since `0008`/`0009` (NPU/CLAIMED); **was WRONG** for NHWC input and for perm (0,2,3,1) of NN output | ? | every graph boundary | NN transpose (gap G3) |
+| `RESHAPE` | `reshape` | yes | yes | CLAIMED, exact | ? | most models | no data movement |
 | `SOFTMAX` | `softmax` | **no case** (by design) | — | CPU | CPU | classifiers | keep on the CPU (precision) |
 
 ---
@@ -276,15 +276,19 @@ At parity or better: all NN cores are used (`etnaviv_ml_nn_v8.c:44-66`), async F
 | 6 | T527 on the same bench (after the A5E deploy) | — |
 | later | SRAM planning, zero-copy Teflon input | G6, G8 |
 
-### 9.3 Changes in the Mesa dev tree waiting for the bench
+### 9.3 Mesa dev-tree changes and their bench results
+
+**Shipped 2026-12-08 as A7A patches `0005`–`0009`** (`git format-patch shipped-a7a-20261208..npu`; checked to apply in Buildroot order and give the same tree): all bench-checked on the A733 except the opt-in requant. They take effect with the next A7A image build; the A5E still has only `0001`.
 
 Dev tree `~/projects/cubie/mesa-npu`, branch `npu`, on top of tag `shipped-a7a-20261208` (= the Mesa in the shipped A7A image). Build with `tools/mesa_npu_build.sh a7a`, measure with `testing/npu_sweep.py --teflon-lib … --baseline testing/baselines/a733.json` (general guide §7.1). Nothing here is in a board image until the bench passes.
 
 | Commit | Change | Gap | Tested so far | Bench check on the A733 |
 | :--- | :--- | :--- | :--- | :--- |
-| `adc1b50` | ADD/SUB on the NN engine of v8 cores (keep the ext-cmd decline for v7 only); copy the fused ReLU (it was dropped); Teflon checks SUB's activation and the ReLU6 range; decline `x + x` and per-channel; transpose both inputs to NCHW when their layouts differ | G2 | cross-build | `add`, `sub`, `add_relu`, `add_relu6`: CPU → NPU, bit-exact; `add_alias` stays CPU; `residual_conv_add` PARTIAL → NPU; MobileNetV2 fewer CPU ops and faster |
-| `e7facf1` | one pipe context per delegate instead of one per invoke; NPU init commands tracked per context (was a process-wide static) | G4, R4 | cross-build | lower latency on small probes and MobileNetV1; switch stage passes |
-| `5b1f436` | opt-in `TEFLON_PER_CHANNEL=requant`: fold per-channel weight scales into one scale at load time (option C below) | G1 | cross-build; host unit test (`testing/test_mesa_npu.py`) | `--env TEFLON_PER_CHANNEL=requant`: `conv2d_3x3_int8_perchannel` / `dwconv_3x3_int8_perchannel` CPU → NPU and their cosine; then real per-channel models |
+| `adc1b50` (`0005`) | ADD/SUB on the NN engine of v8 cores (keep the ext-cmd decline for v7 only); copy the fused ReLU (it was dropped); Teflon checks SUB's activation and the ReLU6 range; decline `x + x` and per-channel; transpose both inputs to NCHW when their layouts differ | G2 | **done**: `add`, `add_relu`, `add_relu6`, `sub` CPU → NPU bit-exact; `add_alias` CPU; `residual_conv_add` PARTIAL → NPU. Open: MobileNetV2 latency (needs models over SSH) |
+| `b454482` (`0008`) | explicit TRANSPOSE of NHWC data moves the bytes (real transpose / detranspose instead of a relabel) | bug | cross-build | **done**: `transpose_nhwc_nchw` WRONG (cosine 0.95) → correct |
+| `da32597` (`0009`) | channels-last TRANSPOSE of channels-first data (two detransposes) | bug | cross-build | **done**: `conv_transpose_nhwc` WRONG → correct |
+| `e7facf1` (`0006`) | one pipe context per delegate instead of one per invoke; NPU init commands tracked per context (was a process-wide static) | G4, R4 | **done** for probes: conv 3×3 0.21 → 0.11 ms, FC 0.14 → 0.08 ms (5 iterations, noisy). Open: MobileNet latency and switch stage |
+| `5b1f436` (`0007`) | opt-in `TEFLON_PER_CHANNEL=requant`: fold per-channel weight scales into one scale at load time (option C below) | G1 | cross-build; host unit test (`testing/test_mesa_npu.py`) | `--env TEFLON_PER_CHANNEL=requant`: `conv2d_3x3_int8_perchannel` / `dwconv_3x3_int8_perchannel` CPU → NPU and their cosine; then real per-channel models |
 
 G1 options: **A** native per-channel through the A733's `NN_PER_CHANNEL_QUANT` (coefficient layout unknown: capture it from a vendor per-channel `.nb` running under VIPLite on the Radxa 5.15 image); **B** split the convolution into groups of channels with similar scales plus a concat (the upstream idea, Tomeu Vizoso, XDC 2025, with fewer jobs than one per channel); **C** requantize to one scale (done, opt-in, accuracy to be measured). C is the stopgap; A is the target.
 

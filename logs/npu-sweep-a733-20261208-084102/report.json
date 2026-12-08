@@ -1,0 +1,162 @@
+{
+  "schema": "npu-sweep/2",
+  "date": "20261208-084102",
+  "host": "serial:/dev/ttyUSB0",
+  "stages": [
+    "preflight",
+    "ops"
+  ],
+  "env": [],
+  "preflight": {
+    "board": "a733",
+    "kernel": "7.1.0",
+    "dt_model": "Radxa Cubie A7Z",
+    "gpu_model": "9000",
+    "gpu_revision": "9202",
+    "checks": {
+      "kernel_modules_dir": {
+        "ok": true,
+        "value": "/lib/modules/7.1.0",
+        "required": true
+      },
+      "etnaviv_probed": {
+        "ok": true,
+        "value": "GC9000 rev 9202",
+        "required": true
+      },
+      "npu_revision_matches": {
+        "ok": true,
+        "value": "expected 9202, got 9202",
+        "required": true
+      },
+      "render_node_etnaviv": {
+        "ok": true,
+        "value": "etnaviv",
+        "required": true
+      },
+      "kconfig_etnaviv": {
+        "ok": true,
+        "value": "CONFIG_DRM_ETNAVIV=y",
+        "required": false
+      },
+      "etnaviv_is_module": {
+        "ok": true,
+        "value": false,
+        "required": false
+      },
+      "teflon_libs": {
+        "ok": true,
+        "value": "/usr/lib/libteflon.so, /usr/lib/libtensorflow-lite.so",
+        "required": true
+      },
+      "python3": {
+        "ok": true,
+        "value": "Python 3.14.7",
+        "required": true
+      },
+      "npu_irq_line": {
+        "ok": true,
+        "value": "14:        195          0          0          0          0          0          0          0    GICv3  97 Level     3600000.npu",
+        "required": true
+      },
+      "npu_temp": {
+        "ok": true,
+        "value": "npu-thermal 42656",
+        "required": false
+      },
+      "dmesg_clean_at_start": {
+        "ok": true,
+        "value": [],
+        "required": false
+      }
+    },
+    "ok": true,
+    "profile": {
+      "boards": [
+        "Cubie A7A",
+        "Cubie A7Z"
+      ],
+      "npu_model": "9000",
+      "npu_revision": "9202",
+      "nn_cores": 8,
+      "tp_cores": 0,
+      "mesa_patches": [
+        "0001",
+        "0002",
+        "0003",
+        "0004"
+      ],
+      "kernel_config": [
+        "CONFIG_DRM_ETNAVIV"
+      ],
+      "irq_name": "3600000.npu"
+    }
+  },
+  "ops": [
+    {
+      "name": "transpose_nhwc_nchw",
+      "op": "TRANSPOSE",
+      "expect": "claimed",
+      "placement": "NPU",
+      "verdict": "PASS",
+      "detail": "",
+      "declined_by": "",
+      "teflon_log": true,
+      "cosine": 1.0,
+      "max_diff": 0.0,
+      "latency_ms": 0.0235,
+      "irq_delta": 1
+    },
+    {
+      "name": "transpose_nchw_nhwc",
+      "op": "TRANSPOSE",
+      "expect": "unknown",
+      "placement": "CLAIMED",
+      "verdict": "MEASURED",
+      "detail": "",
+      "declined_by": "",
+      "teflon_log": true,
+      "cosine": 1.0,
+      "max_diff": 0.0,
+      "latency_ms": 0.061,
+      "irq_delta": 0
+    },
+    {
+      "name": "conv_transpose_nchw",
+      "op": "CONV_2D+TRANSPOSE",
+      "expect": "unknown",
+      "placement": "NPU",
+      "verdict": "MEASURED",
+      "detail": "",
+      "declined_by": "",
+      "teflon_log": true,
+      "cosine": 1.0,
+      "max_diff": 0.0,
+      "latency_ms": 0.133,
+      "irq_delta": 20
+    },
+    {
+      "name": "conv_transpose_nhwc",
+      "op": "CONV_2D+TRANSPOSE",
+      "expect": "unknown",
+      "placement": "NPU",
+      "verdict": "MEASURED",
+      "detail": "",
+      "declined_by": "",
+      "teflon_log": true,
+      "cosine": 1.0,
+      "max_diff": 0.0,
+      "latency_ms": 0.0939,
+      "irq_delta": 20
+    }
+  ],
+  "models": [],
+  "switch": [],
+  "teflon_lib": {
+    "host_path": "../mesa-npu-build-a7a/src/gallium/targets/teflon/libteflon.so",
+    "md5": "8e4bbda88a6e3436848fdfbfb932fd96",
+    "mesa_npu": "shipped-a7a-20261208-4-gb454482-dirty"
+  },
+  "kernel_errors": [],
+  "overall": "PASS"
+}
