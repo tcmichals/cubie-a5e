@@ -507,6 +507,23 @@ def add_alias():
     return g.build("ADD", [x, x], [y], "AddOptions", [(0, "B", ACT_NONE)])
 
 
+def conv_then_transpose(perm):
+    """conv output (channels-first inside the NPU) followed by an explicit TRANSPOSE."""
+    g = Graph()
+    x = act(g, "input", [1, 16, 16, 8])
+    w = g.tensor("weights", [8, 3, 3, 8], UINT8, 0.02, 128, lcg_bytes(8 * 9 * 8, 7, 120, 136))
+    bias = g.tensor("bias", [8], INT32, IN_SCALE * 0.02, 0, struct.pack("<8i", *range(-4, 4)))
+    y = act(g, "conv_out", [1, 16, 16, 8], scale=0.05, zp=128)
+    p = i32_const(g, "perm", list(perm))
+    z = act(g, "output", [[1, 16, 16, 8][i] for i in perm], scale=0.05, zp=128)
+    return g.build_ops([
+        dict(op="CONV_2D", inputs=[x, w, bias], outputs=[y], opt="Conv2DOptions",
+             fields=[(0, "B", SAME), (1, "i", 1), (2, "i", 1), (3, "B", ACT_NONE), (4, "i", 1), (5, "i", 1)],
+             vectors=()),
+        dict(op="TRANSPOSE", inputs=[y, p], outputs=[z], opt="TransposeOptions", fields=(), vectors=()),
+    ], [z])
+
+
 # name -> (TFLite op, builder). Keep the names stable: baselines and
 # testing/npu_matrix.json refer to them.
 PROBES = {
@@ -547,6 +564,9 @@ PROBES = {
     "hard_swish":             ("HARD_SWISH", lambda: unary("HARD_SWISH", opt_name="HardSwishOptions")),
     "mean_hw":                ("MEAN", lambda: mean()),
     "transpose_nhwc_nchw":    ("TRANSPOSE", lambda: transpose()),
+    "transpose_nchw_nhwc":    ("TRANSPOSE", lambda: transpose((0, 2, 3, 1))),
+    "conv_transpose_nchw":    ("CONV_2D+TRANSPOSE", lambda: conv_then_transpose((0, 3, 1, 2))),
+    "conv_transpose_nhwc":    ("CONV_2D+TRANSPOSE", lambda: conv_then_transpose((0, 2, 3, 1))),
     "reshape":                ("RESHAPE", lambda: reshape()),
     "softmax":                ("SOFTMAX", lambda: softmax()),
 }

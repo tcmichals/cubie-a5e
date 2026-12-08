@@ -286,10 +286,10 @@ class SerialTransport(unittest.TestCase):
                 self.assertIn("missing", err)
                 src = os.path.join(sandbox, "blob.bin")
                 with open(src, "wb") as f:
-                    f.write(bytes(range(256)) * 9)      # several base64 chunks
+                    f.write(bytes(range(256)) * 300)    # > 64 KB: xz-packed, several chunks
                 t.push(src, "/tmp/npu-sweep/blob.bin")
                 with open(os.path.join(sandbox, "npu-sweep", "blob.bin"), "rb") as f:
-                    self.assertEqual(f.read(), bytes(range(256)) * 9)
+                    self.assertEqual(f.read(), bytes(range(256)) * 300)
                 t.close()
                 self.assertEqual(open(os.path.join(sandbox, "printk")).read().split()[0], "7")
         finally:

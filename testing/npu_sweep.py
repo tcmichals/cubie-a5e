@@ -164,7 +164,7 @@ class SerialTarget:
                 return buf
         return buf
 
-    def run(self, cmd, timeout=600, check=False):
+    def run(self, cmd, timeout=600, check=False, read_err=True):
         if self.dry_run:
             print("[dry-run serial]", cmd)
             return 0, "", ""
@@ -184,7 +184,7 @@ class SerialTarget:
         body = body[:-1] if body.endswith("\n") else body
         rc = int(m.group(1))
         e = ""
-        if not cmd.startswith("cat /tmp/npu-sweep/.err"):
+        if read_err and not cmd.startswith("cat /tmp/npu-sweep/.err"):
             _, e, _ = self.run(f"cat {err}")
         if check and rc != 0:
             raise RuntimeError(f"remote command failed ({rc}): {cmd}\n{e}")
@@ -195,19 +195,23 @@ class SerialTarget:
         if self.dry_run:
             print("[dry-run serial] push", local, "->", remote)
             return
+        import lzma
         with open(local, "rb") as f:
             data = f.read()
-        b64 = base64.b64encode(data).decode()
-        tmp = remote + ".b64"
-        self.run(f"rm -f {shlex.quote(tmp)}")
-        step = 768
-        for i in range(0, len(b64), step):
-            rc, _, e = self.run(f"echo {b64[i:i + step]} >> {shlex.quote(tmp)}", timeout=30)
-            if rc != 0:
-                raise RuntimeError(f"serial push {local}: chunk {i // step} failed: {e}")
         want = hashlib.md5(data).hexdigest()
-        rc, out, e = self.run(f"base64 -d {shlex.quote(tmp)} > {shlex.quote(remote)} && rm -f {shlex.quote(tmp)} "
-                              f"&& md5sum {shlex.quote(remote)}")
+        packed = len(data) > 65536            # large files go as .xz (the boards have unxz)
+        payload = lzma.compress(data, preset=9) if packed else data
+        b64 = base64.b64encode(payload).decode()
+        tmp = remote + ".b64"
+        q = shlex.quote
+        self.run(f"rm -f {q(tmp)}")
+        step = 3500                           # one command line stays below the 4 KB tty limit
+        for i in range(0, len(b64), step):
+            rc, _, _ = self.run(f"echo {b64[i:i + step]} >> {q(tmp)}", timeout=30, read_err=False)
+            if rc != 0:
+                raise RuntimeError(f"serial push {local}: chunk {i // step} failed")
+        unpack = f"base64 -d {q(tmp)} | unxz > {q(remote)}" if packed else f"base64 -d {q(tmp)} > {q(remote)}"
+        rc, out, e = self.run(f"{unpack} && rm -f {q(tmp)} && md5sum {q(remote)}")
         if rc != 0 or out.split()[:1] != [want]:
             raise RuntimeError(f"serial push {local} -> {remote} failed: rc={rc} md5={out.split()[:1]} want={want} {e}")
 
