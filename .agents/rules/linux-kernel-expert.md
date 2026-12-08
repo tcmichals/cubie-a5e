@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+description: "Linux kernel coding standard for driver code meant for mainline. Read before writing or changing kernel C code."
+---
 # Linux Kernel Expert Coding Standard
 
 This project targets **mainline Linux kernel upstream submission**.

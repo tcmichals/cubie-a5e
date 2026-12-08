@@ -1,3 +1,7 @@
+---
+trigger: always_on
+description: "Owner decisions live in upstream-remoteproc/DESIGN_DECISIONS.md; read it before changing code, bindings, docs or tests."
+---
 # Project Decisions
 
 The owner's design and workflow decisions for the sun55i remoteproc / message box work are

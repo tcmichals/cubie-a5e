@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+description: "A733 USB (DWC3, USB2 PHY, FE1.1S hub) verified hardware facts and bring-up rules for the Cubie A7A."
+---
 # Allwinner A733 USB Bringup & Hardware Invariants Rule
 
 This rule governs all work on the Allwinner A733 USB subsystem (DWC3, USB 2.0 PHY, and FE1.1S Hub) on the Radxa Cubie A7A.

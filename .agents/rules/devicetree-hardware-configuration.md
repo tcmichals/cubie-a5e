@@ -1,3 +1,13 @@
+---
+trigger: glob
+description: "Device tree and binding rules: hardware described in DT, test parity with the bindings."
+globs: "*.dts, *.dtsi, *.dtso, **/bindings/**/*.yaml"
+paths:
+  - "*.dts"
+  - "*.dtsi"
+  - "*.dtso"
+  - "**/bindings/**/*.yaml"
+---
 # Device Tree Driven Hardware Configuration & Test Parity Rule
 
 This rule strictly governs all Linux kernel driver development, Devicetree binding schemas, and target hardware testing across the **Cubie** project repository (`cubie-a5e`):

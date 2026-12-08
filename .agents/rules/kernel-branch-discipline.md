@@ -1,3 +1,7 @@
+---
+trigger: always_on
+description: "Which kernel branch to use for board work vs. upstream submission; never push submission branches without the owner."
+---
 # Kernel Branch Discipline: Board Development vs Upstream Patch RFCs
 
 This rule defines the strict branch separation required when alternating between board system integration and upstream Linux kernel patch submissions.

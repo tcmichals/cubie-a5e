@@ -1,3 +1,7 @@
+---
+trigger: always_on
+description: "TODO.md is the only task tracker; never create other TODO files."
+---
 # Centralized Single-Source TODO Rule
 
 This rule strictly governs all task management, feature roadmaps, and progress tracking across the **Cubie** project repository (`cubie-a5e`):

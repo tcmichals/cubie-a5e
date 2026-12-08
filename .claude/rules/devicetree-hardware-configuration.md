@@ -1,0 +1,1 @@
+../../.agents/rules/devicetree-hardware-configuration.md

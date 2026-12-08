@@ -1,9 +1,20 @@
 # Instructions for AI assistants
 
-This file is the single entry point for every AI tool used on this project (Claude Code,
-Gemini / Antigravity, Cursor, ...). Tool-specific files (`CLAUDE.md`, `.cursorrules`,
-`.agents/rules/`) only point here or hold detail; the rules themselves live in the project
-documents below, which people read too. Do not copy rules into tool-specific files.
+This file is the single entry point for the two AI tools used on this project: **Claude Code**
+and **Gemini (Antigravity)**. Both load the same instructions automatically:
+
+| | Claude Code | Gemini / Antigravity |
+| :--- | :--- | :--- |
+| This file | via `CLAUDE.md` (`@AGENTS.md`) | natively (`AGENTS.md`, always on) |
+| Always-on and glob rules in `.agents/rules/` | via symlinks in `.claude/rules/` (`paths:` for glob rules) | natively (`trigger: always_on` / `glob`) |
+| On-demand rules (`trigger: model_decision`) | read when the task needs them (links below) | description shown, read on demand |
+| Skills (`.agents/skills/<name>/SKILL.md`) | via symlinks in `.claude/skills/` | natively |
+
+Rules have exactly one copy, in `.agents/rules/`. Each file starts with YAML frontmatter
+(`trigger`, `description`, and for glob rules both `globs` and `paths`); Antigravity silently drops
+a rule without it. `python3 -m unittest testing/test_ai_config.py` checks all of this. Do not add
+other tool files (`.cursorrules`, copilot instructions, `GEMINI.md`). The rules themselves point
+to project documents that people read too; do not copy rules into tool-specific files.
 
 ## Read before changing code, bindings, docs or tests
 
@@ -16,15 +27,34 @@ documents below, which people read too. Do not copy rules into tool-specific fil
 3. **[TODO.md](TODO.md)** — the only task tracker. The v3 fix tracker is §5.6a, the v4 one §5.6b. Do not
    create other TODO files.
 
-## Detailed rules
+## Rules (`.agents/rules/`)
 
-The files in [.agents/rules/](.agents/rules/) are plain Markdown and apply to every tool:
-kernel branch discipline, upstream patch submission, kernel review prompt, device tree,
-RISC-V firmware C++, testing, git identity, USB bring-up.
+Always on: [centralized-todo](.agents/rules/centralized-todo.md),
+[git-identity](.agents/rules/git-identity.md), [project-decisions](.agents/rules/project-decisions.md),
+[testing-strict-pass](.agents/rules/testing-strict-pass.md),
+[kernel-branch-discipline](.agents/rules/kernel-branch-discipline.md),
+[repo-layout-and-build](.agents/rules/repo-layout-and-build.md).
+
+By file type: [devicetree-hardware-configuration](.agents/rules/devicetree-hardware-configuration.md)
+(`*.dts`, `*.dtsi`, `*.dtso`, bindings), [riscv-embedded-cpp](.agents/rules/riscv-embedded-cpp.md)
+(`firmware/riscv-firmware/`). Kernel trees are outside this repo, so open these by hand when
+working there.
+
+Read when the task needs it:
+- kernel C code: [.agents/rules/linux-kernel-expert.md](.agents/rules/linux-kernel-expert.md)
+- before a kernel commit, `format-patch` or `send-email`: [.agents/rules/linux-kernel-review-prompt.md](.agents/rules/linux-kernel-review-prompt.md)
+- upstream series work: [.agents/rules/upstream-patch-submissions.md](.agents/rules/upstream-patch-submissions.md)
+- A733 USB: [.agents/rules/usb-hardware-bringup.md](.agents/rules/usb-hardware-bringup.md)
+- flight-loop / PREEMPT_RT code: [.agents/rules/realtime-flight-loop.md](.agents/rules/realtime-flight-loop.md)
+
+Skills: `kreview` (kernel patch review), `kseries` (review feedback and series assembly).
 
 ## Project overview
 
-[README.md](README.md) and [.cursorrules](.cursorrules) describe the repo layout and build.
+[README.md](README.md) and [repo-layout-and-build](.agents/rules/repo-layout-and-build.md)
+describe the repo layout and build. NPU: `docs/common/NPU_ACCELERATION_GUIDE.md` (general) and
+`docs/common/NPU_A733_T527_MAPPING.md` (op/driver map, audits); top rule "fastest and best
+tested" in DESIGN_DECISIONS.md.
 
 ## Ground rules
 

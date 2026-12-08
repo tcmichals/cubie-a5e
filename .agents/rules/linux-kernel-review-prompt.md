@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+description: "Mandatory self-review prompt for a kernel driver before commit, format-patch or send-email."
+---
 # Linux Kernel Driver Code Review Prompt
 
 ## Purpose

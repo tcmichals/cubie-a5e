@@ -1,3 +1,7 @@
+---
+trigger: model_decision
+description: "Rules for preparing, versioning, checking and sending upstream kernel patch series."
+---
 # Upstream Linux Kernel Patch Submission & Review Invariants
 
 This rule governs all upstream patch creation, revision management, Devicetree schema validation, and mailing list dispatch across the **Cubie** project repository (`cubie-a5e` and `linux-cubie`).

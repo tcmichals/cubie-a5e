@@ -1,3 +1,7 @@
+---
+trigger: always_on
+description: "All commits as Tim Michals <tcmichals@gmail.com>; no AI trailers, no Signed-off-by from an AI."
+---
 # Git Author Identity & Email Policy
 
 ## MANDATORY IDENTITY RULE

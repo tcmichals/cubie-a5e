@@ -1,3 +1,10 @@
+---
+trigger: glob
+description: "C++/ETL rules for the E906/E902 RISC-V firmware."
+globs: "firmware/riscv-firmware/**"
+paths:
+  - "firmware/riscv-firmware/**"
+---
 # RISC-V Embedded C++ & ETL Container Rules
 
 This rule strictly governs all C++ development targeting the **XuanTie E906 RISC-V co-processor** (Cubie A5E; the A7A's E902 follows the same rules) (`riscv-firmware/`):

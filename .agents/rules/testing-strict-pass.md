@@ -1,3 +1,7 @@
+---
+trigger: always_on
+description: "Hardware tests never turn a failure, timeout or missing response into SKIP or PASS."
+---
 # Strict Hardware Test Verification Rule
 
 ## Core Principles

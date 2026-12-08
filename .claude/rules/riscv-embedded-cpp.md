@@ -1,0 +1,1 @@
+../../.agents/rules/riscv-embedded-cpp.md
