@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "NPU test matrix for testing/npu_sweep.py. The human-readable view is docs/common/NPU_ACCELERATION_GUIDE.md section 7; keep the two in step (the sweep prints EXPECT-MISMATCH / NEW when a board does better or worse than written here).",
+    "NPU test matrix for testing/npu_sweep.py. The human-readable view is docs/common/NPU_A733_T527_MAPPING.md section 3; keep the two in step (the sweep prints EXPECT-MISMATCH / NEW when a board does better or worse than written here).",
     "boards: what preflight checks on each SoC. mesa_patches is what the Buildroot defconfig actually applies.",
     "op_probes: one single-op model per entry (testing/npu_op_probes.py). expect per board: npu = Teflon claims it and the NPU raises IRQs; claimed = Teflon claims it, IRQs not required (Mesa CPU-staged path); cpu = Teflon declines it (known gap); unknown = not measured yet. declined_by names the layer that turns the op away today (source reading of Mesa 26.1.7 + our patches).",
     "models: real .tflite files from --model-dir. expect npu = must offload (NPU IRQs > 0) and meet min_cosine / max_latency_ms; ops that Teflon declines are listed per model, not failed. partial = may not offload yet (a failure is reported as KNOWN-GAP)."

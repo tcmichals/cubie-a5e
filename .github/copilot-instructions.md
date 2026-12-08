@@ -106,7 +106,8 @@ sudo dd if=$PWD/bld/images/sdcard.img of=/dev/sdX bs=4M conv=fsync status=progre
 - `docs/buildroot/BuildRootHowTo.md` — package management & build commands
 - `docs/buildroot/DeviceTreeHowTo.md` — DTB and overlays compilation
 - `docs/buildroot/WirelessHowTo.md` — Wi-Fi bring-up
-- `docs/common/NPU_ACCELERATION_GUIDE.md` — NPU single source of truth: hardware, op → Teflon → Mesa → kernel map, audits, test bench (`testing/npu_sweep.py`)
+- `docs/common/NPU_ACCELERATION_GUIDE.md` — NPU general guide: hardware, build, examples, test bench (`testing/npu_sweep.py`)
+- `docs/common/NPU_A733_T527_MAPPING.md` — NPU SSOT: op → Teflon → Mesa → kernel map, register maps, audits (only these two NPU docs)
 - `docs/buildroot/CameraTesting.md` — Camera bring-up and V4L2 diagnostics
 
 ## Real-Time Linux (PREEMPT_RT) & Core Isolation Guidelines

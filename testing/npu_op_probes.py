@@ -12,7 +12,7 @@ comparison it decides where the op ran:
   WRONG    Teflon claimed the op and the output differs from the CPU reference
 
 That gives the operator -> Teflon -> Mesa etnaviv -> kernel map in
-docs/common/NPU_ACCELERATION_GUIDE.md section 7 as measured data.
+docs/common/NPU_A733_T527_MAPPING.md section 3 as measured data.
 
 The models are written with a small FlatBuffers writer in this file, so neither
 TensorFlow nor the flatbuffers package is needed on the host (standard library only).

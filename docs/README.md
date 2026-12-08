@@ -11,7 +11,8 @@ docs/
 ├── README.md                                  <-- You are here (Master Index & Sitemap)
 │
 ├── common/                                    <-- Shared Subsystem Architectures
-│   ├── NPU_ACCELERATION_GUIDE.md              <-- 3 TOPs NPU Architecture, Mesa Teflon & TinyML Inference
+│   ├── NPU_ACCELERATION_GUIDE.md              <-- NPU general guide: hardware, build, examples, test bench
+│   ├── NPU_A733_T527_MAPPING.md               <-- NPU SSOT: op → Teflon → Mesa → kernel map, register maps, audits
 │   ├── A733_VE_ENCODER_GUIDE.md            <-- Hardware VPU Video Encoding (H.264/H.265 4K@30fps / Cedrus)
 │   ├── CAMERA_V4L2_GUIDE.md                   <-- Camera Subsystem, Media Controller & V4L2 Pipelines
 │   ├── WIFI_AIC8800_GUIDE.md                  <-- AIC8800 Wi-Fi 6 / BT (Dual SDIO / USB Architecture)
@@ -47,8 +48,7 @@ docs/
 │
 └── articles/                                  <-- Long-Form Engineering Whitepapers & Deep Dives
     ├── README.md                              <-- 4-Part XuanTie Heterogeneous RISC-V Series
-    ├── Mainline_Flightstack_Bringup_Article.md<-- Master 6-Blueprint Avionics Architecture Case Study
-    └── FOSS_NPU_Migration_Article.md          <-- Transition from Proprietary Blobs to Upstream Mesa Teflon
+    └── Mainline_Flightstack_Bringup_Article.md<-- Master 6-Blueprint Avionics Architecture Case Study
 ```
 
 ---

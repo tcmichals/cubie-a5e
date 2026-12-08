@@ -296,15 +296,17 @@ Top rule for all NPU work. The goal is an open stack (mainline `etnaviv` + Mesa 
 faster than the vendor VIPLite/Acuity stack and better tested than any other A733/T527 NPU stack.
 
 - Every NPU change (kernel, DT, Mesa, Teflon, Buildroot) is run through the bench
-  (`testing/npu_sweep.py`, guide §8) on the A733 and the T527 against the saved baseline
+  (`testing/npu_sweep.py`, `NPU_ACCELERATION_GUIDE.md` §7) on the A733 and the T527 against the saved baseline
   (`testing/baselines/{a733,t527}.json`) before it is committed. A regression (an op moving back to
   the CPU, a lower cosine, a slower model, a kernel error) blocks the commit unless the owner accepts it.
 - Every speed-up is recorded with numbers (before/after, board, kernel, Mesa commit) in the sweep log
   and the guide. Claims without a bench run are not made.
 - The aim is to put every op the hardware can run on the NPU: NN for conv/add/pool, PPU shaders for the
-  TP-class ops on the A733 (no TP cores). The work list is guide §7.2; it is filled from measured
+  TP-class ops on the A733 (no TP cores). The work list is `NPU_A733_T527_MAPPING.md` §3; it is filled from measured
   probe results, not from source reading alone.
-- One NPU document: `docs/common/NPU_ACCELERATION_GUIDE.md` (audits go into its §7.4 register).
+- Two NPU documents only: `docs/common/NPU_ACCELERATION_GUIDE.md` (general: hardware, build, examples,
+  bench) and `docs/common/NPU_A733_T527_MAPPING.md` (SSOT for how it works: op → Teflon → Mesa →
+  kernel map, register maps, audit register in its §8).
 
 ## Workflow
 

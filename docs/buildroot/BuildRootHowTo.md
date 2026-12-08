@@ -132,10 +132,10 @@ Purpose: enable accelerated inference path for flight-assist ML workloads.
 Related pieces:
 
 - `tensorflow-lite`
-- `mesa3d` (compiled with the Gallium `etnaviv` driver and `-Dteflon=true` for userspace delegate)
+- `mesa3d` (Gallium `etnaviv` driver; Teflon is turned on by Mesa patch `0001`)
 - `CONFIG_DRM_ETNAVIV` (mainline Linux DRM kernel driver)
 
-For details, see [HowToNPU.md](HowToNPU.md).
+For details, see [NPU_ACCELERATION_GUIDE.md](../common/NPU_ACCELERATION_GUIDE.md). Teflon is enabled by Mesa patch `0001` (meson default), not by a Buildroot option; the A5E does not apply the patches yet.
 
 ### Boot and trusted firmware (`BL31`, often said as "AT31")
 
@@ -257,7 +257,7 @@ sync
 
 We use the open-source **Etnaviv** kernel DRM driver combined with **Mesa Teflon** userspace delegate (`libteflon.so`) for hardware-accelerated TinyML. 
 
-No proprietary binary blobs or out-of-tree bundle folders are required. See [HowToNPU.md](HowToNPU.md) for full configuration and validation details.
+No proprietary binary blobs or out-of-tree bundle folders are required. See [NPU_ACCELERATION_GUIDE.md](../common/NPU_ACCELERATION_GUIDE.md) (build, examples, test bench) and [NPU_A733_T527_MAPPING.md](../common/NPU_A733_T527_MAPPING.md) (how the stack maps ops to the NPU).
 
 ## 10) Board references
 
