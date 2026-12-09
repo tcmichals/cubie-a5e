@@ -228,6 +228,23 @@ This is the **single centralized source of truth** for all tasks, hardware bring
 
 ---
 
+## 10/10 roadmap: NPU and camera (owner, 2026-12-09)
+
+Scores on 2026-12-09 (out of 10). Each line says what 10/10 means; detailed items are in the NPU (Part III §2) and camera (§6) sections.
+
+| Area | NPU now | NPU 10/10 = | Camera now | Camera 10/10 = |
+| :--- | :--- | :--- | :--- | :--- |
+| Test framework | 7 | bench + `--repeat N` (flaky output fails), large shapes, differential cases on the board, zoo models (onnx2tf), T527, run before every commit | 3 | `camera_sweep.py` run on the board each change; test patterns bit-exact; ISP per-block A/B; encoder PSNR/SSIM; DMA-BUF proof; soak |
+| Validation | 2 | **NN completion race fixed** (kernel idle/fence), every probe bit-exact over 20 runs, SSD and all models within tolerance, T527 measured | 3 | every claim backed by a dated log with raw output; AWB closed loop; T527 after v4 |
+| Features | 3 | per-channel native, SiLU/MUL, pooling, resize (PPU), activations, transposes on NN | 6 | AWB/HIST stats enabled, BLC/LSC/NR/sharpen tuned for IMX214/OV5647, VIPP scaling, H.264 rate control |
+| Driver quality | 4 | feature bits instead of revision checks, no CPU-staged workarounds, upstream-ready patch series | 4 | deep-review fixes 1-11 (`logs/camera-isp-deep-review-20261209`), error counters, FRAME_SYNC, bindings pass dtbs_check, v4l2-compliance clean, KUnit for ISP logic |
+| Performance | 3 | at or below vendor times (MobileNetV1 1.8 ms, YOLOv8n 12.6 ms), CPU share < 10 % | — | fps targets, < 2 % CPU per pipeline, latency/jitter baselined |
+| Video quality | — | — | 1 | PSNR/SSIM baselines per codec/setting; image-quality charts (ΔE, MTF, noise, shading) with the fixture |
+| Test apps | 6 | all tools in the repo with tests | 4 | `cam_check`, `isp_enc_zerocopy`, `enc_quality_feed`, NPU camera hand-off, no false-pass paths |
+
+Order: (1) NPU completion race, (2) camera driver critical fixes (stop/IRQ race, TDM buffer UAF, RX ring, AWB/HIST bits, GLOBAL_CFG1), (3) first board runs of `camera_sweep.py`, (4) NPU `--repeat` + large-shape and differential runs, (5) encoder quality + DMA-BUF proof, (6) NPU op coverage toward the vendor, (7) T527 after the v4 release.
+Stopped mid-way on 2026-12-09 (usage limit): camera driver fix agent (local commits in linux-cubie may be partial: check `git log a88b9606b9e1..` and the working tree before continuing) and the DMA-BUF/encoder test agent (new files under testing/ and cubie_a7a/src may be incomplete and uncommitted).
+
 ## 3. Active Feature Bring-Up: NPU Acceleration (2 TOPS TinyML)
 
 * **Goal**: Run hardware-accelerated deep learning inference (TensorFlow Lite, ONNX, YOLOv8) on the onboard 2 TOPS Neural Processing Unit (Vivante VIP9000).
