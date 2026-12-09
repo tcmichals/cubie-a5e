@@ -1,0 +1,533 @@
+file ../../../vendor-ref-npu/awnpu-model-zoo-radxa/awnpu_model_zoo-v0.9.0-20260116-83a67d4b/examples/mobilenetv2/model/mobilenetv2-12_pcq_t527.nb  size 3515008
+version 0x0001001e hw_target? 0x10000016 name 'mobilenetv2-12_pcq_NCHW'
+layers 56 ops 62 inputs 1 outputs 1  hdr[0x48..] ['0x0', '0x38', '0x3e', '0x1', '0x1', '0x900027', '0x1', '0x20001', '0x206', '0x6bf9eba7']
+memory_pool? 0x15d600 axi_sram? 0x80000
+
+== sections (offset,size) at 0x178 ==
+   0 0x00000250 0x00000074 inputs (0x74/entry)
+   1 0x000002c4 0x00000074 outputs (0x74/entry)
+   2 0x00000338 0x000010a0 layers (0x4c/entry)
+   3 0x000013d8 0x000007c0 operations (0x20/entry)
+   4 0x000082e8 0x00000000 tp_op_data? (empty)
+   5 0x00008700 0x00000000 ? (empty)
+   6 0x00001b98 0x00002b80 nn_op_data (192 B/NN op = descriptor)
+   7 0x00004718 0x00000180 ? (empty)
+   8 0x00004898 0x00000008 sh_op_data? (8 B/SH op)
+   9 0x000048a0 0x00003a48 patch_table (0x28/entry)
+  10 0x000082e8 0x00000000 
+  11 0x000082e8 0x00000000 
+  12 0x000082e8 0x00000000 
+  13 0x000082e8 0x00000000 
+  14 0x000086f0 0x00000000 ? (empty)
+  15 0x000082e8 0x00000000 
+  16 0x000082e8 0x00000000 
+  17 0x000082e8 0x00000000 
+  18 0x00358400 0x00000500 sh instructions? (in LCD area)
+  19 0x00358900 0x00000300 sh uniforms/params? (in LCD area)
+  20 0x00358c00 0x00001680 per-op load-state chunks (in LCD area)
+  21 0x000082e8 0x00000000 
+  22 0x000082e8 0x000001b0 lcd_table (off,size per coeff blob)
+  23 0x00008700 0x0034fc40 lcd (coefficients, states, programs)
+  24 0x00008498 0x00000008 sh program table (off,size) into sec18
+  25 0x000084a0 0x00000060 (off,size) table into sec19?
+  26 0x00008500 0x000001f0 op state table (off,size) into sec20
+inputs: {'ndim': 4, 'dims': [3, 224, 224, 1, 1, 1], 'fmt': 2, 'words': [0, 0, 0], 'scale': 1.0, 'name': 'input[0]'}
+outputs: {'ndim': 2, 'dims': [1000, 1, 1, 1, 1, 1], 'fmt': 0, 'words': [0, 0, 0], 'scale': 1.0, 'name': 'uid_20000_sub_uid_1_out_0'}
+
+== operations ==
+op0   65535  idx=65535 layer=65535 uid=-1    patches=0+1 -
+        patch type=1 off=0x14 src=8 idx=-1 orig=0x0 [0, 0, 0, 0, 0]
+op1   SH     idx=0   layer=0   uid=10000 patches=366+7 com.vivantecorp.extension.evis.pre_process_rgb_copy_U8toU8
+        patch type=0 off=0x614 src=0 idx=-1 orig=0x0 [0, 0, 0, 0, 0]
+        patch type=0 off=0x1c src=1 idx=0 orig=0x0 [0, 0, 0, 0, 0]
+        patch type=0 off=0x4c src=8 idx=-1 orig=0xaf00 [0, 0, 0, 0, 0]
+        patch type=0 off=0x7c src=6 idx=0 orig=0x0 [0, 0, 0, 0, 0]
+        patch type=0 off=0x80 src=6 idx=1 orig=0x0 [0, 0, 0, 0, 0]
+        patch type=0 off=0x84 src=6 idx=2 orig=0x0 [0, 0, 0, 0, 0]
+        patch type=0 off=0x88 src=6 idx=3 orig=0x0 [0, 0, 0, 0, 0]
+op2   NN     idx=0   layer=1   uid=100   patches=1+5 ConvolutionReluPoolingLayer2
+        in 224x224x3 k=3x3 out 224x224x32 pool=0/1 relu=0 dw=0 kpc=6 off=(15,15) coefzp=0 outzp=0 borderc=114 scale~4.74808e-05 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xaf00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x2fb00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=3 idx=-1 orig=0x0 [0, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+op3   NN     idx=1   layer=2   uid=98    patches=6+4 ConvolutionReluPoolingLayer2
+        in 112x112x1 k=3x3 out 112x112x32 pool=0/1 relu=0 dw=1 kpc=3 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.00465522 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=3 idx=-1 orig=0x0 [0, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=3 idx=-1 orig=0xeee00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=1 orig=0x0 [1, 0, 0, 0, 0]
+op4   NN     idx=2   layer=3   uid=96    patches=10+4 ConvolutionReluPoolingLayer2
+        in 112x112x32 k=1x1 out 112x112x16 pool=0/1 relu=0 dw=0 kpc=3 off=(0,0) coefzp=0 outzp=125 borderc=0 scale~0.00228504 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=3 idx=-1 orig=0xeee00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=3 idx=-1 orig=0x0 [0, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=2 orig=0x0 [1, 0, 0, 0, 0]
+op5   NN     idx=3   layer=4   uid=94    patches=14+4 ConvolutionReluPoolingLayer2
+        in 112x112x16 k=1x1 out 112x112x96 pool=0/1 relu=0 dw=0 kpc=16 off=(0,0) coefzp=0 outzp=0 borderc=125 scale~0.00745029 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=3 idx=-1 orig=0x0 [0, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=3 idx=-1 orig=0x37200 [0, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=3 orig=0x0 [1, 0, 0, 0, 0]
+op6   NN     idx=4   layer=5   uid=90    patches=18+5 ConvolutionReluPoolingLayer2
+        in 112x112x1 k=3x3 out 112x112x96 pool=0/1 relu=0 dw=1 kpc=16 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.00394997 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=3 idx=-1 orig=0x37200 [0, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x54600 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=4 orig=0x0 [1, 0, 0, 0, 0]
+op7   NN     idx=5   layer=6   uid=86    patches=23+5 ConvolutionReluPoolingLayer2
+        in 64x49x96 k=1x1 out 64x49x24 pool=0/1 relu=0 dw=0 kpc=2 off=(0,0) coefzp=0 outzp=112 borderc=0 scale~0.00262268 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x54600 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=3 idx=-1 orig=0x0 [0, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=5 orig=0x0 [1, 0, 0, 0, 0]
+op8   NN     idx=6   layer=7   uid=95    patches=28+5 ConvolutionReluPoolingLayer2
+        in 64x49x24 k=1x1 out 64x49x144 pool=0/1 relu=0 dw=0 kpc=12 off=(0,0) coefzp=0 outzp=0 borderc=112 scale~0.0121759 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=3 idx=-1 orig=0x0 [0, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x79200 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=6 orig=0x0 [1, 0, 0, 0, 0]
+op9   NN     idx=7   layer=8   uid=91    patches=33+6 ConvolutionReluPoolingLayer2
+        in 56x56x1 k=3x3 out 56x56x144 pool=0/1 relu=0 dw=1 kpc=4 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.0114396 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x79200 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=3 idx=-1 orig=0x14ac0 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=3 idx=-1 orig=0x82ec0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=7 orig=0x0 [1, 0, 0, 0, 0]
+op10  NN     idx=8   layer=9   uid=85    patches=39+7 ConvolutionReluPoolingAddLayer
+        in 64x49x144 k=1x1 out 64x49x24 pool=0/1 relu=0 dw=0 kpc=4 off=(0,0) coefzp=0 outzp=122 borderc=0 scale~0.00137231 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x88 src=3 idx=-1 orig=0x0 [0, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=3 idx=-1 orig=0x14ac0 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=3 idx=-1 orig=0x82ec0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x1d400 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=8 orig=0x0 [1, 0, 0, 0, 0]
+op11  NN     idx=9   layer=10  uid=83    patches=46+6 ConvolutionReluPoolingLayer2
+        in 56x15x24 k=1x1 out 56x15x144 pool=0/1 relu=0 dw=0 kpc=5 off=(0,0) coefzp=0 outzp=0 borderc=122 scale~0.00770886 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x1d400 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x1d400 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x5a500 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=9 orig=0x0 [1, 0, 0, 0, 0]
+op12  NN     idx=10  layer=10  uid=83    patches=52+6 ConvolutionReluPoolingLayer2
+        in 56x15x24 k=1x1 out 56x15x144 pool=0/1 relu=0 dw=0 kpc=5 off=(0,0) coefzp=0 outzp=0 borderc=122 scale~0.00770886 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xb148 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x1d400 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x1d748 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x5a500 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=9 orig=0x0 [1, 0, 0, 0, 0]
+op13  NN     idx=11  layer=11  uid=77    patches=58+6 ConvolutionReluPoolingLayer2
+        in 56x30x1 k=3x3 out 56x30x144 pool=0/1 relu=0 dw=1 kpc=8 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.00259892 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x1d400 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x5a500 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x64700 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=10 orig=0x0 [1, 0, 0, 0, 0]
+op14  NN     idx=12  layer=10  uid=83    patches=64+6 ConvolutionReluPoolingLayer2
+        in 56x15x24 k=1x1 out 56x15x144 pool=0/1 relu=0 dw=0 kpc=5 off=(0,0) coefzp=0 outzp=0 borderc=122 scale~0.00770886 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xb490 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x1d400 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x1da90 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x5a500 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=9 orig=0x0 [1, 0, 0, 0, 0]
+op15  NN     idx=13  layer=10  uid=83    patches=70+6 ConvolutionReluPoolingLayer2
+        in 56x11x24 k=1x1 out 56x11x144 pool=0/1 relu=0 dw=0 kpc=5 off=(0,0) coefzp=0 outzp=0 borderc=122 scale~0.00770886 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xb7d8 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x1d400 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x1ddd8 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x5a500 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=9 orig=0x0 [1, 0, 0, 0, 0]
+op16  NN     idx=14  layer=11  uid=77    patches=76+6 ConvolutionReluPoolingLayer2
+        in 56x27x1 k=3x3 out 56x26x144 pool=0/1 relu=0 dw=1 kpc=8 off=(15,0) coefzp=0 outzp=0 borderc=0 scale~0.00259892 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x1da58 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x5a500 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x648a4 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=10 orig=0x0 [1, 0, 0, 0, 0]
+op17  NN     idx=15  layer=12  uid=71    patches=82+6 ConvolutionReluPoolingLayer2
+        in 16x49x144 k=1x1 out 16x49x32 pool=0/1 relu=0 dw=0 kpc=6 off=(0,0) coefzp=0 outzp=125 borderc=0 scale~0.00279384 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x64700 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x11000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=11 orig=0x0 [1, 0, 0, 0, 0]
+op18  NN     idx=16  layer=13  uid=84    patches=88+6 ConvolutionReluPoolingLayer2
+        in 16x49x32 k=1x1 out 16x49x192 pool=0/1 relu=0 dw=0 kpc=8 off=(0,0) coefzp=0 outzp=0 borderc=125 scale~0.00516846 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x11000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x5b400 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=12 orig=0x0 [1, 0, 0, 0, 0]
+op19  NN     idx=17  layer=14  uid=78    patches=94+6 ConvolutionReluPoolingLayer2
+        in 28x28x1 k=3x3 out 28x28x192 pool=0/1 relu=0 dw=1 kpc=4 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.00814647 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x5b400 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x11000 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x35c00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=13 orig=0x0 [1, 0, 0, 0, 0]
+op20  NN     idx=18  layer=15  uid=69    patches=100+8 ConvolutionReluPoolingAddLayer
+        in 16x49x192 k=1x1 out 16x49x32 pool=0/1 relu=0 dw=0 kpc=6 off=(0,0) coefzp=0 outzp=128 borderc=0 scale~0.00125079 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x88 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x8c src=8 idx=-1 orig=0x11000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x11000 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x35c00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x79e00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=14 orig=0x0 [1, 0, 0, 0, 0]
+op21  NN     idx=19  layer=16  uid=82    patches=108+6 ConvolutionReluPoolingLayer2
+        in 16x49x32 k=1x1 out 16x49x192 pool=0/1 relu=0 dw=0 kpc=8 off=(0,0) coefzp=0 outzp=0 borderc=128 scale~0.00318604 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x79e00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x2fa00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=15 orig=0x0 [1, 0, 0, 0, 0]
+op22  NN     idx=20  layer=17  uid=76    patches=114+6 ConvolutionReluPoolingLayer2
+        in 28x28x1 k=3x3 out 28x28x192 pool=0/1 relu=0 dw=1 kpc=4 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.0053821 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x2fa00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x55200 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x79e00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=16 orig=0x0 [1, 0, 0, 0, 0]
+op23  NN     idx=21  layer=18  uid=68    patches=120+8 ConvolutionReluPoolingAddLayer
+        in 16x49x192 k=1x1 out 16x49x32 pool=0/1 relu=0 dw=0 kpc=6 off=(0,0) coefzp=0 outzp=126 borderc=0 scale~0.00118267 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x88 src=8 idx=-1 orig=0x79e00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x8c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x55200 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x79e00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x11000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=17 orig=0x0 [1, 0, 0, 0, 0]
+op24  NN     idx=22  layer=19  uid=67    patches=128+6 ConvolutionReluPoolingLayer2
+        in 16x49x32 k=1x1 out 16x49x192 pool=0/1 relu=0 dw=0 kpc=8 off=(0,0) coefzp=0 outzp=0 borderc=126 scale~0.00591745 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x11000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x5b400 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=18 orig=0x0 [1, 0, 0, 0, 0]
+op25  NN     idx=23  layer=20  uid=59    patches=134+6 ConvolutionReluPoolingLayer2
+        in 28x28x1 k=3x3 out 28x28x192 pool=0/1 relu=0 dw=1 kpc=8 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.0019838 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x5b400 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x14100 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=19 orig=0x0 [1, 0, 0, 0, 0]
+op26  NN     idx=24  layer=21  uid=51    patches=140+6 ConvolutionReluPoolingLayer2
+        in 98x2x192 k=1x1 out 98x2x64 pool=0/1 relu=0 dw=0 kpc=6 off=(0,0) coefzp=0 outzp=131 borderc=0 scale~0.00183429 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x14100 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x7cf00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=20 orig=0x0 [1, 0, 0, 0, 0]
+op27  NN     idx=25  layer=22  uid=66    patches=146+6 ConvolutionReluPoolingLayer2
+        in 98x2x64 k=1x1 out 98x2x384 pool=0/1 relu=0 dw=0 kpc=8 off=(0,0) coefzp=0 outzp=0 borderc=131 scale~0.00206205 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x7cf00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x1d400 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=21 orig=0x0 [1, 0, 0, 0, 0]
+op28  NN     idx=26  layer=23  uid=60    patches=152+6 ConvolutionReluPoolingLayer2
+        in 14x14x1 k=3x3 out 14x14x384 pool=0/1 relu=0 dw=1 kpc=8 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.0161454 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x1d400 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x6a900 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x7cf00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=22 orig=0x0 [1, 0, 0, 0, 0]
+op29  NN     idx=27  layer=24  uid=48    patches=158+8 ConvolutionReluPoolingAddLayer
+        in 98x2x384 k=1x1 out 98x2x64 pool=0/1 relu=0 dw=0 kpc=6 off=(0,0) coefzp=0 outzp=127 borderc=0 scale~0.000618245 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x88 src=8 idx=-1 orig=0x7cf00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x8c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x6a900 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x7cf00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0xdf00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=23 orig=0x0 [1, 0, 0, 0, 0]
+op30  NN     idx=28  layer=25  uid=65    patches=166+6 ConvolutionReluPoolingLayer2
+        in 98x2x64 k=1x1 out 98x2x384 pool=0/1 relu=0 dw=0 kpc=8 off=(0,0) coefzp=0 outzp=0 borderc=127 scale~0.0046796 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0xdf00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x6da00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=24 orig=0x0 [1, 0, 0, 0, 0]
+op31  NN     idx=29  layer=26  uid=57    patches=172+6 ConvolutionReluPoolingLayer2
+        in 14x14x1 k=3x3 out 14x14x384 pool=0/1 relu=0 dw=1 kpc=8 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.00682646 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x6da00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xdf00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x20500 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=25 orig=0x0 [1, 0, 0, 0, 0]
+op32  NN     idx=30  layer=27  uid=46    patches=178+8 ConvolutionReluPoolingAddLayer
+        in 98x2x384 k=1x1 out 98x2x64 pool=0/1 relu=0 dw=0 kpc=6 off=(0,0) coefzp=0 outzp=135 borderc=0 scale~0.00070774 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x88 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x8c src=8 idx=-1 orig=0xdf00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xdf00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x20500 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x7cf00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=26 orig=0x0 [1, 0, 0, 0, 0]
+op33  NN     idx=31  layer=28  uid=62    patches=186+6 ConvolutionReluPoolingLayer2
+        in 98x2x64 k=1x1 out 98x2x384 pool=0/1 relu=0 dw=0 kpc=8 off=(0,0) coefzp=0 outzp=0 borderc=135 scale~7.08399e-05 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x7cf00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x1d400 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=27 orig=0x0 [1, 0, 0, 0, 0]
+op34  NN     idx=32  layer=29  uid=54    patches=192+6 ConvolutionReluPoolingLayer2
+        in 14x14x1 k=3x3 out 14x14x384 pool=0/1 relu=0 dw=1 kpc=8 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.000559496 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x1d400 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x6a900 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x7cf00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=28 orig=0x0 [1, 0, 0, 0, 0]
+op35  NN     idx=33  layer=30  uid=45    patches=198+8 ConvolutionReluPoolingAddLayer
+        in 98x2x384 k=1x1 out 98x2x64 pool=0/1 relu=0 dw=0 kpc=6 off=(0,0) coefzp=0 outzp=141 borderc=0 scale~0.00136223 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x88 src=8 idx=-1 orig=0x7cf00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x8c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x6a900 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x7cf00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0xdf00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=29 orig=0x0 [1, 0, 0, 0, 0]
+op36  NN     idx=34  layer=31  uid=43    patches=206+6 ConvolutionReluPoolingLayer2
+        in 98x2x64 k=1x1 out 98x2x384 pool=0/1 relu=0 dw=0 kpc=8 off=(0,0) coefzp=0 outzp=0 borderc=141 scale~0.00246071 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0xdf00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x6da00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=30 orig=0x0 [1, 0, 0, 0, 0]
+op37  NN     idx=35  layer=32  uid=37    patches=212+6 ConvolutionReluPoolingLayer2
+        in 14x14x1 k=3x3 out 14x14x384 pool=0/1 relu=0 dw=1 kpc=8 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.0044889 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x6da00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x1d400 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=31 orig=0x0 [1, 0, 0, 0, 0]
+op38  NN     idx=36  layer=33  uid=31    patches=218+6 ConvolutionReluPoolingLayer2
+        in 98x2x384 k=1x1 out 98x2x96 pool=0/1 relu=0 dw=0 kpc=8 off=(0,0) coefzp=0 outzp=125 borderc=0 scale~0.00123675 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x1d400 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x7b600 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=32 orig=0x0 [1, 0, 0, 0, 0]
+op39  NN     idx=37  layer=34  uid=44    patches=224+6 ConvolutionReluPoolingLayer2
+        in 98x2x96 k=1x1 out 98x2x576 pool=0/1 relu=0 dw=0 kpc=8 off=(0,0) coefzp=0 outzp=0 borderc=125 scale~0.0019363 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x7b600 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x26700 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=33 orig=0x0 [1, 0, 0, 0, 0]
+op40  NN     idx=38  layer=35  uid=38    patches=230+6 ConvolutionReluPoolingLayer2
+        in 14x14x1 k=3x3 out 14x14x576 pool=0/1 relu=0 dw=1 kpc=8 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.00480625 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x26700 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x5fd00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x7b600 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=34 orig=0x0 [1, 0, 0, 0, 0]
+op41  NN     idx=39  layer=36  uid=29    patches=236+8 ConvolutionReluPoolingAddLayer
+        in 98x2x576 k=1x1 out 98x2x96 pool=0/1 relu=0 dw=0 kpc=8 off=(0,0) coefzp=0 outzp=130 borderc=0 scale~0.00134195 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x88 src=8 idx=-1 orig=0x7b600 [0, 0, 0, 0, 0]
+        patch type=1 off=0x8c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x5fd00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x7b600 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0xf800 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=35 orig=0x0 [1, 0, 0, 0, 0]
+op42  NN     idx=40  layer=37  uid=42    patches=244+6 ConvolutionReluPoolingLayer2
+        in 98x2x96 k=1x1 out 98x2x576 pool=0/1 relu=0 dw=0 kpc=8 off=(0,0) coefzp=0 outzp=0 borderc=130 scale~0.00216739 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0xf800 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x64700 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=36 orig=0x0 [1, 0, 0, 0, 0]
+op43  NN     idx=41  layer=38  uid=36    patches=250+6 ConvolutionReluPoolingLayer2
+        in 14x14x1 k=3x3 out 14x14x576 pool=0/1 relu=0 dw=1 kpc=8 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.0027152 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x64700 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xf800 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x2b100 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=37 orig=0x0 [1, 0, 0, 0, 0]
+op44  NN     idx=42  layer=39  uid=28    patches=256+8 ConvolutionReluPoolingAddLayer
+        in 98x2x576 k=1x1 out 98x2x96 pool=0/1 relu=0 dw=0 kpc=8 off=(0,0) coefzp=0 outzp=139 borderc=0 scale~0.00108747 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x88 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x8c src=8 idx=-1 orig=0xf800 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xf800 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x2b100 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x7b600 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=38 orig=0x0 [1, 0, 0, 0, 0]
+op45  NN     idx=43  layer=40  uid=26    patches=264+6 ConvolutionReluPoolingLayer2
+        in 98x2x96 k=1x1 out 98x2x576 pool=0/1 relu=0 dw=0 kpc=8 off=(0,0) coefzp=0 outzp=0 borderc=139 scale~0.00138888 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x7b600 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x26700 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=39 orig=0x0 [1, 0, 0, 0, 0]
+op46  NN     idx=44  layer=41  uid=20    patches=270+6 ConvolutionReluPoolingLayer2
+        in 14x14x1 k=3x3 out 14x14x576 pool=0/1 relu=0 dw=1 kpc=20 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.0018795 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x26700 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x79100 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=40 orig=0x0 [1, 0, 0, 0, 0]
+op47  NN     idx=45  layer=42  uid=14    patches=276+6 ConvolutionReluPoolingLayer2
+        in 49x1x576 k=1x1 out 49x1x160 pool=0/1 relu=0 dw=0 kpc=14 off=(0,0) coefzp=0 outzp=138 borderc=0 scale~0.00194011 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x79100 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0xcd00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=41 orig=0x0 [1, 0, 0, 0, 0]
+op48  NN     idx=46  layer=43  uid=27    patches=282+6 ConvolutionReluPoolingLayer2
+        in 49x1x160 k=1x1 out 49x1x960 pool=0/1 relu=0 dw=0 kpc=20 off=(0,0) coefzp=0 outzp=0 borderc=138 scale~0.00174969 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0xcd00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x74800 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=42 orig=0x0 [1, 0, 0, 0, 0]
+op49  NN     idx=47  layer=44  uid=21    patches=288+6 ConvolutionReluPoolingLayer2
+        in 7x7x1 k=3x3 out 7x7x960 pool=0/1 relu=0 dw=1 kpc=16 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.0139051 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x74800 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xcd00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x18500 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=43 orig=0x0 [1, 0, 0, 0, 0]
+op50  NN     idx=48  layer=45  uid=12    patches=294+8 ConvolutionReluPoolingAddLayer
+        in 49x1x960 k=1x1 out 49x1x160 pool=0/1 relu=0 dw=0 kpc=14 off=(0,0) coefzp=0 outzp=144 borderc=0 scale~0.00139744 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x88 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x8c src=8 idx=-1 orig=0xcd00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xcd00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x18500 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x7e100 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=44 orig=0x0 [1, 0, 0, 0, 0]
+op51  NN     idx=49  layer=46  uid=25    patches=302+6 ConvolutionReluPoolingLayer2
+        in 49x1x160 k=1x1 out 49x1x960 pool=0/1 relu=0 dw=0 kpc=20 off=(0,0) coefzp=0 outzp=0 borderc=144 scale~0.000803639 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x7e100 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x16600 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=45 orig=0x0 [1, 0, 0, 0, 0]
+op52  NN     idx=50  layer=47  uid=19    patches=308+6 ConvolutionReluPoolingLayer2
+        in 7x7x1 k=3x3 out 7x7x960 pool=0/1 relu=0 dw=1 kpc=16 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.0119231 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x16600 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x72900 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x7e100 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=46 orig=0x0 [1, 0, 0, 0, 0]
+op53  NN     idx=51  layer=48  uid=11    patches=314+8 ConvolutionReluPoolingAddLayer
+        in 49x1x960 k=1x1 out 49x1x160 pool=0/1 relu=0 dw=0 kpc=14 off=(0,0) coefzp=0 outzp=121 borderc=0 scale~0.00174856 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x88 src=8 idx=-1 orig=0x7e100 [0, 0, 0, 0, 0]
+        patch type=1 off=0x8c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x72900 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x7e100 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0xcd00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=47 orig=0x0 [1, 0, 0, 0, 0]
+op54  NN     idx=52  layer=49  uid=10    patches=322+6 ConvolutionReluPoolingLayer2
+        in 49x1x160 k=1x1 out 49x1x960 pool=0/1 relu=0 dw=0 kpc=20 off=(0,0) coefzp=0 outzp=0 borderc=121 scale~0.00112503 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0xcd00 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x74800 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=48 orig=0x0 [1, 0, 0, 0, 0]
+op55  NN     idx=53  layer=50  uid=8     patches=328+6 ConvolutionReluPoolingLayer2
+        in 7x7x1 k=3x3 out 7x7x960 pool=0/1 relu=0 dw=1 kpc=16 off=(15,15) coefzp=0 outzp=0 borderc=0 scale~0.0101301 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x74800 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x16600 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=49 orig=0x0 [1, 0, 0, 0, 0]
+op56  NN     idx=54  layer=51  uid=6     patches=334+6 ConvolutionReluPoolingLayer2
+        in 49x1x960 k=1x1 out 49x1x320 pool=0/1 relu=0 dw=0 kpc=18 off=(0,0) coefzp=0 outzp=140 borderc=0 scale~0.00155564 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x16600 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x7c200 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=50 orig=0x0 [1, 0, 0, 0, 0]
+op57  NN     idx=55  layer=52  uid=5     patches=340+6 ConvolutionReluPoolingLayer2
+        in 49x1x320 k=1x1 out 49x1x1280 pool=0/1 relu=0 dw=0 kpc=20 off=(0,0) coefzp=0 outzp=0 borderc=140 scale~0.00327288 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x7c200 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x1a300 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=51 orig=0x0 [1, 0, 0, 0, 0]
+op58  NN     idx=56  layer=53  uid=3     patches=346+6 ConvolutionReluPoolingLayer2
+        in 7x7x1 k=7x7 out 1x1x1280 pool=0/1 relu=0 dw=1 kpc=20 off=(0,0) coefzp=0 outzp=0 borderc=0 scale~0.000126294 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x1a300 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0x7fb00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=52 orig=0x0 [1, 0, 0, 0, 0]
+op59  NN     idx=57  layer=54  uid=1     patches=352+6 FullyConnectedReluLayer
+        in 1x1x1280 k=1x1 out 1x1x1000 pool=0/1 relu=0 dw=0 kpc=21 off=(0,0) coefzp=0 outzp=86 borderc=0 scale~0.000143457 ext0=00000000
+        patch type=0 off=0xc src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x18 src=8 idx=-1 orig=0x7fb00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x54 src=8 idx=-1 orig=0x80000 [1, 0, 0, 0, 0]
+        patch type=1 off=0x1c src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x4c src=8 idx=-1 orig=0xb200 [1, 0, 0, 0, 0]
+        patch type=1 off=0x14 src=5 idx=53 orig=0x0 [1, 0, 0, 0, 0]
+op60  TP     idx=0   layer=55  uid=20000 patches=358+4 TensorCopy
+        patch type=0 off=0x1c src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x28 src=8 idx=-1 orig=0xae00 [0, 0, 0, 0, 0]
+        patch type=1 off=0x68 src=8 idx=-1 orig=0xb200 [1, 0, 0, 0, 0]
+        patch type=1 off=0x34 src=2 idx=0 orig=0x0 [0, 0, 0, 0, 0]
+op61  TP     idx=1   layer=55  uid=20000 patches=362+4 TensorCopy
+        patch type=0 off=0x1c src=0 idx=0 orig=0x0 [1, 0, 0, 0, 0]
+        patch type=1 off=0x28 src=8 idx=-1 orig=0xaff4 [0, 0, 0, 0, 0]
+        patch type=1 off=0x68 src=8 idx=-1 orig=0xb200 [1, 0, 0, 0, 0]
+        patch type=1 off=0x34 src=2 idx=0 orig=0x7d0 [0, 0, 0, 0, 0]
+
+op type counts: {'65535': 1, 'SH': 1, 'NN': 58, 'TP': 2}
+lcd_table entries: 54  lcd @0x8700
