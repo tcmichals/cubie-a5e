@@ -112,6 +112,26 @@ This section is the detailed plan: rules, facts, exit criteria and the step chec
 | Mainline CSI ↔ ISP link | `sun6i-csi` already supports an ISP on a DT graph port (`SUN6I_CSI_PORT_ISP`, `sun6i_csi_isp_detect()`); the ISP then owns the media device. That is the V3s model (ISP with its own output DMA); the A733 ISP has none (ISP → VIPP → CSI DMA, §5.4 0.5/0.9), so this port model does not fit as is | `drivers/media/platform/sunxi/sun6i-csi/sun6i_csi.c:40-63,336-346` |
 | Mainline reference | `drivers/staging/media/sunxi/sun6i-isp` (V3s ISP, ~2,400 lines): driver structure only, different hardware, no statistics node | `linux-cubie` |
 
+### 5.2a Reference documents: where each camera fact comes from (2026-12-09)
+
+Text copies of the PDFs are in `~/projects/cubie/tina-source/manuals-text/` (made with `pdftotext -layout`), so they can be searched and cited by line. The PDFs are in `tina-source/docs/` (the Allwinner AIOT Linux SDK documents).
+
+| Source | What it covers | What it does not cover | Path |
+| :--- | :--- | :--- | :--- |
+| **A733 User Manual V1.00 (TRM)** | Chapter 16.1 **CSIC** (~250 pages, line 43568): block diagram, clocks, input timing, FIFO distribution, pixel formats, programming guidelines (async bridge, CSI/DRAM frequency scaling, clock setup, interrupt coalescing and hardware timestamps, timestamp restoration, **exception handling** 16.1.6.6, BK buffer-address self-refresh mode), full register lists for **CSIC_CCU, CSIC_TOP, CSIC_PHY (MIPI D-PHY), CSI_PARSER, CSIC_DMA**. ISP only as: memory map (`0x05900000`, 4 MB), `ISP_CLK_REG` 0x1860, IOMMU master list, IRQ numbers (CSI_ISP0-3, CSI_DMA*, CSI_VIPP*). VE encoder: feature list only (14.1) | **No ISP register chapter.** No VE register chapter | `manuals-text/A733_User_Manual_V1.00.txt`; PDF `docs/A733/Hardware硬件类文档/芯片手册/A733_User Manual_V1.00.pdf` |
+| **T527 User Manual V0.94 (TRM)** | Chapter 7.1 CSIC (line 46585), same structure as the A733 one; `ISP_CLK_REG` 0x0C20 | No ISP register chapter | `manuals-text/T527_User_Manual_V0.94.txt` |
+| A733 Datasheet V0.93 / V1.01 | ISP and MIPI CSI feature limits (§3.3.1, §3.7.1), see §5.3a | Registers | `vendor-a733-reference/A733_Datasheet_V0.93.txt`; V1.01 PDF in `tina-source/docs/A733/` |
+| **Allwinner Linux ISP developer guide** (zh, 2025-10-28) | ISP features and performance limits (§2.1-2.2), **online/offline modes** (§2.3), ISP server and 3A library structure (§3.1), AE/AWB/AF interfaces and data types, **3A statistics** (§3.8), large-resolution stitching mode (§3.9), ISP debug logs (§4), IQ parameter versions, OTP (§5) | Register addresses | `manuals-text/AW_Linux_ISP_Guide_zh.txt` |
+| **Allwinner Linux MIPI CSI (VIN) developer guide** (zh) | VIN driver framework and pipeline (§2.2), specification and ISP performance limits (§2.3-2.4), **DTS configuration of clocks, parser, TDM, ISP, VIPP, sensor** (§3.2), data paths for single and multi-camera MIPI/DVP (§5), **multi-camera sync/async** (§6), debug checklist incl. **MIPI settle_time** (§7.3.4), **deskew** (§7.3.5), CSI clock readout (§7.3.9) | Register details | `manuals-text/AW_Linux_MIPI_CSI_Guide_zh.txt` |
+| Allwinner AIOT Linux Camera guide (zh) | Vendor userspace camera flow | — | `manuals-text/AW_AIOT_Linux_Camera_Guide_zh.txt` |
+| Tina Linux multimedia encoding guide (zh) | Vendor encoder usage (VE) | Registers | `manuals-text/Tina_Multimedia_Encode_Guide_zh.txt` |
+| T527 multimedia codec benchmark | Vendor encode/decode performance numbers (target for our VE tests) | — | `manuals-text/T527_Codec_Benchmark.txt` |
+| **Radxa A733 kernel (vendor BSP)** | The **only source for ISP 600 registers**, load-buffer and statistics layout, TDM200, VIPP, vendor call sequence (§5.4) | — | `~/projects/cubie/old-kernels/linux-a733` (`radxa-pkg/linux-a733`), `bsp/drivers/vin/` |
+| Radxa userspace ISP (`allwinner-isp6xx`) | Tuning parameter → load-buffer mapping, per-sensor tuning tables (§5.6); licence unchecked: reference only | — | `~/projects/cubie/downloads/allwinner-isp6xx/src` |
+| T527 RTOS VIN/ISP source | ISP 601 headers (T527), §6 | — | `tina-source/rtos-hal/hal/source/vin/` |
+
+Order of trust (rule §5.1.2): silicon readback, then the TRM, then the vendor kernel source, then the vendor guides, then forum reports. Reviews and audits that use these: `logs/camera-audit-20261208`, `logs/camera-driver-compare-20261209` (mainline drivers), `logs/camera-isp-deep-review-20261209` (vendor BSP), `logs/camera-trm-audit-20261209` (TRM and vendor guides).
+
 ### 5.3 Phases and steps
 
 Tick steps here as they are done. This checklist is the source; the TODO.md entry is a summary made from it (**Done / Now / Next / Not now** plus one box per phase). Update that summary whenever camera work stops for something else, and tick a phase there only when its exit test passes on the board. Vendor paths are under `linux-a733/bsp/drivers/vin/`.
