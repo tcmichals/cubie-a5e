@@ -108,10 +108,22 @@ class Target:
         if self.dry_run:
             print("[dry-run]", " ".join(shlex.quote(a) for a in argv), "<", local)
             return
+        import lzma
         with open(local, "rb") as f:
             data = f.read()
-        p = subprocess.run(argv, input=data, capture_output=True, timeout=600)
         want = hashlib.md5(data).hexdigest()
+        rc0 = subprocess.run(["ssh", "-p", self.port] + self.ssh_opts + [self.dest, f"md5sum {q} 2>/dev/null"],
+                             capture_output=True, timeout=60)
+        if rc0.returncode == 0 and rc0.stdout.decode(errors="replace").split()[:1] == [want]:
+            return                                   # already on the board
+        if len(data) > 65536:
+            # Large files go xz-compressed (~10x less Wi-Fi traffic): heavy SSH
+            # transfers crashed the A7Z's aic8800 Wi-Fi driver (2026-12-08/09).
+            argv = argv[:-1] + [f"unxz > {q} && md5sum {q}"]
+            data_to_send = lzma.compress(data, preset=6)
+        else:
+            data_to_send = data
+        p = subprocess.run(argv, input=data_to_send, capture_output=True, timeout=600)
         got = p.stdout.decode(errors="replace").split()[:1]
         if p.returncode != 0 or got != [want]:
             raise RuntimeError(f"push {local} -> {remote} failed: rc={p.returncode} md5={got} want={want} "

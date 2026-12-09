@@ -1,0 +1,212 @@
+{
+  "_comment": [
+    "Camera test matrix for testing/camera_sweep.py (Phase 1 of logs/camera-audit-20261208/REPORT.md section 5).",
+    "boards: one profile per board. Cameras are found BY ENTITY NAME, never by /dev/videoN: the media device whose 'bus info' is media_bus_info (platform:<CSI node>), a sensor entity matching sensor_regex in it, and the capture entity 'sun6i-csi-capture' in the same graph.",
+    "Sources (read 2026-12-09): overlays project-cubie-a5e/dts-overlay/allwinner/cubie-a7a-ov5647.dtso (OV5647 i2c3 0x36, 2 lanes, mipi1 -> csi@5800800) and cubie-a7z-imx214.dtso (IMX214 i2c3 0x10 -> mipi1 -> csi@5800800 = CSI-R; IMX214 i2c4 0x10 -> mipi0 -> csi1@5831000 = CSI-L; 4 lanes, 600 MHz link); linux-cubie a7a_remoteproc_camera_usb sun60i-a733.dtsi (csi -> isp port@0, csi1 -> isp channel@1; TDM reg 0x05908000), sun60i-a733-cubie-a7a.dts / -a7z.dts (model strings, enabled nodes).",
+    "Entity names from the drivers: sun6i_csi_capture.c 'sun6i-csi-capture', sun6i_csi_bridge.c 'sun6i-csi-bridge', sun6i_mipi_csi2.h 'sun6i-mipi-csi2', sun60i_isp.c subdev 'sun60i-isp' (ch0) / 'sun60i-isp-ch1', meta nodes 'sun60i-isp-params'/'sun60i-isp-stats' (ch0) and 'sun60i-isp1-params'/'sun60i-isp1-stats' (ch1). Media bus info = platform:<dev_name> (media_device_init).",
+    "RAW vs NV12: the capture node format decides (sun6i_csi_bridge.c use_isp when the capture pixelformat is NV12); the sensor and bridge pads stay Bayer. RAW10 bypasses the ISP and TDM, so only NV12 entries expect a 'TDM chN stop:' line (sun60i_isp.c sun60i_isp_tdm_rx_stop).",
+    "fps targets: OV5647 1080p 30.00 fps (CUBIE_A7A_DEBUG_LOG.md Milestone 19, vts 0x487 with the 24 MHz module crystal; logs/a7a-test-20261111/RESULTS.md); IMX214 4-lane 1080p 48.65 fps RAW10 and NV12 (TODO.md A7Z entries, CUBIE_A7A_DEBUG_LOG.md section 17). These are recorded text results, not archived raw logs: the first sweep run is the first archived evidence.",
+    "Bayer order: OV5647 SGBRG10 (GB10) as captured in Milestone 19; IMX214 SRGGB10 (RG10), the imx214.c default code with no flip.",
+    "ISP version: 0x00602100 read on silicon 2026-11-15 (CAMERA_V4L2_GUIDE.md section 5.4 ISP_VER_CFG row); the driver prints 'Allwinner Hardware ISP version: 0x%08x' at probe.",
+    "status: 'active' entries run; 'not-yet' entries are placeholders for later phases (phase 2 sensor test patterns, phase 3 ISP per-block and statistics) and are listed in the report, never counted as PASS.",
+    "a5e: blocked by the owner 2026-12-09 (T527 camera/ISP waits for the v4 remoteproc release); the sweep reports INCOMPLETE with that reason."
+  ],
+  "defaults": {
+    "frames": 300,
+    "buffers": 4,
+    "timeout_ms": 2000,
+    "skip_intervals": 0,
+    "fps_tolerance_pct": 3.0,
+    "max_interval_outliers": 0,
+    "tdm_rx_isp_slack": 2
+  },
+  "boards": {
+    "a7a": {
+      "status": "active",
+      "soc": "a733",
+      "dt_model_regex": "Cubie A7A",
+      "isp_version": "0x00602100",
+      "cameras": {
+        "csi_r": {
+          "sensor_regex": "^ov5647 \\d+-0036$",
+          "media_bus_info": "platform:5800800.csi",
+          "capture_entity": "sun6i-csi-capture",
+          "bridge_entity": "sun6i-csi-bridge",
+          "csi2_entity": "sun6i-mipi-csi2",
+          "isp_entity": "sun60i-isp",
+          "isp_channel": 0,
+          "isp_meta_entities": ["sun60i-isp-params", "sun60i-isp-stats"],
+          "lanes": 2,
+          "source": "cubie-a7a-ov5647.dtso: i2c3 0x36, data-lanes <1 2>, mipi1_in"
+        }
+      }
+    },
+    "a7z": {
+      "status": "active",
+      "soc": "a733",
+      "dt_model_regex": "Cubie A7Z",
+      "isp_version": "0x00602100",
+      "cameras": {
+        "csi_r": {
+          "sensor_regex": "^imx214 \\d+-0010$",
+          "media_bus_info": "platform:5800800.csi",
+          "capture_entity": "sun6i-csi-capture",
+          "bridge_entity": "sun6i-csi-bridge",
+          "csi2_entity": "sun6i-mipi-csi2",
+          "isp_entity": "sun60i-isp",
+          "isp_channel": 0,
+          "isp_meta_entities": ["sun60i-isp-params", "sun60i-isp-stats"],
+          "lanes": 4,
+          "source": "cubie-a7z-imx214.dtso fragment@3/@4: i2c3 0x10, data-lanes <1 2 3 4>, 600 MHz, mipi1 -> csi@5800800 -> isp port@0"
+        },
+        "csi_l": {
+          "sensor_regex": "^imx214 \\d+-0010$",
+          "media_bus_info": "platform:5831000.csi",
+          "capture_entity": "sun6i-csi-capture",
+          "bridge_entity": "sun6i-csi-bridge",
+          "csi2_entity": "sun6i-mipi-csi2",
+          "isp_entity": "sun60i-isp-ch1",
+          "isp_channel": 1,
+          "isp_meta_entities": ["sun60i-isp1-params", "sun60i-isp1-stats"],
+          "lanes": 4,
+          "source": "cubie-a7z-imx214.dtso fragment@5/@6: i2c4 0x10, data-lanes <1 2 3 4>, 600 MHz, mipi0 -> csi1@5831000 -> isp channel@1"
+        }
+      }
+    },
+    "a5e": {
+      "status": "blocked",
+      "soc": "t527",
+      "dt_model_regex": "Cubie A5E",
+      "blocked_reason": "owner 2026-12-09: T527 camera/ISP work waits for the v4 remoteproc release (cubie-linux-7.1 has no camera DT nodes, D-PHY driver or sun60i-isp; camera audit 2026-12-08 section 1.2)",
+      "cameras": {}
+    }
+  },
+  "captures": [
+    {
+      "name": "a7a_ov5647_raw10_1080p",
+      "boards": ["a7a"], "camera": "csi_r", "status": "active", "phase": 1,
+      "fourcc": "GB10", "width": 1920, "height": 1080, "fps_target": 30.0,
+      "expect_tdm": false,
+      "media_ctl": [
+        "-V \"{sensor}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]",
+        "-V \"{csi2}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]",
+        "-V \"{bridge}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]"
+      ]
+    },
+    {
+      "name": "a7a_ov5647_isp_nv12_1080p",
+      "boards": ["a7a"], "camera": "csi_r", "status": "active", "phase": 1,
+      "fourcc": "NV12", "width": 1920, "height": 1080, "fps_target": 30.0,
+      "expect_tdm": true,
+      "media_ctl": [
+        "-V \"{sensor}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]",
+        "-V \"{csi2}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]",
+        "-V \"{bridge}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]"
+      ]
+    },
+    {
+      "name": "a7z_csi_r_raw10_1080p",
+      "boards": ["a7z"], "camera": "csi_r", "status": "active", "phase": 1,
+      "fourcc": "RG10", "width": 1920, "height": 1080, "fps_target": 48.65,
+      "expect_tdm": false,
+      "media_ctl": [
+        "-V \"{sensor}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
+        "-V \"{csi2}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
+        "-V \"{bridge}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]"
+      ]
+    },
+    {
+      "name": "a7z_csi_r_isp_nv12_1080p",
+      "boards": ["a7z"], "camera": "csi_r", "status": "active", "phase": 1,
+      "fourcc": "NV12", "width": 1920, "height": 1080, "fps_target": 48.65,
+      "expect_tdm": true,
+      "media_ctl": [
+        "-V \"{sensor}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
+        "-V \"{csi2}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
+        "-V \"{bridge}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]"
+      ]
+    },
+    {
+      "name": "a7z_csi_l_raw10_1080p",
+      "boards": ["a7z"], "camera": "csi_l", "status": "active", "phase": 1,
+      "fourcc": "RG10", "width": 1920, "height": 1080, "fps_target": 48.65,
+      "expect_tdm": false,
+      "media_ctl": [
+        "-V \"{sensor}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
+        "-V \"{csi2}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
+        "-V \"{bridge}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]"
+      ]
+    },
+    {
+      "name": "a7z_csi_l_isp_nv12_1080p",
+      "boards": ["a7z"], "camera": "csi_l", "status": "active", "phase": 1,
+      "fourcc": "NV12", "width": 1920, "height": 1080, "fps_target": 48.65,
+      "expect_tdm": true,
+      "media_ctl": [
+        "-V \"{sensor}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
+        "-V \"{csi2}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
+        "-V \"{bridge}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]"
+      ]
+    },
+    {
+      "name": "a7z_csi_r_testpattern_colorbars_raw10",
+      "boards": ["a7z"], "camera": "csi_r", "status": "not-yet", "phase": 2,
+      "note": "IMX214 V4L2_CID_TEST_PATTERN colour bars (imx214.c imx214_test_pattern_menu), RAW10, bit-exact host compare with first bad pixel"
+    },
+    {
+      "name": "a7z_csi_r_testpattern_pn9_raw10",
+      "boards": ["a7z"], "camera": "csi_r", "status": "not-yet", "phase": 2,
+      "note": "IMX214 PN9 pattern: link integrity, bit-exact compare"
+    },
+    {
+      "name": "a7z_csi_l_testpattern_colorbars_raw10",
+      "boards": ["a7z"], "camera": "csi_l", "status": "not-yet", "phase": 2,
+      "note": "same as CSI-R on the second sensor"
+    },
+    {
+      "name": "a7a_ov5647_testpattern_colorbars_raw10",
+      "boards": ["a7a"], "camera": "csi_r", "status": "not-yet", "phase": 2,
+      "note": "OV5647 colour bars, bit-exact compare"
+    },
+    {
+      "name": "isp_wb_gain_r_x2",
+      "boards": ["a7a", "a7z"], "camera": "csi_r", "status": "not-yet", "phase": 3,
+      "note": "colour-bar input, SUN60I_ISP_MOD_WB R gain x2 via sun60i-isp-params (V4L2_META_FMT_SUN60I_ISP_PARAMS): R/G 1.8-2.2x within 2 frames"
+    },
+    {
+      "name": "isp_blc_ccm_gamma_toggle",
+      "boards": ["a7a", "a7z"], "camera": "csi_r", "status": "not-yet", "phase": 3,
+      "note": "toggle SUN60I_ISP_MOD_BLC / CCM / GAMMA one at a time and check the expected change"
+    },
+    {
+      "name": "isp_stats_frame_id_300",
+      "boards": ["a7a", "a7z"], "camera": "csi_r", "status": "not-yet", "phase": 3,
+      "note": "sun60i-isp-stats (V4L2_META_FMT_SUN60I_ISP_STAT) frame_id continuity over 300 frames; AE zone mean vs measured Y mean"
+    },
+    {
+      "name": "isp_ae_convergence",
+      "boards": ["a7a", "a7z"], "camera": "csi_r", "status": "not-yet", "phase": 3,
+      "note": "AE from min and max exposure on both channels: frames to +-10 %, overshoot, final error. AWB stays out until an AWB algorithm exists (owner decision)"
+    }
+  ],
+  "dual": [
+    {
+      "name": "a7z_dual_isp_nv12_1080p",
+      "boards": ["a7z"], "status": "active", "phase": 1,
+      "entries": ["a7z_csi_r_isp_nv12_1080p", "a7z_csi_l_isp_nv12_1080p"],
+      "frames": 300,
+      "note": "both IMX214 through TDM200 + ISP ch0/ch1 at once (debug log section 17.2: 100/100 each at 48.65 fps, text only)"
+    },
+    {
+      "name": "a7z_dual_raw10_1080p",
+      "boards": ["a7z"], "status": "active", "phase": 1,
+      "entries": ["a7z_csi_r_raw10_1080p", "a7z_csi_l_raw10_1080p"],
+      "frames": 300
+    }
+  ],
+  "leak": [
+    {"entry": "a7a_ov5647_isp_nv12_1080p", "boards": ["a7a"], "cycles": 20, "frames": 5},
+    {"entry": "a7z_csi_r_isp_nv12_1080p", "boards": ["a7z"], "cycles": 20, "frames": 5},
+    {"entry": "a7z_csi_l_raw10_1080p", "boards": ["a7z"], "cycles": 20, "frames": 5}
+  ]
+}
