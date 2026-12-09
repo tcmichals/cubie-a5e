@@ -315,6 +315,20 @@ dma-buf hand-off to the NPU and VE) is tested on its own and end to end, with me
 (for example PSNR/SSIM against a reference, frame integrity, drops, timing), a saved baseline and a
 regression gate, like the NPU bench. Tracked in TODO.md §6.
 
+## A733 ISP driver design (owner, 2026-12-09)
+
+Answers to the deep review (`logs/camera-isp-deep-review-20261209/REPORT.md` §6):
+1. Keep `allwinner,sun55i-a523-isp` in the binding and driver (not dropped).
+2. Offline TDM with 2 virtual channels and no ISP IOMMU is the recorded design.
+3. Stats move to dma-contig buffers with hardware SAVE_ADDR rotation; no IRQ memcpy.
+4. Drop the `sync_isp_clk` module parameter: the sync/async choice is fixed, with CLK_ISP's rate set in DT.
+5. Params across a stream restart: do what mainline ISPs do (rkisp1 `rkisp1_params_pre_configure`,
+   C3 `c3_isp_params_pre_cfg`, mali-c55). Each stream start writes known defaults, then applies the first
+   queued params buffer. Earlier user params are not kept (no vendor load_shadow).
+6. BLC: as in mainline (mali-c55 bypasses BLS at init; C3 enables BLC only from a params block; rkisp1
+   leaves BLS to userspace): off by default. Userspace (libcamera IPA, per-sensor tuning) sends the black
+   level in the params buffer. The bench and test apps send the sensor's value (vendor −64 @12-bit).
+
 ## Workflow
 
 ### Commit and push when work is done
