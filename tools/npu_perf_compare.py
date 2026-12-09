@@ -1134,6 +1134,8 @@ def parse_args(argv=None):
         default=None,
         help="Custom run label for JSON & comparison tables (auto-detected if omitted)",
     )
+    p.add_argument("--dump-outputs", default=None, metavar="DIR",
+                   help="write each workload's raw output tensors (<workload>.<backend>.<i>.bin) to DIR")
     p.add_argument("--pin-cpu", type=int, default=None,
                    help="Run on this CPU only (os.sched_setaffinity). On the A733 CPUs 0-5 are "
                         "Cortex-A55 and 6-7 Cortex-A76; unpinned timings vary by about 1.6x.")
@@ -1273,6 +1275,7 @@ def main(argv=None):
                     if ref_outputs is None:
                         ref_outputs = res["outputs"]
                         ref_types = res["output_types"]
+                    _dump_outputs(args, wl["name"], be_name, res["outputs"])
                     lat = summarize_latencies(res["latencies_ms"])
                     report["results"].append(
                         {
@@ -1328,6 +1331,7 @@ def main(argv=None):
                     warmup=args.warmup,
                     iters=args.iters,
                 )
+                _dump_outputs(args, wl["name"], "teflon", res["outputs"])
                 lat = summarize_latencies(res["latencies_ms"])
                 acc = (
                     compute_accuracy(ref_outputs, res["outputs"], ref_types or res["output_types"])
@@ -1387,6 +1391,15 @@ def main(argv=None):
 
     _emit_report(report, args)
     return 0
+
+
+def _dump_outputs(args, workload, backend, outputs):
+    if not getattr(args, "dump_outputs", None):
+        return
+    os.makedirs(args.dump_outputs, exist_ok=True)
+    for i, raw in enumerate(outputs):
+        with open(os.path.join(args.dump_outputs, f"{workload}.{backend}.{i}.bin"), "wb") as f:
+            f.write(raw)
 
 
 def _emit_report(report, args):
