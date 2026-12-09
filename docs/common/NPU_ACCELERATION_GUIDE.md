@@ -280,10 +280,10 @@ Probes include multi-op patterns from real models: `residual_conv_add` (conv out
 
 ### 7.1 Developer workflow: change Mesa, prove it, ship it
 
-1. **Edit** in the Mesa dev tree `~/projects/cubie/mesa-npu` (git, branch `npu`; tag `shipped-a7a-20261208` is the Mesa in the shipped A7A image). One commit per change, with the reason in the message. Never edit `bld.*/build/mesa3d-*`.
+1. **Edit** in the Mesa dev tree `~/projects/cubie/mesa-npu` (git, branch `npu`; tag `shipped-a7a-0010` is the Mesa from the A7A patches `0001`–`0010`). One commit per change, with the reason in the message. Never edit `bld.*/build/mesa3d-*`.
 2. **Build** `libteflon.so` for the board: `tools/mesa_npu_build.sh a7a` (cross build out of tree with Buildroot's toolchain and the same meson options; about 1 minute after the first build).
 3. **Prove** it on the board without installing it: `testing/npu_sweep.py --host <board> --teflon-lib <built libteflon.so> --baseline testing/baselines/a733.json`. The library is copied to `/tmp/npu-sweep/`; `/usr/lib/libteflon.so` is untouched. The target op must move (e.g. `add` CPU → NPU, verdict NEW), nothing may regress, and the report records the library md5 and the `mesa-npu` commit.
-4. **Ship**: `git format-patch shipped-a7a-20261208..npu` into `project-cubie-a5e/board/radxa/<board>/patches/packages/mesa3d/`, update the matrix expectations and the [mapping file](NPU_A733_T527_MAPPING.md) §3/§9, save the new baseline, commit.
+4. **Ship**: `git format-patch --start-number 11 shipped-a7a-0010..npu` into `project-cubie-a5e/board/radxa/<board>/patches/packages/mesa3d/`, update the matrix expectations and the [mapping file](NPU_A733_T527_MAPPING.md) §3/§9, save the new baseline, commit.
 
 ### 7.2 Debugging an NPU problem
 

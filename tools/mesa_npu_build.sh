@@ -6,8 +6,8 @@
 #   tools/mesa_npu_build.sh [a7a|a5e]          # default a7a
 #   -> ~/projects/cubie/mesa-npu-build-<board>/src/gallium/targets/teflon/libteflon.so
 #
-# Dev tree: ~/projects/cubie/mesa-npu (git, branch npu; tag shipped-a7a-20261208 =
-# the Mesa in the shipped A7A image: 26.1.7 + Buildroot patches + our 0001-0004).
+# Dev tree: ~/projects/cubie/mesa-npu (git, branch npu). Tag shipped-a7a-0010 = the Mesa that A7A
+# patches 0001-0010 produce (with the reduced hwdb 0001); shipped-a7a-20261208 = the older 0001-0004 state.
 # Deploy for a bench run (keeps a backup on the board):
 #   ssh root@<board> 'cp /usr/lib/libteflon.so /usr/lib/libteflon.so.orig 2>/dev/null; cat > /usr/lib/libteflon.so' < libteflon.so
 # Patches for Buildroot are exported with `git format-patch` from the dev tree.
