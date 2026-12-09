@@ -696,6 +696,10 @@ In `linux-cubie`, cedrus encoder:
 | Radxa open ISP userspace source (tuning headers, ISP server) | `~/projects/cubie/downloads/allwinner-isp6xx/src` (camera guide §5.6; licence unclear) |
 | Orange Pi 4 Pro community A733 tree (vendor BSP drivers on 6.18; decoder-only cedrus patch; DP/combo-PHY fixes) | `~/projects/cubie/downloads/jonas5-a733/repo` |
 | Vendor encoder runs and register snapshots | `logs/a7a-ve-enc-20261114/vendor-r6/` |
+| A733 User Manual (TRM): VE feature list only (§14.1, line 35504), no VE registers; CSIC chapter 16.1 for the camera side | `~/projects/cubie/tina-source/manuals-text/A733_User_Manual_V1.00.txt` |
+| Allwinner Tina multimedia encoding guide (zh): vendor encoder API and usage | `tina-source/manuals-text/Tina_Multimedia_Encode_Guide_zh.txt` |
+| Allwinner T527 multimedia codec benchmark: vendor encode/decode speed targets | `tina-source/manuals-text/T527_Codec_Benchmark.txt` |
+| Full list of camera/ISP reference documents | `CAMERA_V4L2_GUIDE.md` §5.2a |
 
 Vendor image use: flash `r6.img` with `dd` (card ≥ 6,776,878,080 bytes), console `ttyUSB0` 115200,
 first boot ~70 s, login `radxa`/`radxa`, `sudo -i`. `STRICT_DEVMEM` is off. `demoVencoder` and the
