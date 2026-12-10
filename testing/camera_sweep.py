@@ -362,7 +362,8 @@ def media_ctl_args(spec, cam, info):
     flag, _, arg = spec.partition(" ")
     arg = (arg.replace("{sensor}", info.get("sensor") or "")
               .replace("{csi2}", cam.get("csi2_entity", "sun6i-mipi-csi2"))
-              .replace("{bridge}", cam.get("bridge_entity", "sun6i-csi-bridge")))
+              .replace("{bridge}", cam.get("bridge_entity", "sun6i-csi-bridge"))
+              .replace("{isp}", cam.get("isp_entity", "sun60i-isp")))
     return [flag, arg]
 
 
@@ -1054,6 +1055,8 @@ def main(argv=None):
         if local:
             try:
                 t.push(local, cam_check)
+                # the shared push (ssh cat >) keeps the umask mode: make it runnable
+                t.run(f"chmod 755 {shlex.quote(cam_check)}")
             except RuntimeError as e:
                 report["stage_notes"].append(f"cam_check push failed: {e}")
 

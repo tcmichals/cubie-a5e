@@ -90,7 +90,8 @@
       "media_ctl": [
         "-V \"{sensor}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]",
         "-V \"{csi2}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]",
-        "-V \"{bridge}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]"
+        "-V \"{bridge}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]",
+        "-V \"{isp}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]"
       ]
     },
     {
@@ -101,7 +102,8 @@
       "media_ctl": [
         "-V \"{sensor}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]",
         "-V \"{csi2}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]",
-        "-V \"{bridge}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]"
+        "-V \"{bridge}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]",
+        "-V \"{isp}\":0[fmt:SGBRG10_1X10/1920x1080 field:none]"
       ]
     },
     {
@@ -112,7 +114,8 @@
       "media_ctl": [
         "-V \"{sensor}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
         "-V \"{csi2}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
-        "-V \"{bridge}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]"
+        "-V \"{bridge}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
+        "-V \"{isp}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]"
       ]
     },
     {
@@ -123,7 +126,8 @@
       "media_ctl": [
         "-V \"{sensor}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
         "-V \"{csi2}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
-        "-V \"{bridge}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]"
+        "-V \"{bridge}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
+        "-V \"{isp}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]"
       ]
     },
     {
@@ -134,7 +138,8 @@
       "media_ctl": [
         "-V \"{sensor}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
         "-V \"{csi2}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
-        "-V \"{bridge}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]"
+        "-V \"{bridge}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
+        "-V \"{isp}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]"
       ]
     },
     {
@@ -145,7 +150,8 @@
       "media_ctl": [
         "-V \"{sensor}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
         "-V \"{csi2}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
-        "-V \"{bridge}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]"
+        "-V \"{bridge}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]",
+        "-V \"{isp}\":0[fmt:SRGGB10_1X10/1920x1080 field:none]"
       ]
     },
     {
