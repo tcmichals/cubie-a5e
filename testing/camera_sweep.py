@@ -26,15 +26,22 @@ Stages (--stages, default all):
               bytesused, error-flagged or constant frames, frame interval outside
               +-5 % of the median, or fps outside the entry's target tolerance.
   tdm         after each NV12 capture, the dmesg 'TDM chN stop: ... rx_fe=...'
-              line: rx_fe must be 0, rx_f >= isp_f >= frames received and
-              rx_f - isp_f within a small slack. A missing line = INCOMPLETE.
+              line (a dev_dbg(): needs CONFIG_DYNAMIC_DEBUG), else the ISP
+              debugfs ch<n>/tdm_rx_frames, ch<n>/frame_sequence, tdm/tx_frames
+              and tdm/rx_frm_err: rx_fe must be 0, rx_f >= isp_f >= frames
+              received and rx_f - isp_f within a small slack. Neither = INCOMPLETE.
   dual        both cameras streaming at once (A7Z): every per-camera check, the
               two streams must overlap in time, and both TDM channels are checked.
   leak        light robustness: STREAMON/STREAMOFF cycles (cam_check -n small);
               each cycle must deliver its frames; CMA free memory before/after.
 
 After every capture the new kernel log lines are scanned for CSI/MIPI/ISP/TDM
-errors and kernel warnings; any such line fails the run.
+errors and kernel warnings; any such line fails the run. The debugfs counters
+of the CSI DMA and CSI-2 ports (<debugfs>/<dev>.csi/) and the ISP
+(<debugfs>/<dev>.isp/) are read before and after every capture: a rising
+error counter fails the run. On a sequence gap, frames_no_buffer of the CSI
+device and cam_check's user_hold tell a consumer that held every buffer (the
+DMA wrote frames over the last buffer) from a frame the hardware dropped.
 
 Verdicts: PASS, FAIL, INCOMPLETE (nothing failed, but something required did
 not run or could not be measured: missing hardware, missing tool, missing TDM
@@ -45,8 +52,7 @@ patterns with bit-exact compare (phase 2), ISP per-block function and
 statistics, AE convergence (phase 3), DMA-BUF zero-copy proof (phase 4),
 encoder PSNR/SSIM (phase 5), soak and stress (phase 6). cam_check checks frame
 delivery and that frames are not constant; it does not judge image content,
-colour or quality. The CSI and CSI-2 drivers have no error counters yet, so
-link errors are only visible through sequence gaps, TDM rx_fe and dmesg.
+colour or quality.
 
 The A5E (T527) profile is blocked (owner 2026-12-09: T527 camera/ISP waits for
 the v4 remoteproc release); on that board the sweep reports INCOMPLETE.
@@ -99,6 +105,16 @@ DMESG_ERROR_RX = re.compile(
 ISP_VERSION_RX = re.compile(r"Hardware ISP version: (0x[0-9a-fA-F]+)")
 TDM_STOP_RX = re.compile(r"TDM ch(\d+) stop: (.*)$")
 KV_RX = re.compile(r"(\w+)=(0x[0-9a-fA-F]+|\d+)")
+
+# debugfs counters of the CSI DMA, CSI-2 ports (<debugfs>/<dev>.csi/) and ISP
+# (<debugfs>/<dev>.isp/ch<n>/, tdm/), read before and after every capture.
+DEBUGFS_CMD = ("mountpoint -q /sys/kernel/debug || mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null; "
+               "cd /sys/kernel/debug 2>/dev/null && for d in *.csi *.isp; do "
+               "[ -d \"$d\" ] && grep -r . \"$d\" 2>/dev/null; done; true")
+# Values that are not event counters (reset at stream start or constant): kept as read after the run.
+DEBUGFS_STATE_RX = re.compile(r"/(isp_version|frame_sequence|tdm_rx_frames|tx_frames)$")
+# Counted but not a hardware error: frames the DMA wrote over a buffer because none was queued.
+DEBUGFS_INFO_RX = re.compile(r"/frames_no_buffer$")
 COMPLIANCE_TOTAL_RX = re.compile(
     r"(Grand Total|Total) for (.*?): (\d+), Succeeded: (\d+), Failed: (\d+), Warnings: (\d+)")
 
@@ -306,6 +322,68 @@ def evaluate_tdm(tdm, frames_received, slack):
     return ("FAIL" if p else "PASS"), p
 
 
+def parse_debugfs(text):
+    """'path:value' lines (grep -r . DIR) -> {path: int}."""
+    out = {}
+    for ln in (text or "").splitlines():
+        path, sep, val = ln.rpartition(":")
+        if not sep:
+            continue
+        try:
+            out[path.strip()] = int(val.strip(), 0)
+        except ValueError:
+            continue
+    return out
+
+
+def debugfs_delta(before, after):
+    """{'errors': {path: +n}, 'info': {path: +n}, 'state': {path: value}} between two snapshots.
+
+    errors: hardware error counters that rose (any is a failure); info:
+    frames_no_buffer (the consumer held every buffer); state: frame counts
+    as read after the run."""
+    d = {"errors": {}, "info": {}, "state": {}}
+    for k, v in sorted(after.items()):
+        if DEBUGFS_STATE_RX.search(k):
+            d["state"][k] = v
+            continue
+        inc = v - before.get(k, 0)
+        if inc:
+            d["info" if DEBUGFS_INFO_RX.search(k) else "errors"][k] = inc
+    return d
+
+
+def debugfs_problems(dbg, cc):
+    """Problems from a debugfs delta: rising error counters, and the cause of a sequence gap."""
+    if not dbg or not (dbg["errors"] or dbg["info"] or dbg["state"]):
+        return []
+    p = [f"debugfs {k} +{v}" for k, v in dbg["errors"].items()]
+    seq = (cc or {}).get("sequence") or {}
+    if seq.get("gaps"):
+        dev = ((cc or {}).get("bus_info") or "").partition(":")[2]
+        nb = dbg["info"].get(f"{dev}/frames_no_buffer", 0)
+        hold = (cc or {}).get("user_hold") or {}
+        if nb:
+            p.append(f"gap cause: {dev} frames_no_buffer +{nb} (no buffer queued: the consumer held them; "
+                     f"cam_check user_hold max {hold.get('max_us')} us at frame {hold.get('max_index')})")
+        else:
+            p.append(f"gap cause: not buffer starvation ({dev} frames_no_buffer +0)")
+    return p
+
+
+def tdm_from_debugfs(dbg, ch):
+    """A TDM record like parse_tdm_lines() from the debugfs counters of ISP channel ch, or None."""
+    st, er = (dbg or {}).get("state") or {}, (dbg or {}).get("errors") or {}
+    rx = [v for k, v in st.items() if k.endswith(f"/ch{ch}/tdm_rx_frames")]
+    seq = [v for k, v in st.items() if k.endswith(f"/ch{ch}/frame_sequence")]
+    if not rx or not seq:
+        return None
+    tx = [v for k, v in st.items() if k.endswith("/tdm/tx_frames")]
+    fe = sum(v for k, v in er.items() if k.endswith("/tdm/rx_frm_err"))
+    return {"ch": ch, "rx_fe": fe, "rx_f": rx[0], "tx_f": tx[0] if tx else None,
+            "isp_f": (seq[0] + 1) & 0xffffffff, "line": "debugfs"}
+
+
 def parse_compliance(text):
     """(total, succeeded, failed, warnings) from the last (Grand) Total line, or None."""
     m = COMPLIANCE_TOTAL_RX.findall(text or "")
@@ -475,6 +553,10 @@ class Bench:
         for e in errs:
             self.kernel_errors.append({"stage": stage, "line": e})
         return new, errs
+
+    def debugfs_snapshot(self):
+        _, out, _ = self.t.run(DEBUGFS_CMD)
+        return parse_debugfs(out)
 
     def irq_snapshot(self):
         _, out, _ = self.t.run("cat /proc/interrupts")
@@ -677,6 +759,7 @@ class Bench:
             frames = self.frames_for(entry)
             problems, log = self.configure(entry, cam, info)
             irq0 = self.irq_snapshot()
+            dbg0 = self.debugfs_snapshot()
             cc, rc = None, None
             if not problems:
                 dump = f"{REMOTE_DIR}/dump-{name}" if self.args.dump else None
@@ -687,10 +770,13 @@ class Bench:
                 _, p2 = evaluate_capture(entry, cc, rc, self.defaults)
                 problems += p2
             irq1 = self.irq_snapshot()
+            dbg = debugfs_delta(dbg0, self.debugfs_snapshot())
+            problems += debugfs_problems(dbg, cc)
             new, errs = self.check_dmesg(f"capture {name}")
             if errs:
                 problems.append(f"kernel: {errs[0]}")
-            self.save(f"capture-{name}.log", log + "\n--- new dmesg ---\n" + "\n".join(new))
+            self.save(f"capture-{name}.log", log + "\n--- debugfs ---\n" + json.dumps(dbg, indent=1)
+                      + "\n--- new dmesg ---\n" + "\n".join(new))
             if cc is not None:
                 self.save(f"capture-{name}.json", json.dumps(cc, indent=2))
             ts = (cc or {}).get("timestamps") or {}
@@ -702,6 +788,7 @@ class Bench:
                        constant_frames=(cc or {}).get("constant_frames"),
                        plane_mean_first=(cc or {}).get("plane_mean_first"),
                        plane_mean_last=(cc or {}).get("plane_mean_last"),
+                       user_hold=(cc or {}).get("user_hold"), debugfs=dbg,
                        exit_code=rc, tdm_lines=[x["line"] for x in parse_tdm_lines(new)],
                        irq_delta={k: irq1.get(k, 0) - irq0.get(k, 0) for k in irq1})
             fps = rec["fps"]
@@ -725,7 +812,7 @@ class Bench:
                             "details": ["capture did not run"]})
                 continue
             lines = [d for d in parse_tdm_lines(c.get("tdm_lines", [])) if d["ch"] == c.get("isp_channel")]
-            tdm = lines[-1] if lines else None
+            tdm = lines[-1] if lines else tdm_from_debugfs(c.get("debugfs"), c.get("isp_channel"))
             verdict, p = evaluate_tdm(tdm, c.get("frames_received"), slack)
             out.append({"name": name, "channel": c.get("isp_channel"), "verdict": verdict, "details": p,
                         "values": {k: v for k, v in (tdm or {}).items() if k != "line"}})
@@ -762,7 +849,11 @@ class Bench:
                     parts.append(f"( {self.cam_check_cmd(info, e, frames)} > {base}.json 2> {base}.err; "
                                  f"echo $? > {base}.rc ) &")
                 cmd = " ".join(parts) + " wait"
+                dbg0 = self.debugfs_snapshot()
                 rc, so, se = self.t.run(cmd, timeout=max(60, int(frames * 0.2) + 30))
+                dbg = debugfs_delta(dbg0, self.debugfs_snapshot())
+                log += "--- debugfs ---\n" + json.dumps(dbg, indent=1) + "\n"
+                problems += [x for x in debugfs_problems(dbg, None)]
                 log += f"$ {cmd}\nrc={rc}\n{so}{se}\n"
                 spans = []
                 for i, (e, (cam, info, _)) in enumerate(zip(entries, setups)):
@@ -772,6 +863,7 @@ class Bench:
                     src = int(m.group(1)) if m else None
                     cc = parse_cam_check(js)
                     v, p = evaluate_capture(e, cc, src, self.defaults)
+                    p += [x for x in debugfs_problems(dbg, cc) if x.startswith("gap cause")]
                     ts = (cc or {}).get("timestamps") or {}
                     if ts.get("first_us") is not None:
                         spans.append((ts["first_us"], ts["last_us"]))
@@ -780,7 +872,8 @@ class Bench:
                                            "problems": p, "fps": ts.get("fps"),
                                            "frames_received": (cc or {}).get("frames_received"),
                                            "expect_tdm": bool(e.get("expect_tdm")),
-                                           "isp_channel": cam.get("isp_channel")})
+                                           "isp_channel": cam.get("isp_channel"),
+                                           "user_hold": (cc or {}).get("user_hold"), "debugfs": dbg})
                     problems += [f"{e['name']}: {x}" for x in p]
                 if len(spans) == len(entries) and spans:
                     if max(s[0] for s in spans) >= min(s[1] for s in spans):

@@ -421,6 +421,35 @@ class Parsers(unittest.TestCase):
         self.assertTrue(camera_sweep.dmesg_errors(
             ["sun60i-isp 5900000.isp: TDM IRQ error status=0x4 st0=0x1 st1=0x0 rx0_fe=0x1 rx1_fe=0x0"]))
 
+    def test_debugfs(self):
+        before = camera_sweep.parse_debugfs("5800800.csi/fifo_overflow:0\n5800800.csi/frames_no_buffer:4\n"
+                                            "5900000.isp/isp_version:0x00602100\n"
+                                            "5900000.isp/ch0/tdm_rx_frames:0\n"
+                                            "5900000.isp/ch0/frame_sequence:4294967295\nnot a counter\n")
+        self.assertEqual(before["5900000.isp/isp_version"], 0x00602100)
+        after = dict(before, **{"5800800.csi/frames_no_buffer": 22, "5900000.isp/ch0/tdm_rx_frames": 139,
+                                "5900000.isp/ch0/frame_sequence": 137, "5900000.isp/tdm/tx_frames": 139,
+                                "5900000.isp/tdm/rx_frm_err": 0})
+        d = camera_sweep.debugfs_delta(before, after)
+        self.assertEqual(d["errors"], {})
+        self.assertEqual(d["info"], {"5800800.csi/frames_no_buffer": 18})
+        cc = {"bus_info": "platform:5800800.csi", "sequence": {"gaps": 1},
+              "user_hold": {"max_us": 380000, "max_index": 0}}
+        p = camera_sweep.debugfs_problems(d, cc)
+        self.assertEqual(len(p), 1)
+        self.assertIn("frames_no_buffer +18", p[0])
+        self.assertEqual(camera_sweep.debugfs_problems(d, dict(cc, sequence={"gaps": 0})), [])
+        d2 = camera_sweep.debugfs_delta(before, dict(after, **{"5800800.csi/fifo_overflow": 2,
+                                                               "5800800.csi/frames_no_buffer": 4}))
+        p = camera_sweep.debugfs_problems(d2, cc)
+        self.assertIn("debugfs 5800800.csi/fifo_overflow +2", p)
+        self.assertIn("not buffer starvation", p[-1])
+        self.assertEqual(camera_sweep.debugfs_problems(camera_sweep.debugfs_delta({}, {}), cc), [])
+        t = camera_sweep.tdm_from_debugfs(d, 0)
+        self.assertEqual((t["rx_fe"], t["rx_f"], t["tx_f"], t["isp_f"]), (0, 139, 139, 138))
+        self.assertEqual(camera_sweep.evaluate_tdm(t, 120, 2)[0], "PASS")
+        self.assertIsNone(camera_sweep.tdm_from_debugfs(d, 1))
+
     def test_compliance(self):
         txt = ("Total for sun6i-csi device /dev/video0: 49, Succeeded: 48, Failed: 1, Warnings: 2\n"
                "Grand Total for sun6i-csi device /dev/media0: 120, Succeeded: 120, Failed: 0, Warnings: 3\n")

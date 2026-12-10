@@ -17,7 +17,15 @@
  *   is below the sizeimage the driver reported; frames flagged
  *   V4L2_BUF_FLAG_ERROR; constant frames (all bytes equal; for NV12/NV21 a
  *   constant Y plane); per-plane mean of the first and the last frame;
- *   errors with the stage they happened in.
+ *   how long the tool held a dequeued buffer before queueing it again
+ *   (user_hold: max and index); errors with the stage they happened in.
+ *
+ * The buffers are MMAP DMA memory, uncached on non-coherent devices. A byte
+ * loop over a whole frame in the capture loop (the frame-0 mean, before
+ * 2026-12-10) held a buffer for up to ~400 ms on the A7Z: the driver ran out
+ * of queued buffers, wrote frames over the last one and the run showed a
+ * sequence gap at frame 3. Frame 0 is now copied (memcpy, wide loads) and
+ * averaged after the stream; user_hold tells whether a gap came from the tool.
  *
  * Exit code: 0 = every frame arrived and no gap, duplicate, short, error-
  * flagged, constant frame or interval outlier; 1 = a check failed;
@@ -121,12 +129,17 @@ static void on_signal(int sig)
 	stop_req = 1;
 }
 
-static int64_t mono_ms(void)
+static int64_t mono_us(void)
 {
 	struct timespec ts;
 
 	clock_gettime(CLOCK_MONOTONIC, &ts);
-	return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+	return (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
+}
+
+static int64_t mono_ms(void)
+{
+	return mono_us() / 1000;
 }
 
 /* ---- JSON output ------------------------------------------------------- */
@@ -396,6 +409,9 @@ struct results {
 	unsigned int n_means_first, n_means_last;
 	double mean_first[MAX_REGIONS], mean_last[MAX_REGIONS];
 	int64_t *ts_us;
+	/* DQBUF return to QBUF, per frame that was queued again */
+	int64_t hold_max_us;
+	int hold_max_index;
 };
 
 /* Prints the JSON report; returns 1 when every check passed. */
@@ -531,6 +547,13 @@ static int print_json(const struct opts *o, const struct frame_layout *L,
 		printf("%s%.3f", i ? "," : "", R->mean_last[i]);
 	printf("]");
 
+	printf(",\"user_hold\":{\"max_us\":%lld,\"max_index\":",
+	       (long long)R->hold_max_us);
+	if (R->hold_max_index >= 0)
+		printf("%d}", R->hold_max_index);
+	else
+		printf("null}");
+
 	printf(",\"dumps\":[");
 	for (unsigned int i = 0; i < n_dumps; i++) {
 		if (i)
@@ -565,6 +588,9 @@ int main(int argc, char **argv)
 	struct sigaction sa;
 	enum v4l2_buf_type type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 	int fd = -1, streaming = 0, ok;
+	unsigned char *first_copy = NULL;
+	struct region first_rg[MAX_REGIONS];
+	unsigned int n_first_rg = 0;
 	unsigned int nbufs = 0;
 	uint32_t caps;
 
@@ -573,6 +599,7 @@ int main(int argc, char **argv)
 	memset(bufs, 0, sizeof(bufs));
 	R.first_short_index = -1;
 	R.first_constant_index = -1;
+	R.hold_max_index = -1;
 
 	if (parse_opts(argc, argv, &o) < 0) {
 		usage(stderr);
@@ -747,7 +774,7 @@ int main(int argc, char **argv)
 		unsigned int nr, idx = R.received;
 		int64_t deadline = mono_ms() + o.timeout_ms;
 		int got = 0;
-		int64_t seq;
+		int64_t seq, t_dq;
 
 		while (!got && !stop_req) {
 			struct pollfd pfd = { .fd = fd, .events = POLLIN };
@@ -790,6 +817,7 @@ int main(int argc, char **argv)
 		}
 		if (!got)
 			break;
+		t_dq = mono_us();
 		if (b.index >= nbufs) {
 			add_err(1, "dqbuf", "bad buffer index %u", b.index);
 			goto stop;
@@ -850,9 +878,23 @@ int main(int argc, char **argv)
 				R.first_constant_index = (int)idx;
 		}
 		if (idx == 0) {
-			R.n_means_first = nr;
+			/* averaged from the copy after the stream */
+			size_t tot = 0, off = 0;
+
 			for (unsigned int k = 0; k < nr; k++)
-				R.mean_first[k] = region_mean(&rg[k], fourcc_is_u16(L.fourcc));
+				tot += rg[k].len;
+			first_copy = malloc(tot ? tot : 1);
+			if (first_copy) {
+				for (unsigned int k = 0; k < nr; k++) {
+					memcpy(first_copy + off, rg[k].p, rg[k].len);
+					first_rg[k].p = first_copy + off;
+					first_rg[k].len = rg[k].len;
+					off += rg[k].len;
+				}
+				n_first_rg = nr;
+			} else {
+				add_err(0, "mean", "no memory to copy frame 0");
+			}
 		}
 		if (idx == o.frames - 1) {
 			R.n_means_last = nr;
@@ -864,9 +906,18 @@ int main(int argc, char **argv)
 			dump_frame(&o, idx, rg, nr);
 
 		R.received++;
-		if (R.received < o.frames && xioctl(fd, VIDIOC_QBUF, &b) < 0) {
-			add_err(1, "qbuf", "%s at frame %u", strerror(errno), idx);
-			goto stop;
+		if (R.received < o.frames) {
+			int64_t hold;
+
+			if (xioctl(fd, VIDIOC_QBUF, &b) < 0) {
+				add_err(1, "qbuf", "%s at frame %u", strerror(errno), idx);
+				goto stop;
+			}
+			hold = mono_us() - t_dq;
+			if (hold > R.hold_max_us) {
+				R.hold_max_us = hold;
+				R.hold_max_index = (int)idx;
+			}
 		}
 	}
 	if (stop_req)
@@ -891,6 +942,12 @@ out:
 	}
 	if (!L.fourcc)
 		L.fourcc = o.fourcc;
+	if (first_copy) {
+		R.n_means_first = n_first_rg;
+		for (unsigned int k = 0; k < n_first_rg; k++)
+			R.mean_first[k] = region_mean(&first_rg[k], fourcc_is_u16(L.fourcc));
+		free(first_copy);
+	}
 	ok = print_json(&o, &L, &R);
 	free(R.ts_us);
 	if (fatal)
