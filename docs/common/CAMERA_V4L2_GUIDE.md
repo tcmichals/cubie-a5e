@@ -558,6 +558,19 @@ Per sensor + lens; output is a libcamera tuning file (YAML) plus a script that r
 Needs ISP Phases 1-3 first. IMX415/IMX219: vendor values available as a starting point (camera
 guide §5.6). Needed hardware: a ColorChecker-type chart.
 
+**Plan of record (owner, 2026-12-10): no dependency on Radxa or Allwinner.** Paul Kocialkowski never got ISP
+documentation in years of sun6i-isp work, and `radxa/allwinner-isp6xx` has had no licence statement since it
+was published (issue #2 asked on 2026-12-10). So:
+- Register knowledge comes from the GPL vendor kernel (`linux-a733/bsp/drivers/vin`), the TRM CSIC chapter and
+  silicon readbacks, written up in our own words in §5.4 as the register reference. That is a legitimate source
+  for a GPL driver; nothing is copied from `allwinner-isp6xx`.
+- Tuning is ours: the table above, run with libcamera's camera tuning tool (`utils/tuning`, the libipa-based
+  flow used for rkisp1), producing an IPA tuning file under libcamera's licence. Vendor tables (§5.6) are used
+  only to sanity-check our numbers, never copied.
+- Quality is proven by measurement, not by matching the vendor: ColorChecker ΔE, flat-field uniformity, noise
+  per gain, and the same-scene comparison against the vendor image (§5.6 row "Vendor ISP output").
+- A reply from Radxa (licence or register docs) would only shorten this; nothing waits for it.
+
 
 ---
 
