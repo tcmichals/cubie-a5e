@@ -1,0 +1,16 @@
+digraph board {
+	rankdir=TB
+	n00000001 [label="{{<port0> 0} | sun6i-csi-bridge\n/dev/v4l-subdev0 | {<port1> 1}}", shape=Mrecord, style=filled, fillcolor=green]
+	n00000001:port1 -> n00000004 [style=bold]
+	n00000001:port1 -> n0000000a:port0
+	n00000004 [label="sun6i-csi-capture\n/dev/video1", shape=box, style=filled, fillcolor=yellow]
+	n0000000a [label="{{<port0> 0 | <port2> 2} | sun60i-isp-ch1\n/dev/v4l-subdev1 | {<port1> 1 | <port3> 3}}", shape=Mrecord, style=filled, fillcolor=green]
+	n0000000a:port3 -> n00000015 [style=bold]
+	n0000000f [label="sun60i-isp1-params\n/dev/video4", shape=box, style=filled, fillcolor=yellow]
+	n0000000f -> n0000000a:port2 [style=bold]
+	n00000015 [label="sun60i-isp1-stats\n/dev/video5", shape=box, style=filled, fillcolor=yellow]
+	n0000001d [label="{{<port0> 0} | sun6i-mipi-csi2\n/dev/v4l-subdev2 | {<port1> 1}}", shape=Mrecord, style=filled, fillcolor=green]
+	n0000001d:port1 -> n00000001:port0
+	n00000022 [label="{{} | imx214 4-0010\n/dev/v4l-subdev3 | {<port0> 0}}", shape=Mrecord, style=filled, fillcolor=green]
+	n00000022:port0 -> n0000001d:port0 [style=bold]
+}

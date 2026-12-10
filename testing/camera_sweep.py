@@ -671,7 +671,9 @@ class Bench:
                 if cam.get("isp_entity"):
                     check(f"{name}_isp_entity", info["isp_present"], cam["isp_entity"])
 
-        _, dm, _ = t.run("dmesg | grep -iE 'ISP version:? 0x' | tail -n 1")
+        # VIDIOC_LOG_STATUS (v4l2-compliance) also prints 'ISP version 0x00000000' before the
+        # first stream: only a non-zero value is a real read.
+        _, dm, _ = t.run("dmesg | grep -iE 'ISP version:? 0x' | grep -v '0x00000000' | tail -n 1")
         m = ISP_VERSION_RX.search(dm)
         want = prof.get("isp_version")
         if want:
@@ -962,10 +964,15 @@ class Bench:
 
     def cma_available(self):
         """kB of CMA not allocated by cma_alloc() (CONFIG_CMA_SYSFS), or None."""
-        _, out, _ = self.t.run("getconf PAGESIZE; grep -H . /sys/kernel/mm/cma/*/available_pages 2>/dev/null")
-        lines = out.splitlines()
-        page = int(lines[0]) if lines and lines[0].strip().isdigit() else None
-        return parse_cma_sysfs_kb("\n".join(lines[1:]), page)
+        # busybox has no getconf: the page size is CmaTotal / sum(total_pages)
+        _, out, _ = self.t.run("grep -E '^CmaTotal' /proc/meminfo; "
+                               "grep -H . /sys/kernel/mm/cma/*/total_pages "
+                               "/sys/kernel/mm/cma/*/available_pages 2>/dev/null")
+        m = re.search(r"^CmaTotal:\s+(\d+) kB", out, re.MULTILINE)
+        totals = [int(v) for p_, _, v in (ln.rpartition(":") for ln in out.splitlines())
+                  if p_.endswith("/total_pages") and v.strip().isdigit()]
+        page = (int(m.group(1)) * 1024 // sum(totals)) if m and sum(totals) else None
+        return parse_cma_sysfs_kb(out, page)
 
     def leak(self, leaks, by_name, pf):
         out = []

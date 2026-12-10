@@ -227,7 +227,8 @@ class FakeBoard:
         if "/sys/kernel/mm/cma" in cmd:
             if not c["cma_sysfs"]:
                 return 0, "4096\n", ""
-            return 0, f"4096\n/sys/kernel/mm/cma/reserved/available_pages:{self.cma // 4}\n", ""
+            return 0, ("CmaTotal:         131072 kB\n/sys/kernel/mm/cma/reserved/total_pages:32768\n"
+                       f"/sys/kernel/mm/cma/reserved/available_pages:{self.cma // 4}\n"), ""
         if cmd == "dmesg":
             return 0, "\n".join(self.dmesg) + "\n", ""
         if "/proc/interrupts" in cmd:
