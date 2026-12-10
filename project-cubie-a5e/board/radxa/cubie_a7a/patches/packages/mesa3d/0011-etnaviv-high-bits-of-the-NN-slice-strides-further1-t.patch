@@ -1,0 +1,72 @@
+From e1632ae3b3ba7d2c5f0304fe14c90ca85c040bd5 Mon Sep 17 00:00:00 2001
+From: Tim Michals <tcmichals@gmail.com>
+Date: Tue, 8 Dec 2026 18:12:43 -0600
+Subject: [PATCH] etnaviv: high bits of the NN slice strides (further1);
+ teflon: integer ReLU6 range check
+
+1. in/out_image_y_stride are 16-bit fields. With NN_CMD_SUPPORT_SLICE
+   the slice stride (x * y) of a plane larger than 64 KiB (e.g. the
+   300x300 input of SSD MobileNetV1) was truncated. The vendor HW_V83
+   network binaries put the high bits in descriptor word 26 (further1):
+   output in [31:16], input in [15:0] (decode of the AWNPU model-zoo
+   yolov5s A733 .nb, cubie-a5e logs/a733-vendor-nb-decode-20261208).
+   Suspected cause of SSD MobileNetV1 cosine 0.24 on the A733;
+   not yet board-tested.
+
+2. fused_relu6_supported() compared (qmax - zp) * scale > 6.0f in float,
+   where a valid ReLU6 output (scale 6/255) can land ulps above 6. Use
+   TFLite's integer rule: zp + round(6 / scale) >= qmax. Host build only.
+---
+ src/gallium/drivers/etnaviv/etnaviv_ml_nn.c | 10 ++++++++++
+ src/gallium/frontends/teflon/tfl_device.c   | 12 ++++++++++--
+ 2 files changed, 20 insertions(+), 2 deletions(-)
+
+diff --git a/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c b/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
+index 621dd4a..73aefa4 100644
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
+@@ -1170,6 +1170,16 @@ create_nn_config(struct etna_ml_subgraph *subgraph, const struct etna_operation
+    map->out_image_y_stride = has_slice_stride ?
+       map->out_image_x_size * map->out_image_y_size : map->out_image_y_size;
+ 
++   /* in/out_image_y_stride are 16 bits. With slice strides (x * y) a plane
++    * larger than 64 KiB (e.g. a 300x300 input) needs the high bits, which go
++    * to further1: output in [31:16], input in [15:0], as in the vendor
++    * HW_V83 network binaries. */
++   if (has_slice_stride) {
++      unsigned in_slice = input_width * input_height;
++      unsigned out_slice = map->out_image_x_size * map->out_image_y_size;
++      map->further1 = ((out_slice >> 16) << 16) | (in_slice >> 16);
++   }
++
+    map->out_image_data_type = ETNA_NN_INT8;
+    map->out_image_data_type_bit_2 = ETNA_NN_INT8 >> 2;
+    map->out_image_circular_buf_size = 0x0;
+diff --git a/src/gallium/frontends/teflon/tfl_device.c b/src/gallium/frontends/teflon/tfl_device.c
+index 873ddb6..eba1459 100644
+--- a/src/gallium/frontends/teflon/tfl_device.c
++++ b/src/gallium/frontends/teflon/tfl_device.c
+@@ -894,10 +894,18 @@ fused_relu6_supported(TfLiteTensor *tensor)
+    assert(tensor->quantization.type == kTfLiteAffineQuantization);
+    affine = (TfLiteAffineQuantization *)tensor->quantization.params;
+ 
+-   /* Handle per-channel quantization where zero_point->size may be 1 */
++   /* The NN engine applies ReLU6 as a clamp at zero plus saturation at the top
++    * of the output range, so it matches TFLite when TFLite's upper clamp
++    * (zero_point + round(6 / scale), see CalculateActivationRangeQuantized) is
++    * at or above the largest code. Compare in integers: in float,
++    * (255 - 0) * (6 / 255) can come out a few ulps above 6.0 and a valid
++    * ReLU6 would be declined. Handle per-channel zero_point->size == 1. */
+    for (int i = 0; i < affine->scale->size; i++) {
+       int zp_idx = (affine->zero_point->size == 1) ? 0 : i;
+-      if ((quantized_max - affine->zero_point->data[zp_idx]) * affine->scale->data[i] > 6.0f)
++      float scale = affine->scale->data[i];
++      if (scale <= 0.0f)
++         return false;
++      if (affine->zero_point->data[zp_idx] + lroundf(6.0f / scale) < quantized_max)
+          return false;
+    }
+    return true;
+-- 
+2.53.0
+

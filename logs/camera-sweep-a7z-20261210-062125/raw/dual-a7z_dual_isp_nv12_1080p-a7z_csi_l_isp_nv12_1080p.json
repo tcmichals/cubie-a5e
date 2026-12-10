@@ -1,0 +1,62 @@
+{
+  "tool": "cam_check",
+  "version": 1,
+  "device": "/dev/video1",
+  "driver": "sun6i-csi",
+  "card": "sun6i-csi-capture",
+  "bus_info": "platform:5831000.csi",
+  "mplane": false,
+  "fourcc_requested": "NV12",
+  "fourcc": "NV12",
+  "width": 1920,
+  "height": 1080,
+  "num_planes": 1,
+  "bytesperline": [
+    1920
+  ],
+  "sizeimage": [
+    3110400
+  ],
+  "buffers": 4,
+  "frames_requested": 120,
+  "frames_received": 0,
+  "sequence": {
+    "first": null,
+    "last": null,
+    "gaps": 0,
+    "missed": 0,
+    "dup_or_reorder": 0,
+    "first_gap": null
+  },
+  "timestamps": {
+    "skip": 0,
+    "intervals": 0,
+    "mean_us": null,
+    "min_us": null,
+    "max_us": null,
+    "median_us": null,
+    "p95_us": null,
+    "outside_5pct": 0,
+    "fps": null,
+    "first_us": null,
+    "last_us": null
+  },
+  "bytesused": {
+    "short": 0,
+    "first_short_index": null
+  },
+  "error_flag_frames": 0,
+  "constant_frames": 0,
+  "first_constant_index": null,
+  "plane_mean_unit": "u8",
+  "plane_mean_first": [],
+  "plane_mean_last": [],
+  "dumps": [],
+  "errors": [
+    {
+      "stage": "streamon",
+      "msg": "Broken pipe"
+    }
+  ],
+  "result": "error"
+}

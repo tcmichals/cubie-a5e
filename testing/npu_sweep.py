@@ -19,6 +19,11 @@ Stages (--stages, default all but reload):
              still fall back to the CPU (candidates to move to the NPU).
   models     real .tflite models (one process each): accuracy against the CPU
              reference, NPU IRQs, latency limits, and which ops Teflon declined.
+             A model with "compare_inputs_of": "<op>" in the matrix is compared on
+             the tensors feeding that op (a derived model made on the host with
+             tools/tflite_outputs.py), e.g. the SSD tensors before
+             TFLite_Detection_PostProcess, whose sorted output reorders on tied
+             scores; the real model still gives latency, offload and determinism.
   switch     model pairs loaded A->B->A->... in ONE process; every load must pass
              and give the same result each time.
   reload     --reload N: rmmod/modprobe etnaviv N times, then the conv probe
@@ -27,6 +32,13 @@ Stages (--stages, default all but reload):
 
 After every stage the new kernel log lines are scanned for etnaviv/NPU errors
 (MMU fault, hang, recover, timeout); any such line fails the run.
+
+Every invoke is checked, warmup included: the first invoke must match the CPU
+reference, and all invokes of a run must give byte-identical outputs (the
+"accuracy" of a run is its worst invoke). A probe or model whose outputs differ
+between invokes is WRONG/FAIL, never masked by later invokes that converged.
+--repeat N runs every probe and model in N separate processes; their outputs
+must be identical too, so a flaky result fails.
 
 Output: logs/npu-sweep-<board>-<timestamp>/{report.json,report.md,raw/}.
 --baseline FILE fails the run on a regression: an op or model that worked
@@ -38,6 +50,7 @@ Examples:
   testing/npu_sweep.py --host 192.168.1.12 --stages preflight,ops
   testing/npu_sweep.py --host 192.168.1.12 --save-baseline testing/baselines/a733.json
   testing/npu_sweep.py --host 192.168.1.12 --baseline testing/baselines/a733.json
+  testing/npu_sweep.py --host 192.168.1.12 --stages models --repeat 5
   testing/npu_sweep.py --host 192.168.1.12 --dry-run
 """
 
@@ -55,7 +68,9 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+sys.path.insert(1, os.path.join(REPO, "tools"))
 import npu_op_probes  # noqa: E402
+import tflite_outputs  # noqa: E402
 
 PERF_TOOL = os.path.join(REPO, "tools", "npu_perf_compare.py")
 DEFAULT_MATRIX = os.path.join(HERE, "npu_matrix.json")
@@ -299,12 +314,34 @@ def teflon_results(report):
     return [r for r in (report or {}).get("results", []) if r.get("backend") == "teflon"]
 
 
+def invoke_problem(result):
+    """Text when the invokes of one run did not all give the same output, else ''."""
+    det = result.get("deterministic")
+    if det is False:
+        return (f"outputs differ between invokes ({result.get('distinct_outputs')} different, "
+                f"first change at invoke {result.get('first_divergent_invoke')})")
+    if det is None:
+        return "no per-invoke output check in the result"
+    return ""
+
+
+def runs_differ(results):
+    """Text when separate runs (processes) of the same model gave different outputs, else ''."""
+    digests = [r.get("output_digest") for r in results if r.get("status") == "ok"]
+    if len(set(digests)) > 1:
+        return f"outputs differ between runs ({len(set(digests))} different over {len(digests)} processes)"
+    return ""
+
+
 def classify_probe(result, tables):
     """Where did a single-op probe run? -> (placement, detail)."""
     if not result:
         return "ERROR", "no teflon result"
     if result.get("status") != "ok":
         return "ERROR", result.get("error", "error")
+    bad = invoke_problem(result)
+    if bad:
+        return "WRONG", bad
     acc = result.get("accuracy") or {}
     cos, mdiff = acc.get("cosine"), acc.get("max_diff")
     irq = result.get("npu_irq_delta") or 0
@@ -318,11 +355,28 @@ def classify_probe(result, tables):
     if cos is None:
         return "ERROR", "no accuracy data"
     if cos < PROBE_MIN_COSINE or (mdiff is not None and mdiff > PROBE_MAX_DIFF):
-        return "WRONG", f"cosine {cos}, max_diff {mdiff}"
+        first = (result.get("accuracy_first") or {}).get("cosine")
+        return "WRONG", f"cosine {cos}, max_diff {mdiff} (worst invoke; first invoke cosine {first})"
     if partial:
         declined = sorted({op for (_, op, _, sup) in tables[0] if not sup})
         return "PARTIAL", "on the CPU: " + ", ".join(declined)
     return ("NPU" if irq > 0 else "CLAIMED"), ""
+
+
+def combine_probe_runs(classified, results):
+    """One placement from --repeat runs: the worst one; runs that disagree on the
+    placement or on the output bytes make the probe fail. -> (placement, detail, flaky)."""
+    if not classified:
+        return "ERROR", "no run", False
+    worst = min(classified, key=lambda pd: GOOD_PLACEMENT.get(pd[0], -1))
+    placements = [p for p, _ in classified]
+    differ = runs_differ(results)
+    if differ:
+        return "WRONG", differ, True
+    if len(set(placements)) > 1:
+        return worst[0], "placement differs between runs: " + ", ".join(placements) + \
+            (f"; {worst[1]}" if worst[1] else ""), True
+    return worst[0], worst[1], False
 
 
 def probe_verdict(expect, placement):
@@ -342,46 +396,87 @@ def probe_verdict(expect, placement):
     return "MEASURED"
 
 
-def evaluate_model(entry, board, results):
-    """(verdict, details) for one model from its teflon results."""
+def output_problems(r, min_cos, check_accuracy=True):
+    """Wrong-output problems of one run: outputs that change between invokes, and
+    (check_accuracy) a first or worst invoke below min_cos or no accuracy data."""
+    out = []
+    bad = invoke_problem(r)
+    if bad:
+        out.append(bad)
+    if not check_accuracy:
+        return out
+    acc = r.get("accuracy")
+    if not acc or acc.get("cosine") is None:
+        out.append("no accuracy data (CPU reference missing)")
+        return out
+    first = (r.get("accuracy_first") or {}).get("cosine")
+    if first is not None and first < min_cos:
+        out.append(f"first invoke cosine {first} < {min_cos}")
+    elif acc["cosine"] < min_cos:
+        out.append(f"cosine {acc['cosine']} < {min_cos} (worst invoke)")
+    return out
+
+
+def evaluate_model(entry, board, results, compare_results=None):
+    """(verdict, details) for one model from its teflon results (one per --repeat run).
+
+    compare_results: runs of the model re-pointed to the inputs of
+    entry["compare_inputs_of"]; accuracy is then taken from them, and the real
+    model's runs give latency, offload and determinism only.
+    """
     if not results:
         return "FAIL", "no teflon result (load or run error)"
-    problems = []
+    min_cos = entry.get("min_cosine", 0.99)
+    hard, soft = [], []      # hard: wrong output or run error, never excused
     for r in results:
         if r.get("status") != "ok":
-            problems.append(r.get("error", "error"))
-            break
-        acc = r.get("accuracy") or {}
-        cos = acc.get("cosine")
+            hard.append(r.get("error", "error"))
+            continue
+        hard += output_problems(r, min_cos, check_accuracy=compare_results is None)
         lat = (r.get("latency_ms") or {}).get("mean")
         off = r.get("npu_offloaded", (r.get("npu_irq_delta") or 0) > 0)
-        if cos is not None and cos < entry.get("min_cosine", 0.99):
-            problems.append(f"cosine {cos} < {entry.get('min_cosine', 0.99)}")
         if not off:
-            problems.append("no NPU IRQ (whole graph on the CPU)")
+            soft.append("no NPU IRQ (whole graph on the CPU)")
         limit = (entry.get("max_latency_ms") or {}).get(board)
         if limit and lat and lat > limit:
-            problems.append(f"latency {lat:.2f} ms > {limit} ms")
+            soft.append(f"latency {lat:.2f} ms > {limit} ms")
+    if runs_differ(results):
+        hard.append(runs_differ(results))
+    if compare_results is not None:
+        tag = f"inputs of {entry.get('compare_inputs_of')}"
+        if not compare_results:
+            hard.append(f"{tag}: no teflon result")
+        for r in compare_results:
+            if r.get("status") != "ok":
+                hard.append(f"{tag}: {r.get('error', 'error')}")
+                continue
+            hard += [f"{tag}: {p}" for p in output_problems(r, min_cos)]
+        if runs_differ(compare_results):
+            hard.append(f"{tag}: {runs_differ(compare_results)}")
+    problems = list(dict.fromkeys(hard + soft))
     if not problems:
         return "PASS", ""
-    # Wrong output and run errors always fail; "partial"/"cpu" only excuses
-    # missing offload and latency.
-    if any(p.startswith("cosine") for p in problems) or any(r.get("status") != "ok" for r in results):
+    # "partial"/"cpu" only excuses missing offload and latency.
+    if hard or entry.get("expect") not in ("partial", "cpu"):
         return "FAIL", "; ".join(problems)
-    if entry.get("expect") in ("partial", "cpu"):
-        return "KNOWN-GAP", "; ".join(problems)
-    return "FAIL", "; ".join(problems)
+    return "KNOWN-GAP", "; ".join(problems)
 
 
 def summarize_runs(results):
     out = []
     for r in results:
         acc = r.get("accuracy") or {}
+        per = r.get("per_invoke") or {}
         out.append({
             "workload": r.get("workload"),
             "status": r.get("status"),
-            "cosine": acc.get("cosine"),
+            "cosine": acc.get("cosine"),            # worst invoke
             "max_diff": acc.get("max_diff"),
+            "first_cosine": (r.get("accuracy_first") or {}).get("cosine"),
+            "deterministic": r.get("deterministic"),
+            "distinct_outputs": r.get("distinct_outputs"),
+            "invokes": per.get("invokes"),
+            "output_digest": r.get("output_digest"),
             "latency_ms": (r.get("latency_ms") or {}).get("mean"),
             "samples": (r.get("latency_ms") or {}).get("samples"),
             "irq_delta": r.get("npu_irq_delta"),
@@ -448,6 +543,7 @@ class Bench:
         self.dmesg_mark = None      # last kernel log line seen
         self.teflon_lib = "/usr/lib/libteflon.so"
         self.env = list(getattr(args, "env", None) or [])
+        self.repeat = max(1, getattr(args, "repeat", 1) or 1)
         self.kernel_errors = []
 
     # kernel log -------------------------------------------------------------
@@ -557,21 +653,34 @@ class Bench:
             remote = f"{REMOTE_DIR}/{os.path.basename(local)}"
             self.t.push(local, remote)
             pushed[e["name"]] = remote
-            rc, rep, err = self.run_perf(f"op_{e['name']}", [remote], self.args.op_iters, 1, timeout=300)
-            res = teflon_results(rep)
-            tables = parse_teflon_support(err)
-            placement, detail = classify_probe(res[0] if res else None, tables)
-            if rc != 0 and placement != "ERROR":
-                placement, detail = "ERROR", f"tool exit code {rc}"
+            classified, results, all_tables, errs = [], [], [], []
+            for k in range(self.repeat):
+                tag = f"op_{e['name']}" + (f"_r{k}" if self.repeat > 1 else "")
+                rc, rep, err = self.run_perf(tag, [remote], self.args.op_iters, 1, timeout=300)
+                res = teflon_results(rep)
+                tables = parse_teflon_support(err)
+                pd = classify_probe(res[0] if res else None, tables)
+                if rc != 0 and pd[0] != "ERROR":
+                    pd = ("ERROR", f"tool exit code {rc}")
+                classified.append(pd)
+                results += res[:1]
+                all_tables.append(tables)
+                errs += self.check_dmesg(f"op {e['name']}")
+            placement, detail, flaky = combine_probe_runs(classified, results)
             expect = (e.get("expect") or {}).get(board, "unknown")
-            verdict = probe_verdict(expect, placement)
-            errs = self.check_dmesg(f"op {e['name']}")
+            verdict = "FAIL" if flaky else probe_verdict(expect, placement)
             if errs:
                 verdict, detail = "FAIL", (detail + "; " if detail else "") + f"kernel: {errs[0]}"
-            r0 = summarize_runs(res)[0] if res else {}
+            runs = summarize_runs(results)
+            r0 = runs[0] if runs else {}
+            cos = [r["cosine"] for r in runs if r.get("cosine") is not None]
+            mdiff = [r["max_diff"] for r in runs if r.get("max_diff") is not None]
             out.append({"name": e["name"], "op": e["op"], "expect": expect, "placement": placement,
                         "verdict": verdict, "detail": detail, "declined_by": declined_by(e, board),
-                        "teflon_log": bool(tables), **{k: r0.get(k) for k in ("cosine", "max_diff", "latency_ms", "samples", "irq_delta")}})
+                        "teflon_log": all(bool(t) for t in all_tables), "repeats": self.repeat,
+                        **{k: r0.get(k) for k in ("latency_ms", "samples", "irq_delta", "first_cosine")},
+                        "cosine": min(cos) if cos else None, "max_diff": max(mdiff) if mdiff else None,
+                        "deterministic": all(r.get("deterministic") for r in runs) if runs else None})
             print(f"  {e['name']:24s} {placement:8s} expect {expect:8s} {verdict} {detail}")
         return out
 
@@ -593,20 +702,53 @@ class Bench:
             remote = f"{REMOTE_DIR}/{entry['file']}"
             self.t.push(local, remote)
             pushed[entry["name"]] = remote
-            rc, rep, err = self.run_perf(entry["name"], [remote], self.args.iters, self.args.warmup)
-            res = teflon_results(rep)
-            verdict, details = evaluate_model(entry, board, res)
-            if rc != 0 and verdict == "PASS":
-                verdict, details = "FAIL", f"tool exit code {rc}"
-            errs = self.check_dmesg(f"model {entry['name']}")
+            cmp_op = entry.get("compare_inputs_of")
+            cmp_remote, cmp_tensors = None, None
+            if cmp_op:
+                # Accuracy on the tensors that feed cmp_op (derived model, made here).
+                with open(local, "rb") as f:
+                    derived, idx, names = tflite_outputs.inputs_of(f.read(), cmp_op)
+                cmp_local = os.path.join(self.raw_dir, "derived",
+                                         os.path.splitext(entry["file"])[0] + ".inputs_of.tflite")
+                os.makedirs(os.path.dirname(cmp_local), exist_ok=True)
+                with open(cmp_local, "wb") as f:
+                    f.write(derived)
+                cmp_remote = f"{REMOTE_DIR}/{os.path.basename(cmp_local)}"
+                cmp_tensors = [f"{i} {n}" for i, n in zip(idx, names)]
+                self.t.push(cmp_local, cmp_remote)
+            res, cmp_res, rcs, errs, err = [], [] if cmp_op else None, [], [], ""
+            for k in range(self.repeat):
+                sfx = f"_r{k}" if self.repeat > 1 else ""
+                rc, rep, log = self.run_perf(entry["name"] + sfx, [remote], self.args.iters, self.args.warmup)
+                res += teflon_results(rep)[:1]
+                rcs.append(rc)
+                err = err or log
+                errs += self.check_dmesg(f"model {entry['name']}")
+                if cmp_op:
+                    rc, rep, _ = self.run_perf(entry["name"] + ".inputs_of" + sfx, [cmp_remote],
+                                               self.args.iters, self.args.warmup)
+                    cmp_res += teflon_results(rep)[:1]
+                    rcs.append(rc)
+                    errs += self.check_dmesg(f"model {entry['name']} (inputs of {cmp_op})")
+            verdict, details = evaluate_model(entry, board, res, cmp_res)
+            missing = [f"{len(x)}/{self.repeat} {what} runs gave a result"
+                       for x, what in ((res, "model"), (cmp_res, "inputs_of")) if x is not None and len(x) != self.repeat]
+            if missing:
+                verdict, details = "FAIL", "; ".join(missing + ([details] if details else []))
+            if any(rcs) and verdict == "PASS":
+                verdict, details = "FAIL", f"tool exit code {[rc for rc in rcs if rc][0]}"
             if errs:
                 verdict, details = "FAIL", (details + "; " if details else "") + f"kernel: {errs[0]}"
             brk = op_breakdown(parse_teflon_support(err))
-            out.append({"name": entry["name"], "expect": entry.get("expect"),
-                        "features": entry.get("features", []), "verdict": verdict, "details": details,
-                        "runs": summarize_runs(res),
-                        "ops_on_npu": {k: v["npu"] for k, v in brk.items() if v["npu"]},
-                        "ops_on_cpu": {k: v["cpu"] for k, v in brk.items() if v["cpu"]}})
+            m = {"name": entry["name"], "expect": entry.get("expect"),
+                 "features": entry.get("features", []), "verdict": verdict, "details": details,
+                 "repeats": self.repeat, "runs": summarize_runs(res),
+                 "ops_on_npu": {k: v["npu"] for k, v in brk.items() if v["npu"]},
+                 "ops_on_cpu": {k: v["cpu"] for k, v in brk.items() if v["cpu"]}}
+            if cmp_op:
+                m.update(compare_inputs_of=cmp_op, compare_tensors=cmp_tensors,
+                         compare_runs=summarize_runs(cmp_res))
+            out.append(m)
             print(f"  {entry['name']}: {verdict} {details}")
         return out
 
@@ -627,8 +769,11 @@ class Bench:
             bad = [r for r in res if r.get("status") != "ok"]
             by_name = {}
             for r in res:
-                by_name.setdefault(r.get("workload"), set()).add((r.get("accuracy") or {}).get("cosine"))
-            unstable = sorted(k for k, v in by_name.items() if len(v) > 1)
+                # Same output bytes on every load; every invoke of a load the same too.
+                by_name.setdefault(r.get("workload"), set()).add(
+                    r.get("output_digest") or (r.get("accuracy") or {}).get("cosine"))
+            unstable = sorted({k for k, v in by_name.items() if len(v) > 1} |
+                              {r.get("workload") for r in res if r.get("status") == "ok" and invoke_problem(r)})
             errs = self.check_dmesg(f"switch {a}/{b}")
             ok = rc == 0 and len(res) == len(seq) and not bad and not unstable and not errs
             out.append({"pair": [a, b], "sequence": seq, "verdict": "PASS" if ok else "FAIL",
@@ -711,6 +856,10 @@ def overall(report):
     return "INCOMPLETE" if incomplete_reasons(report) else "PASS"
 
 
+def _det(v):
+    return {True: "yes", False: "**NO**"}.get(v, "-")
+
+
 def write_markdown(report, path):
     pf = report.get("preflight") or {}
     prof = pf.get("profile") or {}
@@ -732,14 +881,16 @@ def write_markdown(report, path):
         L += ["## Operator map (single-op probes)", "",
               "Placement: NPU = Teflon claimed every node and the NPU raised IRQs; CLAIMED = claimed, "
               "no IRQ (Mesa CPU-staged); PARTIAL = some nodes on the CPU; CPU = Teflon declined it; "
-              "WRONG = claimed but output differs.", "",
-              "| Probe | TFLite op | Expect | Placement | Verdict | IRQs | Cosine | Max diff | ms | Declined by / detail |",
-              "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+              "WRONG = claimed but output differs from the CPU, or differs between invokes or runs. "
+              "Cosine and max diff are the worst invoke (warmup included) over all runs.", "",
+              "| Probe | TFLite op | Expect | Placement | Verdict | IRQs | Cosine | 1st invoke | Max diff | Same each invoke | ms | Declined by / detail |",
+              "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
         for p in report["ops"]:
             lat = p.get("latency_ms")
-            L.append("| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
+            L.append("| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |".format(
                 p["name"], p["op"], p.get("expect", "-"), p["placement"], p["verdict"],
-                p.get("irq_delta", "-"), p.get("cosine", "-"), p.get("max_diff", "-"),
+                p.get("irq_delta", "-"), p.get("cosine", "-"), p.get("first_cosine", "-"), p.get("max_diff", "-"),
+                _det(p.get("deterministic")),
                 f"{lat:.3f}" if isinstance(lat, (int, float)) else "-",
                 p.get("detail") or (p.get("declined_by") if p["placement"] == "CPU" else "") or ""))
         cpu = [p for p in report["ops"] if p["placement"] == "CPU"]
@@ -753,15 +904,24 @@ def write_markdown(report, path):
         L.append("")
     if report.get("models"):
         L += ["## Models", "",
-              "| Model | Expect | Verdict | Cosine | Max diff | Latency (ms) | NPU IRQs | Ops on CPU | Notes |",
-              "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+              "Cosine and max diff: worst invoke (warmup included) of the first run; 1st invoke: the "
+              "first invoke after load. Same each invoke: every invoke of every run byte-identical. "
+              "Models with \"compared on\" take accuracy from the tensors feeding that op.", "",
+              "| Model | Expect | Verdict | Runs | Cosine | 1st invoke | Max diff | Same each invoke | Latency (ms) | NPU IRQs | Ops on CPU | Notes |",
+              "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
         for m in report["models"]:
             r = (m.get("runs") or [{}])[0]
+            a = (m.get("compare_runs") or m.get("runs") or [{}])[0]
             lat = r.get("latency_ms")
+            det = [x.get("deterministic") for x in (m.get("runs") or []) + (m.get("compare_runs") or [])]
             cpu_ops = ", ".join(f"{k}×{v}" for k, v in sorted(m.get("ops_on_cpu", {}).items())) or "-"
-            L.append(f"| {m['name']} | {m.get('expect')} | {m['verdict']} | {r.get('cosine', '-')} | "
-                     f"{r.get('max_diff', '-')} | {f'{lat:.3f}' if isinstance(lat, (int, float)) else '-'} | "
-                     f"{r.get('irq_delta', '-')} | {cpu_ops} | {m.get('details', '')} |")
+            note = (f"compared on inputs of {m['compare_inputs_of']}; " if m.get("compare_inputs_of") else "") + \
+                m.get("details", "")
+            L.append(f"| {m['name']} | {m.get('expect')} | {m['verdict']} | {len(m.get('runs') or [])} | "
+                     f"{a.get('cosine', '-')} | {a.get('first_cosine', '-')} | {a.get('max_diff', '-')} | "
+                     f"{_det(False if False in det else (True if det and None not in det else None))} | "
+                     f"{f'{lat:.3f}' if isinstance(lat, (int, float)) else '-'} | "
+                     f"{r.get('irq_delta', '-')} | {cpu_ops} | {note} |")
         L.append("")
     if report.get("switch"):
         L += ["## Model switching (one process)", ""]
@@ -807,6 +967,9 @@ def main(argv=None):
     ap.add_argument("--warmup", type=int, default=3)
     ap.add_argument("--op-iters", type=int, default=5, help="timed iterations per op probe")
     ap.add_argument("--switch-rounds", type=int, default=3)
+    ap.add_argument("--repeat", type=int, default=1, metavar="N",
+                    help="run every op probe and model in N separate processes; a run that differs "
+                         "from the others (placement or output bytes) fails")
     ap.add_argument("--reload", type=int, default=0, help="etnaviv rmmod/modprobe cycles")
     ap.add_argument("--baseline", default=None)
     ap.add_argument("--latency-slack", type=float, default=0.15)
@@ -853,7 +1016,7 @@ def main(argv=None):
     for e in args.env:
         if "=" not in e:
             ap.error(f"--env needs KEY=VALUE, got {e!r}")
-    report = {"schema": "npu-sweep/3", "date": stamp, "only": args.only,
+    report = {"schema": "npu-sweep/4", "date": stamp, "only": args.only, "repeat": args.repeat,
               "iters": args.iters, "op_iters": args.op_iters, "pin_cpu": args.pin_cpu, "host": args.host or f"serial:{args.serial}",
               "stages": stages, "env": args.env,
               "preflight": pf, "ops": [], "models": [], "switch": []}

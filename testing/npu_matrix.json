@@ -3,7 +3,8 @@
     "NPU test matrix for testing/npu_sweep.py. The human-readable view is docs/common/NPU_A733_T527_MAPPING.md section 3; keep the two in step (the sweep prints EXPECT-MISMATCH / NEW when a board does better or worse than written here).",
     "boards: what preflight checks on each SoC. mesa_patches is what the Buildroot defconfig actually applies.",
     "op_probes: one single-op model per entry (testing/npu_op_probes.py). expect per board: npu = Teflon claims it and the NPU raises IRQs; claimed = Teflon claims it, IRQs not required (Mesa CPU-staged path); cpu = Teflon declines it (known gap); unknown = not measured yet. declined_by names the layer that turns the op away today (source reading of Mesa 26.1.7 + our patches).",
-    "models: real .tflite files from --model-dir. expect npu = must offload (NPU IRQs > 0) and meet min_cosine / max_latency_ms; ops that Teflon declines are listed per model, not failed. partial = may not offload yet (a failure is reported as KNOWN-GAP)."
+    "models: real .tflite files from --model-dir. expect npu = must offload (NPU IRQs > 0) and meet min_cosine / max_latency_ms; ops that Teflon declines are listed per model, not failed. partial = may not offload yet (a failure is reported as KNOWN-GAP). Wrong output never is: min_cosine applies to every invoke (warmup included), and outputs that differ between invokes or --repeat runs fail.",
+    "compare_inputs_of: take accuracy from a derived model whose outputs are the non-constant inputs of the first operator of that name (tools/tflite_outputs.py, made on the host and pushed); the real model is still run for latency, offload and determinism."
   ],
   "boards": {
     "a733": {
@@ -12,7 +13,7 @@
       "npu_revision": "9202",
       "nn_cores": 8,
       "tp_cores": 0,
-      "mesa_patches": ["0001", "0002", "0003", "0004"],
+      "mesa_patches": ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009", "0010", "0011", "0012", "0013", "0014"],
       "kernel_config": ["CONFIG_DRM_ETNAVIV"],
       "irq_name": "3600000.npu"
     },
@@ -95,7 +96,9 @@
       "file": "ssd_mobilenet_v1_quant.tflite",
       "boards": ["a733", "t527"],
       "expect": "partial",
-      "min_cosine": 0.99,
+      "min_cosine": 0.999,
+      "compare_inputs_of": "TFLite_Detection_PostProcess",
+      "_note": "accuracy on the box/class tensors feeding the post-process (cosine 0.999997 on the A7Z, 2026-12); its sorted NMS output reorders on tied scores (element-wise cosine 0.075 with matching inputs)",
       "features": ["CONV_2D", "DEPTHWISE_CONV_2D", "CONCATENATION", "RESHAPE", "LOGISTIC"]
     },
     {

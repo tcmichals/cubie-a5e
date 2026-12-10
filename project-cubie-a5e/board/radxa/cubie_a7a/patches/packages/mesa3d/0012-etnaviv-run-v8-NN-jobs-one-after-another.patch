@@ -1,0 +1,60 @@
+From bbf91b618b024a12322ca10798771216a9fd7909 Mon Sep 17 00:00:00 2001
+From: Tim Michals <tcmichals@gmail.com>
+Date: Wed, 9 Dec 2026 22:59:34 -0600
+Subject: [PATCH] etnaviv: run v8 NN jobs one after another
+
+The HW_V83 path wrote the NN instruction address with bit 0 set (address
++ 1, copied from the vendor network binaries). That bit lets the NN
+engine start a job while the previous one is still running. Each job of
+a Teflon graph reads the output of an earlier job, so the overlap made
+jobs read activations that were not written yet, i.e. the values left
+from the previous invoke.
+
+Measured on the A733 (Cubie A7Z), MobileNetV2 uint8 with a fixed input:
+the output changed on every invoke and between processes (max diff
+against the TFLite CPU kernels 102, 74, 68, 31, 17 over five invokes,
+always converging towards the correct result), with and without
+ETNA_MESA_DEBUG=npu_no_batching. Waiting for each job's fence on the
+CPU, or delaying the front end after each job, gave the stable result
+(max diff 4). Semaphore/stall tokens, the vendor's NN_CONFIG value and
+no_flush = 0 did not help. With address + 0 the result is the same on
+every invoke and in every process.
+
+Write address + 0 followed by 0x10a4 = 0, the sequence the vendor uses
+for its FP32-output convolutions; keep address + 1 for
+ETNA_MESA_DEBUG=npu_parallel, as the v7 path does.
+---
+ src/gallium/drivers/etnaviv/etnaviv_ml_nn.c | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c b/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
+index 73aefa4..f062c82 100644
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
+@@ -1378,11 +1378,22 @@ etna_ml_emit_operation_nn(struct pipe_context *pctx,
+       etna_set_state(stream, VIVS_GL_OCB_REMAP_END, 0x0);
+       etna_set_state(stream, VIVS_GL_NN_CONFIG, 0x0493e040);
+       etna_set_state(stream, 0x03968, 0x00451440);
++      /* Bit 0 of the instruction address lets the NN engine start this job
++       * while the previous one is still running. Every job here reads the
++       * output of an earlier one, so that is only safe with
++       * ETNA_MESA_DEBUG=npu_parallel. On the A733 the overlap made
++       * MobileNetV2 read stale activations: a different result on every
++       * invoke (cosine 0.993-0.999 against the CPU, converging over
++       * repeated invokes). The vendor uses the same "address + 0, then
++       * 0x10a4 = 0" sequence for its FP32-output convolutions. */
++      unsigned inst_offset = DBG_ENABLED(ETNA_DBG_NPU_PARALLEL) ? 1 : 0;
+       etna_set_state_reloc(stream, VIVS_PS_NN_INST_ADDR, &(struct etna_reloc) {
+          .bo = operation->configs[0],
+          .flags = ETNA_RELOC_READ,
+-         .offset = 1,
++         .offset = inst_offset,
+       });
++      if (!inst_offset)
++         etna_set_state(stream, VIVS_PS_UNK10A4, 0x0);
+       return;
+    }
+ 
+-- 
+2.53.0
+

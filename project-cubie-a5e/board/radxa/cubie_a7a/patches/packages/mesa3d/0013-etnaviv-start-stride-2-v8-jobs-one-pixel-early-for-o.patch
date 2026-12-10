@@ -1,0 +1,81 @@
+From 7f5f6bfcfb5a35520032023edad4d7af9a5ae161 Mon Sep 17 00:00:00 2001
+From: Tim Michals <tcmichals@gmail.com>
+Date: Wed, 9 Dec 2026 22:59:50 -0600
+Subject: [PATCH] etnaviv: start stride-2 v8 jobs one pixel early for odd input
+ sizes
+
+On HW_V83 a stride-2 depthwise convolution (and the pointwise cases
+with pooling_first_pixel) runs as a stride-1 job that keeps the first
+pixel of each 2x2 block. The input offset was only set for a few small
+shapes, so every other stride-2 job started at pixel 0. That is right
+for even input sizes, where TFLite puts all of the SAME padding at the
+bottom and right, but an odd input size (75x75 -> 38x38 and 19x19 ->
+10x10 in SSD MobileNetV1 300x300) has padding_top = padding_left = 1.
+
+Measured on the A733: the NPU output of the 75x75x96 stride-2
+depthwise layer of SSD MobileNetV1 matched a host model of the layer
+with padding (0, 0) exactly and differed from TFLite by up to 196 in
+70 % of the values. With offset -1 it differs by at most 5 (rounding of
+the input already differing by one), and every later backbone layer
+follows.
+
+Keep the padding of the TFLite operation and use offset -1 for
+padding 1. 5x5 kernels (offset -2) are not tested and keep the old
+behaviour.
+---
+ src/gallium/drivers/etnaviv/etnaviv_ml.h    |  2 ++
+ src/gallium/drivers/etnaviv/etnaviv_ml_nn.c | 18 ++++++++++++++++++
+ 2 files changed, 20 insertions(+)
+
+diff --git a/src/gallium/drivers/etnaviv/etnaviv_ml.h b/src/gallium/drivers/etnaviv/etnaviv_ml.h
+index 2585255..725354d 100644
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml.h
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml.h
+@@ -110,6 +110,8 @@ struct etna_operation {
+    bool relu;
+ 
+    unsigned stride;
++   unsigned padding_top;
++   unsigned padding_left;
+ 
+    unsigned input_tensors[MAX_TENSORS];
+    unsigned input_count;
+diff --git a/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c b/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
+index f062c82..695d26b 100644
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml_nn.c
+@@ -571,6 +571,8 @@ etna_ml_lower_convolution(struct etna_ml_subgraph *subgraph,
+                              poperation->conv.padding_left > 0 ||
+                              poperation->conv.padding_right > 0;
+    operation->stride = poperation->conv.stride_x;
++   operation->padding_top = poperation->conv.padding_top;
++   operation->padding_left = poperation->conv.padding_left;
+ 
+    operation->input_count = 1;
+    operation->input_width = poperation->input_tensors[0]->dims[1];
+@@ -1156,6 +1158,22 @@ create_nn_config(struct etna_ml_subgraph *subgraph, const struct etna_operation
+          map->in_image_y_offset_bit_3 = 0x1;
+          map->unused7_2 = nn_core_version == 8;
+          map->unused7_3 = nn_core_version == 8;
++      } else if (nn_core_version == 8 && operation->stride == 2 &&
++                 operation->pooling_first_pixel &&
++                 operation->padding_top == 1 && operation->padding_left == 1) {
++         /* Stride 2 runs as a stride-1 job that keeps the first pixel of
++          * every 2x2 block, so the image has to start padding_top pixels
++          * before the input. With an even input size TFLite puts all of the
++          * SAME padding at the bottom/right (padding_top 0, offset 0); with
++          * an odd size (e.g. 75x75 and 19x19 in SSD MobileNet) a 3x3 kernel
++          * starts one pixel early. Only this case is tested (5x5 kernels
++          * would need offset -2). */
++         map->in_image_x_offset = 0x7;
++         map->in_image_y_offset = 0x7;
++         map->in_image_x_offset_bit_3 = 0x1;
++         map->in_image_y_offset_bit_3 = 0x1;
++         map->unused7_2 = 1;
++         map->unused7_3 = 1;
+       }
+    }
+ 
+-- 
+2.53.0
+

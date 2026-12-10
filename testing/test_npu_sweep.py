@@ -23,6 +23,9 @@ REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import npu_op_probes  # noqa: E402
 import npu_sweep  # noqa: E402
+sys.path.insert(1, os.path.join(REPO, "tools"))
+import npu_perf_compare  # noqa: E402
+import tflite_outputs  # noqa: E402
 
 SYSROOT = os.path.join(os.path.dirname(REPO), "bld.a7a", "target")
 
@@ -38,10 +41,16 @@ idx type            ver support     inputs
 """
 
 
-def teflon_result(cos=1.0, irq=7, status="ok", max_diff=0, lat=1.0):
-    return {"workload": "w", "backend": "teflon", "status": status, "npu_irq_delta": irq,
-            "npu_offloaded": irq > 0, "latency_ms": {"mean": lat},
-            "accuracy": {"cosine": cos, "max_diff": max_diff}}
+def teflon_result(cos=1.0, irq=7, status="ok", max_diff=0, lat=1.0, first=None, det=True,
+                  digest="d0", workload="w"):
+    """A teflon result as tools/npu_perf_compare.py writes it ("accuracy" = worst invoke)."""
+    return {"workload": workload, "backend": "teflon", "status": status, "npu_irq_delta": irq,
+            "npu_offloaded": irq > 0, "latency_ms": {"mean": lat, "samples": 20},
+            "accuracy": {"cosine": cos, "max_diff": max_diff},
+            "accuracy_first": {"cosine": cos if first is None else first, "max_diff": max_diff},
+            "deterministic": det, "distinct_outputs": 1 if det else 3,
+            "first_divergent_invoke": None if det else 1, "output_digest": digest,
+            "per_invoke": {"invokes": 21, "warmup": 1}}
 
 
 class ProbeModels(unittest.TestCase):
@@ -129,6 +138,13 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(npu_sweep.classify_probe(teflon_result(max_diff=9), sup)[0], "WRONG")
         self.assertEqual(npu_sweep.classify_probe(teflon_result(status="error"), sup)[0], "ERROR")
         self.assertEqual(npu_sweep.classify_probe(None, sup)[0], "ERROR")
+        # outputs that change between invokes, or no per-invoke data: never a pass
+        self.assertEqual(npu_sweep.classify_probe(teflon_result(det=False), sup)[0], "WRONG")
+        r = teflon_result()
+        del r["deterministic"]
+        self.assertEqual(npu_sweep.classify_probe(r, sup)[0], "WRONG")
+        # a wrong first invoke shows in the worst-invoke accuracy
+        self.assertEqual(npu_sweep.classify_probe(teflon_result(cos=0.4, first=0.4), sup)[0], "WRONG")
         mixed = [[(0, "CONV", 1, True), (1, "ADD", 1, False)]]
         self.assertEqual(npu_sweep.classify_probe(teflon_result(), mixed), ("PARTIAL", "on the CPU: ADD"))
         # no verbose log: fall back to IRQs
@@ -159,6 +175,50 @@ class Verdicts(unittest.TestCase):
         # wrong output fails even when the model is only expected to run partly on the NPU
         self.assertEqual(npu_sweep.evaluate_model(dict(e, expect="partial"), "a733", [teflon_result(cos=0.24)])[0], "FAIL")
 
+    def test_evaluate_model_every_invoke(self):
+        e = {"expect": "partial", "min_cosine": 0.999}
+        ev = lambda res, cmp=None: npu_sweep.evaluate_model(e, "a733", res, cmp)  # noqa: E731
+        # first invoke wrong (stale data), later ones converged: FAIL, never KNOWN-GAP
+        v, d = ev([teflon_result(cos=0.62, first=0.62, irq=0)])
+        self.assertEqual(v, "FAIL")
+        self.assertIn("first invoke cosine 0.62", d)
+        # outputs change between invokes
+        v, d = ev([teflon_result(det=False, irq=0)])
+        self.assertEqual((v, "differ between invokes" in d), ("FAIL", True))
+        # --repeat: one process gave other bytes
+        v, d = ev([teflon_result(), teflon_result(digest="d1")])
+        self.assertEqual((v, "differ between runs" in d), ("FAIL", True))
+        self.assertEqual(ev([teflon_result(), teflon_result()])[0], "PASS")
+        # no CPU reference: not a pass
+        r = teflon_result()
+        r["accuracy"] = None
+        self.assertEqual(ev([r])[0], "FAIL")
+
+    def test_evaluate_model_compare_inputs_of(self):
+        e = {"expect": "partial", "min_cosine": 0.999, "compare_inputs_of": "TFLite_Detection_PostProcess"}
+        real = [teflon_result(cos=0.075, digest="r")]         # sorted NMS output: cosine meaningless
+        good = [teflon_result(cos=0.999997, digest="c")]
+        self.assertEqual(npu_sweep.evaluate_model(e, "a733", real, good), ("PASS", ""))
+        v, d = npu_sweep.evaluate_model(e, "a733", real, [teflon_result(cos=0.9, first=0.9)])
+        self.assertEqual(v, "FAIL")
+        self.assertIn("inputs of TFLite_Detection_PostProcess: first invoke cosine 0.9", d)
+        # the real model must still be deterministic
+        self.assertEqual(npu_sweep.evaluate_model(e, "a733", [teflon_result(cos=0.075, det=False)], good)[0], "FAIL")
+        self.assertEqual(npu_sweep.evaluate_model(e, "a733", real, [])[0], "FAIL")
+        # latency/offload from the real run only: no IRQ there is a KNOWN-GAP for a partial model
+        self.assertEqual(npu_sweep.evaluate_model(e, "a733", [teflon_result(cos=0.075, irq=0)], good)[0], "KNOWN-GAP")
+
+    def test_combine_probe_runs(self):
+        c = npu_sweep.combine_probe_runs
+        same = [teflon_result(), teflon_result()]
+        self.assertEqual(c([("NPU", ""), ("NPU", "")], same), ("NPU", "", False))
+        p, d, flaky = c([("NPU", ""), ("CLAIMED", "")], same)
+        self.assertEqual((p, flaky), ("CLAIMED", True))
+        self.assertIn("placement differs", d)
+        p, d, flaky = c([("NPU", ""), ("NPU", "")], [teflon_result(), teflon_result(digest="x")])
+        self.assertEqual((p, flaky), ("WRONG", True))
+        self.assertEqual(c([], [])[0], "ERROR")
+
     def test_compare_baseline(self):
         base = {"ops": [{"name": "add", "placement": "NPU"}, {"name": "mul", "placement": "CPU"}],
                 "models": [{"name": "m", "verdict": "PASS", "runs": [{"cosine": 1.0, "latency_ms": 5.0}],
@@ -174,8 +234,11 @@ class Verdicts(unittest.TestCase):
 class FakeBoard:
     """Stands in for Target: answers the commands npu_sweep sends to an A7A."""
 
+    flaky = ()       # workload names whose output bytes change from one process to the next
+
     def __init__(self, *a, **k):
         self.files = {}
+        self.runs = {}
         self.dmesg = ["[ 1.0] etnaviv-gpu 3600000.npu: model: GC9000, revision: 9202"]
 
     def push(self, local, remote):
@@ -206,7 +269,12 @@ class FakeBoard:
             op = "CONV" if on_npu else "MAXPOOL"
             log = f"  0 {op:15s} v1  {'supported' if on_npu else 'unsupported'} in: 0(u8) out: 1(u8)\n"
             n_models = cmd.count("--model ")
-            self.report = {"results": [teflon_result(irq=5 if on_npu else 0, lat=1.0)] * n_models}
+            n = self.runs[name] = self.runs.get(name, 0) + 1
+            digest = f"{name}-{n if name in self.flaky else 0}"
+            # the real SSD output is sorted after NMS: element-wise cosine is meaningless
+            cos = 0.075 if name == "ssd_mobilenet_fake" else 1.0
+            self.report = {"results": [teflon_result(irq=5 if on_npu else 0, lat=1.0, cos=cos, digest=digest,
+                                                     workload=name)] * n_models}
             return 0, "", log
         if cmd.startswith("cat /tmp/npu-sweep/") and cmd.endswith(".json 2>/dev/null"):
             return 0, json.dumps(self.report), ""
@@ -237,6 +305,106 @@ class EndToEnd(unittest.TestCase):
             self.assertIn("MMU fault", md)
         finally:
             shutil.rmtree(out)
+
+
+class EndToEndRepeatAndCompare(unittest.TestCase):
+    """--repeat and compare_inputs_of through main() with the fake board."""
+
+    def run_main(self, flaky=()):
+        out = tempfile.mkdtemp(prefix="npu-sweep-test-", dir=HERE)
+        self.addCleanup(shutil.rmtree, out)
+        # A small real .tflite stands in for the SSD: conv(x) + x, compared on the ADD inputs.
+        npu_op_probes.write_probes(out, "^residual_conv_add$")
+        src = [f for f in os.listdir(out) if f.endswith(".tflite")][0]
+        os.rename(os.path.join(out, src), os.path.join(out, "ssd_mobilenet_fake.tflite"))
+        with open(npu_sweep.DEFAULT_MATRIX) as f:
+            matrix = json.load(f)
+        matrix["models"] = [{"name": "ssd_mobilenet_fake", "file": "ssd_mobilenet_fake.tflite", "boards": ["a733"],
+                             "expect": "partial", "min_cosine": 0.999, "compare_inputs_of": "ADD"}]
+        matrix["switch"] = {"pairs": []}
+        mpath = os.path.join(out, "matrix.json")
+        with open(mpath, "w") as f:
+            json.dump(matrix, f)
+        board = type("Flaky", (FakeBoard,), {"flaky": flaky})
+        with mock.patch.object(npu_sweep, "Target", board):
+            rc = npu_sweep.main(["--host", "fake", "--out-dir", out, "--model-dir", out, "--matrix", mpath,
+                                 "--stages", "preflight,ops,models", "--only", "^(conv2d_3x3_s1|ssd_mobilenet_fake)$",
+                                 "--repeat", "3"])
+        rep = json.load(open(os.path.join(out, "report.json")))
+        return rc, rep, out
+
+    def test_repeat_and_compare_pass(self):
+        rc, rep, out = self.run_main()
+        m = rep["models"][0]
+        self.assertEqual(m["verdict"], "PASS", m["details"])          # 0.075 on the real output is ignored
+        self.assertEqual(len(m["runs"]), 3)
+        self.assertEqual(len(m["compare_runs"]), 3)
+        self.assertEqual(m["compare_inputs_of"], "ADD")
+        self.assertTrue(os.path.exists(os.path.join(out, "raw", "derived", "ssd_mobilenet_fake.inputs_of.tflite")))
+        self.assertTrue(os.path.exists(os.path.join(out, "raw", "ssd_mobilenet_fake.inputs_of_r2.json")))
+        self.assertEqual(rep["ops"][0]["repeats"], 3)
+        self.assertEqual(rep["ops"][0]["verdict"], "PASS")
+        self.assertEqual(rep["overall"], "PASS")
+        self.assertEqual(rc, 0)
+
+    def test_flaky_model_and_probe_fail(self):
+        rc, rep, _ = self.run_main(flaky=("ssd_mobilenet_fake.inputs_of", "probe_conv2d_3x3_s1"))
+        m = rep["models"][0]
+        self.assertEqual(m["verdict"], "FAIL")
+        self.assertIn("inputs of ADD: outputs differ between runs", m["details"])
+        self.assertEqual(rep["ops"][0]["placement"], "WRONG")
+        self.assertEqual(rep["ops"][0]["verdict"], "FAIL")
+        self.assertEqual(rc, 1)
+
+
+class PerInvokeCheck(unittest.TestCase):
+    """tools/npu_perf_compare.py: every invoke is compared, not only the last one."""
+
+    def test_stale_first_invoke_is_seen(self):
+        ref = [bytes([128 + (i % 50) for i in range(200)])]
+        stale = [bytes([128] * 200)]                   # first invoke read a buffer not yet written
+        c = npu_perf_compare.invoke_check([stale, ref, ref, ref], 1, ref, [npu_perf_compare.TFLITE_UINT8])
+        self.assertFalse(c["deterministic"])
+        self.assertEqual(c["distinct_outputs"], 2)
+        self.assertEqual(c["first_divergent_invoke"], 1)
+        self.assertEqual(c["cosine"][1:], [1.0, 1.0, 1.0])
+        self.assertLess(c["first"]["cosine"], 0.5)
+        self.assertEqual(c["worst"]["cosine"], c["first"]["cosine"])
+        self.assertEqual(c["worst"]["max_diff"], 49)
+        f = npu_perf_compare.invoke_fields(c)
+        self.assertEqual(f["accuracy"], c["worst"])
+        self.assertEqual(f["per_invoke"]["invokes"], 4)
+
+    def test_deterministic_run(self):
+        ref = [bytes(range(100)), bytes(range(50))]
+        c = npu_perf_compare.invoke_check([ref] * 5, 2, ref, [3, 3])
+        self.assertTrue(c["deterministic"])
+        self.assertIsNone(c["first_divergent_invoke"])
+        self.assertEqual(c["worst"]["cosine"], 1.0)
+        self.assertEqual(c["output_digest"], npu_perf_compare.outputs_digest(ref))
+        # tensor boundaries are part of the digest
+        self.assertNotEqual(npu_perf_compare.outputs_digest([b"ab", b"c"]), npu_perf_compare.outputs_digest([b"a", b"bc"]))
+        # no reference: determinism only
+        c = npu_perf_compare.invoke_check([ref] * 2, 0)
+        self.assertNotIn("worst", c)
+        self.assertIsNone(npu_perf_compare.invoke_fields(c)["accuracy"])
+        self.assertIsNone(npu_perf_compare.invoke_check([], 0))
+
+
+class TfliteOutputs(unittest.TestCase):
+    def test_inputs_of_repoints_outputs(self):
+        data = npu_op_probes.build_probes("^residual_conv_add$")[0]["data"]
+        _, sg, ops, _ = tflite_outputs.model_info(data)
+        add = next(o for o in ops if o["op"] == "ADD")
+        new, idx, names = tflite_outputs.inputs_of(data, "ADD")
+        produced = {t for o in ops for t in o["outputs"]}
+        self.assertEqual(idx, [t for t in add["inputs"] if t in produced])
+        self.assertTrue(idx)
+        fb, sg2, _, _ = tflite_outputs.model_info(new)
+        self.assertEqual(fb.ints(sg2, 2), idx)
+        self.assertEqual(len(new), len(data))
+        with self.assertRaises(ValueError):
+            tflite_outputs.inputs_of(data, "TFLite_Detection_PostProcess")
 
 
 class FakeSerialPort:

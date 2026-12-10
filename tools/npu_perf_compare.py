@@ -17,6 +17,7 @@ import base64
 import ctypes
 import datetime
 import glob
+import hashlib
 import json
 import math
 import os
@@ -462,7 +463,25 @@ class TFLiteRuntime:
         tf.tflite_plugin_create_delegate.restype = ctypes.c_void_p
         tf.tflite_plugin_destroy_delegate.argtypes = [ctypes.c_void_p]
 
-    def run(self, model_bytes, use_teflon, num_threads=1, warmup=5, iters=50):
+    def _read_outputs(self, interp):
+        t = self.tflite
+        outputs = []
+        out_types = []
+        out_count = t.TfLiteInterpreterGetOutputTensorCount(interp)
+        for idx in range(out_count):
+            tensor = t.TfLiteInterpreterGetOutputTensor(interp, idx)
+            nbytes = t.TfLiteTensorByteSize(tensor)
+            ttype = t.TfLiteTensorType(tensor) if self.has_tensor_type else TFLITE_UINT8
+            out_buf = ctypes.create_string_buffer(nbytes)
+            if t.TfLiteTensorCopyToBuffer(tensor, out_buf, nbytes) != 0:
+                raise RuntimeError("TfLiteTensorCopyToBuffer failed")
+            outputs.append(out_buf.raw)
+            out_types.append(ttype)
+        return outputs, out_types
+
+    def run(self, model_bytes, use_teflon, num_threads=1, warmup=5, iters=50, record_invokes=True):
+        """Run warmup + iters invokes. With record_invokes, "invoke_outputs" holds
+        the outputs of every invoke (warmup first), identical ones as one object."""
         t = self.tflite
         if use_teflon and self.teflon is None:
             raise RuntimeError("libteflon.so not loaded")
@@ -507,9 +526,24 @@ class TFLiteRuntime:
             peak_max_c = start_max_c
             peak_zone, _ = max_thermal(start_zones)
 
+            # Every invoke's outputs are kept (identical ones share one copy), so a
+            # wrong first invoke or outputs that change between invokes are seen:
+            # a check of the last invoke only hid stale-buffer bugs (2026-12).
+            invoke_keys = []
+            unique_outputs = {}
+
+            def record():
+                if not record_invokes:
+                    return
+                outs = self._read_outputs(interp)[0]
+                key = tuple(outs)
+                unique_outputs.setdefault(key, outs)
+                invoke_keys.append(key)
+
             for _ in range(max(0, warmup)):
                 if t.TfLiteInterpreterInvoke(interp) != 0:
                     raise RuntimeError("TfLiteInterpreterInvoke warmup failed")
+                record()
 
             irq_before = read_npu_irqs()
             stat_before = read_proc_stat_cpu()
@@ -522,6 +556,7 @@ class TFLiteRuntime:
                 if rc != 0:
                     raise RuntimeError("TfLiteInterpreterInvoke failed")
                 latencies_ms.append(dt_ms)
+                record()          # outside the timed region
 
             stat_after = read_proc_stat_cpu()
             irq_delta = read_npu_irqs() - irq_before
@@ -532,20 +567,11 @@ class TFLiteRuntime:
                 peak_max_c = end_max_c
                 peak_zone = end_z
 
-            outputs = []
-            out_types = []
-            out_count = t.TfLiteInterpreterGetOutputTensorCount(interp)
-            for idx in range(out_count):
-                tensor = t.TfLiteInterpreterGetOutputTensor(interp, idx)
-                nbytes = t.TfLiteTensorByteSize(tensor)
-                ttype = t.TfLiteTensorType(tensor) if self.has_tensor_type else TFLITE_UINT8
-                out_buf = ctypes.create_string_buffer(nbytes)
-                if t.TfLiteTensorCopyToBuffer(tensor, out_buf, nbytes) != 0:
-                    raise RuntimeError("TfLiteTensorCopyToBuffer failed")
-                outputs.append(out_buf.raw)
-                out_types.append(ttype)
+            outputs, out_types = self._read_outputs(interp)
 
             return {
+                "invoke_outputs": [unique_outputs[k] for k in invoke_keys],
+                "warmup": max(0, warmup),
                 "latencies_ms": latencies_ms,
                 "irq_delta": irq_delta,
                 "cpu_util_pct": compute_cpu_util_pct(stat_before, stat_after),
@@ -661,6 +687,77 @@ def compute_accuracy(ref_outputs, test_outputs, output_types):
         "exact_ratio": round(exact / total, 5),
         "elements": total,
     }
+
+
+def outputs_digest(outputs):
+    """sha256 over all output tensors of one invoke (compares runs across processes)."""
+    h = hashlib.sha256()
+    for raw in outputs:
+        h.update(len(raw).to_bytes(8, "little"))
+        h.update(raw)
+    return h.hexdigest()
+
+
+def invoke_check(invoke_outputs, warmup, ref_outputs=None, output_types=()):
+    """Determinism and accuracy of every invoke of one run.
+
+    invoke_outputs: one list of output tensors per invoke, warmup invokes first.
+    Returns the per-invoke cosine/max_diff against ref_outputs (when given), the
+    first invoke's accuracy, the worst over all invokes (lowest cosine and
+    exact_ratio, highest max_diff and mae), and whether every invoke gave
+    byte-identical outputs. None when no invoke was recorded.
+    """
+    if not invoke_outputs:
+        return None
+    digests = [outputs_digest(o) for o in invoke_outputs]
+    distinct = list(dict.fromkeys(digests))
+    diverged = next((i for i, d in enumerate(digests) if d != digests[0]), None)
+    out = {
+        "invokes": len(invoke_outputs),
+        "warmup": warmup,
+        "deterministic": len(distinct) == 1,
+        "distinct_outputs": len(distinct),
+        "first_divergent_invoke": diverged,
+        "output_digest": digests[0],
+    }
+    if ref_outputs is None:
+        return out
+    cache = {}
+    per = []
+    for d, outs in zip(digests, invoke_outputs):
+        if d not in cache:
+            cache[d] = compute_accuracy(ref_outputs, outs, output_types)
+        per.append(cache[d])
+    if any(a is None for a in per):
+        return out
+    out["cosine"] = [a["cosine"] for a in per]
+    out["max_diff"] = [a["max_diff"] for a in per]
+    out["first"] = per[0]
+    out["worst"] = {
+        "cosine": min(a["cosine"] for a in per),
+        "mae": max(a["mae"] for a in per),
+        "max_diff": max(a["max_diff"] for a in per),
+        "exact_ratio": min(a["exact_ratio"] for a in per),
+        "elements": per[0]["elements"],
+    }
+    return out
+
+
+def invoke_fields(check):
+    """Result fields from invoke_check(): "accuracy" is the worst invoke."""
+    if not check:
+        return {"accuracy": None, "deterministic": None}
+    fields = {
+        "accuracy": check.get("worst"),
+        "accuracy_first": check.get("first"),
+        "deterministic": check["deterministic"],
+        "distinct_outputs": check["distinct_outputs"],
+        "first_divergent_invoke": check["first_divergent_invoke"],
+        "output_digest": check["output_digest"],
+        "per_invoke": {"invokes": check["invokes"], "warmup": check["warmup"],
+                       "cosine": check.get("cosine"), "max_diff": check.get("max_diff")},
+    }
+    return fields
 
 
 # ---------------------------------------------------------------------------
@@ -865,10 +962,10 @@ def format_single_run_markdown(report):
     lines.append("")
     lines.append(
         "| Workload | Backend | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | FPS | "
-        "NPU IRQs | CPU % | Cosine | MAE | MaxDiff | Peak °C |"
+        "NPU IRQs | CPU % | Cosine (worst) | Cosine (1st) | MAE | MaxDiff | Same each invoke | Peak °C |"
     )
     lines.append(
-        "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+        "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: | ---: |"
     )
 
     for r in report.get("results", []):
@@ -876,7 +973,7 @@ def format_single_run_markdown(report):
             err = (r.get("error") or "error").replace("|", "/")[:48]
             lines.append(
                 f"| `{r.get('workload')}` | `{r.get('backend')}` | ERROR | - | - | - | - | "
-                f"{r.get('npu_irq_delta', '-')} | - | - | - | - | {err} |"
+                f"{r.get('npu_irq_delta', '-')} | - | - | - | - | - | - | {err} |"
             )
             continue
         lat = r.get("latency_ms", {})
@@ -884,7 +981,7 @@ def format_single_run_markdown(report):
         th = r.get("thermal") or {}
         lines.append(
             "| `{w}` | `{b}` | {mean} | {p50} | {p95} | {p99} | {fps} | "
-            "{irq} | {cpu} | {cos} | {mae} | {md} | {temp} |".format(
+            "{irq} | {cpu} | {cos} | {cos1} | {mae} | {md} | {det} | {temp} |".format(
                 w=r.get("workload"),
                 b=r.get("backend"),
                 mean=_fmt_num(lat.get("mean"), "{:.3f}"),
@@ -895,8 +992,10 @@ def format_single_run_markdown(report):
                 irq=r.get("npu_irq_delta", "-"),
                 cpu=_fmt_num(r.get("cpu_util_pct"), "{:.1f}%"),
                 cos=_fmt_num(acc.get("cosine"), "{:.6f}"),
+                cos1=_fmt_num((r.get("accuracy_first") or {}).get("cosine"), "{:.6f}"),
                 mae=_fmt_num(acc.get("mae"), "{:.4f}"),
                 md=_fmt_num(acc.get("max_diff"), "{}"),
+                det={True: "yes", False: f"**NO** ({r.get('distinct_outputs')})"}.get(r.get("deterministic"), "-"),
                 temp=_fmt_num(th.get("peak_max_c"), "{:.1f}"),
             )
         )
@@ -1273,10 +1372,13 @@ def main(argv=None):
                         iters=args.iters,
                     )
                     if ref_outputs is None:
-                        ref_outputs = res["outputs"]
+                        # The first invoke is the reference; the CPU's own
+                        # determinism is recorded below.
+                        ref_outputs = (res["invoke_outputs"] or [res["outputs"]])[0]
                         ref_types = res["output_types"]
                     _dump_outputs(args, wl["name"], be_name, res["outputs"])
                     lat = summarize_latencies(res["latencies_ms"])
+                    chk = invoke_check(res["invoke_outputs"], res["warmup"])
                     report["results"].append(
                         {
                             "workload": wl["name"],
@@ -1286,7 +1388,7 @@ def main(argv=None):
                             "fps": round(1000.0 / lat["mean"], 2) if lat["mean"] > 0 else 0.0,
                             "npu_irq_delta": res["irq_delta"],
                             "cpu_util_pct": res["cpu_util_pct"],
-                            "accuracy": None,
+                            **invoke_fields(chk),
                             "thermal": res["thermal"],
                         }
                     )
@@ -1333,11 +1435,16 @@ def main(argv=None):
                 )
                 _dump_outputs(args, wl["name"], "teflon", res["outputs"])
                 lat = summarize_latencies(res["latencies_ms"])
-                acc = (
-                    compute_accuracy(ref_outputs, res["outputs"], ref_types or res["output_types"])
-                    if ref_outputs is not None
-                    else None
-                )
+                # Every invoke, warmup included, against the CPU reference.
+                chk = invoke_check(res["invoke_outputs"], res["warmup"], ref_outputs,
+                                   ref_types or res["output_types"])
+                if chk and not chk["deterministic"]:
+                    print(
+                        f"  [FAIL] {wl['name']} teflon: {chk['distinct_outputs']} different outputs over "
+                        f"{chk['invokes']} invokes (first change at invoke {chk['first_divergent_invoke']})",
+                        file=sys.stderr,
+                    )
+                    _dump_distinct_outputs(args, wl["name"], "teflon", res["invoke_outputs"])
                 offloaded = res["irq_delta"] > 0
                 if wl.get("require_npu_irq") and not offloaded:
                     print(
@@ -1354,7 +1461,7 @@ def main(argv=None):
                         "npu_irq_delta": res["irq_delta"],
                         "npu_offloaded": offloaded,
                         "cpu_util_pct": res["cpu_util_pct"],
-                        "accuracy": acc,
+                        **invoke_fields(chk),
                         "thermal": res["thermal"],
                     }
                 )
@@ -1400,6 +1507,22 @@ def _dump_outputs(args, workload, backend, outputs):
     for i, raw in enumerate(outputs):
         with open(os.path.join(args.dump_outputs, f"{workload}.{backend}.{i}.bin"), "wb") as f:
             f.write(raw)
+
+
+def _dump_distinct_outputs(args, workload, backend, invoke_outputs):
+    """Write each different output of a non-deterministic run (<workload>.<backend>.v<k>.<i>.bin)."""
+    if not getattr(args, "dump_outputs", None):
+        return
+    os.makedirs(args.dump_outputs, exist_ok=True)
+    seen = {}
+    for outs in invoke_outputs:
+        d = outputs_digest(outs)
+        if d in seen:
+            continue
+        seen[d] = len(seen)
+        for i, raw in enumerate(outs):
+            with open(os.path.join(args.dump_outputs, f"{workload}.{backend}.v{seen[d]}.{i}.bin"), "wb") as f:
+                f.write(raw)
 
 
 def _emit_report(report, args):

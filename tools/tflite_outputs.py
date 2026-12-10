@@ -103,6 +103,18 @@ def set_outputs(buf, new_outputs):
     return bytes(buf)
 
 
+def inputs_of(buf, op_name):
+    """Model bytes whose outputs are the non-constant inputs of the first operator
+    named op_name -> (new_bytes, tensor_indices, tensor_names)."""
+    _, _, ops, tensors = model_info(buf)
+    op = next((o for o in ops if o["op"] == op_name), None)
+    if not op:
+        raise ValueError(f"no operator {op_name}")
+    produced = {t for o in ops for t in o["outputs"]}
+    outs = [t for t in op["inputs"] if t in produced]
+    return set_outputs(buf, outs), outs, [tensors[t] for t in outs]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("model")
@@ -119,14 +131,14 @@ def main():
             print(f"{i:3d} {o['op']:28s} in {o['inputs']} out {o['outputs']}")
         return 0
     if args.inputs_of:
-        op = next((o for o in ops if o["op"] == args.inputs_of), None)
-        if not op:
-            raise SystemExit(f"no operator {args.inputs_of}")
-        produced = {t for o in ops for t in o["outputs"]}
-        outs = [t for t in op["inputs"] if t in produced]
+        try:
+            new, outs, _ = inputs_of(buf, args.inputs_of)
+        except ValueError as e:
+            raise SystemExit(str(e))
     else:
         outs = [int(x) for x in args.outputs.split(",")]
-    open(args.out, "wb").write(set_outputs(buf, outs))
+        new = set_outputs(buf, outs)
+    open(args.out, "wb").write(new)
     print(f"{args.out}: outputs {outs} ({', '.join(str(tensors[t]) for t in outs)})")
     return 0
 
