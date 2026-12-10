@@ -130,6 +130,8 @@ Text copies of the PDFs are in `~/projects/cubie/tina-source/manuals-text/` (mad
 | Radxa userspace ISP (`allwinner-isp6xx`) | Tuning parameter → load-buffer mapping, per-sensor tuning tables (§5.6); licence unchecked: reference only | — | `~/projects/cubie/downloads/allwinner-isp6xx/src` |
 | T527 RTOS VIN/ISP source | ISP 601 headers (T527), §6 | — | `tina-source/rtos-hal/hal/source/vin/` |
 
+**Upstream bar.** Paul Kocialkowski's sun6i-csi / MIPI CSI-2 / sun6i-isp / cedrus-encoder series set what the media maintainers require from an Allwinner camera driver. The 26-row checklist (issue, reviewer and link, Paul's resolution, our status, what we must do) and the verbatim staging unstaging requirements are in `logs/camera-paulk-review-20261209/REPORT.md` §6; the open rows are tracked in TODO.md. Every camera driver change is checked against that list.
+
 Order of trust (rule §5.1.2): silicon readback, then the TRM, then the vendor kernel source, then the vendor guides, then forum reports. Reviews and audits that use these: `logs/camera-audit-20261208`, `logs/camera-driver-compare-20261209` (mainline drivers), `logs/camera-isp-deep-review-20261209` (vendor BSP), `logs/camera-trm-audit-20261209` (TRM and vendor guides).
 
 ### 5.3 Phases and steps
