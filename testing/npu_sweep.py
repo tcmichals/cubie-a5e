@@ -360,7 +360,13 @@ def classify_probe(result, tables):
     if partial:
         declined = sorted({op for (_, op, _, sup) in tables[0] if not sup})
         return "PARTIAL", "on the CPU: " + ", ".join(declined)
-    return ("NPU" if irq > 0 else "CLAIMED"), ""
+    # An op that runs on the NPU raises at least one IRQ per timed invoke. A CPU-staged op can
+    # still see one stray IRQ (runtime resume of the core, or the tail of the previous process),
+    # so fewer IRQs than invokes means CLAIMED, not NPU.
+    samples = (result.get("latency_ms") or {}).get("samples") or 1
+    if irq >= samples:
+        return "NPU", ""
+    return "CLAIMED", (f"{irq} stray NPU IRQ(s) over {samples} invokes" if irq else "")
 
 
 def combine_probe_runs(classified, results):

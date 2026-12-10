@@ -1,14 +1,18 @@
 {
-  "schema": "npu-sweep/3",
-  "date": "20261208-172739",
+  "schema": "npu-sweep/4",
+  "date": "20261210-065051",
   "only": null,
+  "repeat": 2,
   "iters": 20,
-  "op_iters": 20,
+  "op_iters": 5,
   "pin_cpu": 7,
   "host": "192.168.1.11",
   "stages": [
     "preflight",
-    "ops"
+    "ops",
+    "models",
+    "switch",
+    "leak"
   ],
   "env": [],
   "preflight": {
@@ -60,19 +64,17 @@
       },
       "npu_irq_line": {
         "ok": true,
-        "value": "14:       8693          0          0          0          0          0          0          0    GICv3  97 Level     3600000.npu",
+        "value": "14:       3801          0          0          0          0          0          0          0    GICv3  97 Level     3600000.npu",
         "required": true
       },
       "npu_temp": {
         "ok": true,
-        "value": "npu-thermal 45694",
+        "value": "npu-thermal 45880",
         "required": false
       },
       "dmesg_clean_at_start": {
-        "ok": false,
-        "value": [
-          "[38942.214490] etnaviv-gpu 3600000.npu: timed out waiting for idle: idle=0x7ffbfff7"
-        ],
+        "ok": true,
+        "value": [],
         "required": false
       }
     },
@@ -90,7 +92,17 @@
         "0001",
         "0002",
         "0003",
-        "0004"
+        "0004",
+        "0005",
+        "0006",
+        "0007",
+        "0008",
+        "0009",
+        "0010",
+        "0011",
+        "0012",
+        "0013",
+        "0014"
       ],
       "kernel_config": [
         "CONFIG_DRM_ETNAVIV"
@@ -108,11 +120,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.143,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.1045,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "conv2d_3x3_s2",
@@ -123,11 +138,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.1464,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.1097,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "conv2d_1x1",
@@ -138,11 +156,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.1479,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.1109,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "conv2d_3x3_relu6",
@@ -153,11 +174,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.1516,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0986,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "conv2d_3x3_valid",
@@ -168,11 +192,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.133,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.1094,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "conv2d_3x3_int8",
@@ -183,11 +210,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.2461,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 0.999986,
       "cosine": 0.999986,
       "max_diff": 1,
-      "latency_ms": 0.2108,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "conv2d_3x3_int8_perchannel",
@@ -198,11 +228,14 @@
       "detail": "",
       "declined_by": "mesa: tensor_quantization_supported() rejects per-channel scales (etnaviv_ml.c:640); HW has NN_PER_CHANNEL_QUANT (gap G1)",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.034,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0339,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "dwconv_3x3_int8_perchannel",
@@ -213,11 +246,14 @@
       "detail": "",
       "declined_by": "mesa: per-channel scales rejected (gap G1)",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0106,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0076,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "dwconv_3x3_s1",
@@ -228,11 +264,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.135,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 0.999888,
       "cosine": 0.999888,
       "max_diff": 1,
-      "latency_ms": 0.1062,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "dwconv_3x3_s2",
@@ -243,11 +282,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.1199,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.1061,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "fully_connected_64x16",
@@ -258,11 +300,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.1243,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.1011,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "add",
@@ -273,11 +318,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.1369,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.1039,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "add_relu6",
@@ -288,11 +336,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.1009,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 0.999999,
       "cosine": 0.999999,
       "max_diff": 1,
-      "latency_ms": 0.1052,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "add_relu",
@@ -303,11 +354,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.1228,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.084,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "add_alias",
@@ -318,11 +372,14 @@
       "detail": "",
       "declined_by": "mesa: aliased inputs (x + x) declined (patch 0005)",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0107,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0061,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "residual_conv_add",
@@ -333,11 +390,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.2362,
+      "samples": 5,
+      "irq_delta": 10,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.1804,
-      "samples": 20,
-      "irq_delta": 40
+      "deterministic": true
     },
     {
       "name": "silu",
@@ -348,11 +408,14 @@
       "detail": "",
       "declined_by": "teflon: no MUL case; a733 LOGISTIC needs a TP core (gap G9)",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0105,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0078,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "sub",
@@ -363,11 +426,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.1161,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 0.999989,
       "cosine": 0.999989,
       "max_diff": 1,
-      "latency_ms": 0.1009,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "mul",
@@ -378,26 +444,32 @@
       "detail": "",
       "declined_by": "teflon: fill_operation() has no MUL case",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0075,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0047,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "concat_axis3",
       "op": "CONCATENATION",
       "expect": "claimed",
-      "placement": "NPU",
+      "placement": "CLAIMED",
       "verdict": "PASS",
-      "detail": "",
+      "detail": "1 stray NPU IRQ(s) over 5 invokes",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.029,
+      "samples": 5,
+      "irq_delta": 1,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0222,
-      "samples": 20,
-      "irq_delta": 1
+      "deterministic": true
     },
     {
       "name": "concat_axis1",
@@ -408,11 +480,14 @@
       "detail": "",
       "declined_by": "mesa: only axis 3 / -1",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.005,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0024,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "pad_1",
@@ -423,11 +498,14 @@
       "detail": "",
       "declined_by": "mesa: PAD needs a TP core (tp_core_count == 0)",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0043,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0025,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "strided_slice_ch",
@@ -438,11 +516,14 @@
       "detail": "",
       "declined_by": "mesa: etna_ml_operation_supported() has no STRIDED_SLICE case",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0084,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0055,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "maxpool_2x2_s2",
@@ -453,11 +534,14 @@
       "detail": "",
       "declined_by": "mesa: etna_ml_operation_supported() has no POOLING case",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0079,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0047,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "maxpool_5x5_s1_same",
@@ -468,11 +552,14 @@
       "detail": "",
       "declined_by": "mesa: no POOLING case (YOLO SPPF)",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0347,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0379,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "avgpool_2x2_s2",
@@ -483,11 +570,14 @@
       "detail": "",
       "declined_by": "mesa: no POOLING case",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0081,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0054,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "resize_nearest_2x",
@@ -498,11 +588,14 @@
       "detail": "",
       "declined_by": "mesa: etna_ml_operation_supported() has no RESIZE case",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0067,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0042,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "relu",
@@ -513,11 +606,14 @@
       "detail": "",
       "declined_by": "mesa: RELU needs a TP core",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0165,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0139,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "relu6",
@@ -528,11 +624,14 @@
       "detail": "",
       "declined_by": "teflon: no standalone RELU6 case",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0163,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0159,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "logistic",
@@ -543,11 +642,14 @@
       "detail": "",
       "declined_by": "mesa: LOGISTIC needs a TP core",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.006,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0039,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "tanh",
@@ -558,11 +660,14 @@
       "detail": "",
       "declined_by": "teflon: no TANH case",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0063,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0038,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "abs_int8",
@@ -573,11 +678,14 @@
       "detail": "",
       "declined_by": "mesa: ABS needs a TP core",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0152,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.013,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "leaky_relu",
@@ -588,11 +696,14 @@
       "detail": "",
       "declined_by": "teflon: no LEAKY_RELU case",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0173,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0148,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "hard_swish",
@@ -603,11 +714,14 @@
       "detail": "",
       "declined_by": "teflon: no HARD_SWISH case",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0058,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0034,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "mean_hw",
@@ -618,11 +732,14 @@
       "detail": "",
       "declined_by": "teflon: no MEAN case",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0069,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0119,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "transpose_nhwc_nchw",
@@ -630,29 +747,35 @@
       "expect": "claimed",
       "placement": "CLAIMED",
       "verdict": "PASS",
-      "detail": "",
+      "detail": "1 stray NPU IRQ(s) over 5 invokes",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0247,
+      "samples": 5,
+      "irq_delta": 1,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0191,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     },
     {
       "name": "transpose_nchw_nhwc",
       "op": "TRANSPOSE",
       "expect": "claimed",
-      "placement": "NPU",
+      "placement": "CLAIMED",
       "verdict": "PASS",
-      "detail": "",
+      "detail": "1 stray NPU IRQ(s) over 5 invokes",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0272,
+      "samples": 5,
+      "irq_delta": 1,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0183,
-      "samples": 20,
-      "irq_delta": 1
+      "deterministic": true
     },
     {
       "name": "conv_transpose_nchw",
@@ -663,11 +786,14 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.138,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.1127,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "conv_transpose_nhwc",
@@ -678,26 +804,32 @@
       "detail": "",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.1363,
+      "samples": 5,
+      "irq_delta": 5,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.1055,
-      "samples": 20,
-      "irq_delta": 20
+      "deterministic": true
     },
     {
       "name": "reshape",
       "op": "RESHAPE",
       "expect": "claimed",
-      "placement": "NPU",
+      "placement": "CLAIMED",
       "verdict": "PASS",
-      "detail": "",
+      "detail": "1 stray NPU IRQ(s) over 5 invokes",
       "declined_by": "",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.025,
+      "samples": 5,
+      "irq_delta": 1,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0141,
-      "samples": 20,
-      "irq_delta": 1
+      "deterministic": true
     },
     {
       "name": "softmax",
@@ -708,22 +840,284 @@
       "detail": "",
       "declined_by": "teflon: no SOFTMAX case (kept on the CPU on purpose)",
       "teflon_log": true,
+      "repeats": 2,
+      "latency_ms": 0.0043,
+      "samples": 5,
+      "irq_delta": 0,
+      "first_cosine": 1.0,
       "cosine": 1.0,
       "max_diff": 0.0,
-      "latency_ms": 0.0019,
-      "samples": 20,
-      "irq_delta": 0
+      "deterministic": true
     }
   ],
-  "models": [],
-  "switch": [],
+  "models": [
+    {
+      "name": "mobilenet_v1_quant",
+      "expect": "npu",
+      "features": [
+        "CONV_2D",
+        "DEPTHWISE_CONV_2D",
+        "AVERAGE_POOL_2D",
+        "RESHAPE",
+        "SOFTMAX"
+      ],
+      "verdict": "PASS",
+      "details": "",
+      "repeats": 2,
+      "runs": [
+        {
+          "workload": "mobilenet_v1_1.0_224_quant",
+          "status": "ok",
+          "cosine": 0.999958,
+          "max_diff": 31,
+          "first_cosine": 0.999958,
+          "deterministic": true,
+          "distinct_outputs": 1,
+          "invokes": 23,
+          "output_digest": "bf00b44225976572a764bf61942788de28366ab1169cc211f95c371f0b2953a6",
+          "latency_ms": 6.2862,
+          "samples": 20,
+          "irq_delta": 40,
+          "error": null
+        },
+        {
+          "workload": "mobilenet_v1_1.0_224_quant",
+          "status": "ok",
+          "cosine": 0.999958,
+          "max_diff": 31,
+          "first_cosine": 0.999958,
+          "deterministic": true,
+          "distinct_outputs": 1,
+          "invokes": 23,
+          "output_digest": "bf00b44225976572a764bf61942788de28366ab1169cc211f95c371f0b2953a6",
+          "latency_ms": 6.2818,
+          "samples": 20,
+          "irq_delta": 40,
+          "error": null
+        }
+      ],
+      "ops_on_npu": {
+        "CONV": 15,
+        "DWCONV": 13,
+        "RESHAPE": 1
+      },
+      "ops_on_cpu": {
+        "AVGPOOL": 1,
+        "SOFTMAX": 1
+      }
+    },
+    {
+      "name": "mobilenet_v2_quant",
+      "expect": "npu",
+      "features": [
+        "CONV_2D",
+        "DEPTHWISE_CONV_2D",
+        "ADD",
+        "AVERAGE_POOL_2D"
+      ],
+      "verdict": "PASS",
+      "details": "",
+      "repeats": 2,
+      "runs": [
+        {
+          "workload": "mobilenet_v2_1.0_224_quant",
+          "status": "ok",
+          "cosine": 0.999863,
+          "max_diff": 4,
+          "first_cosine": 0.999863,
+          "deterministic": true,
+          "distinct_outputs": 1,
+          "invokes": 23,
+          "output_digest": "9ffa2296703634803d12e070bab00b8e2f2e3f9c79977c2f7d1cf22d7242d706",
+          "latency_ms": 6.4406,
+          "samples": 20,
+          "irq_delta": 40,
+          "error": null
+        },
+        {
+          "workload": "mobilenet_v2_1.0_224_quant",
+          "status": "ok",
+          "cosine": 0.999863,
+          "max_diff": 4,
+          "first_cosine": 0.999863,
+          "deterministic": true,
+          "distinct_outputs": 1,
+          "invokes": 23,
+          "output_digest": "9ffa2296703634803d12e070bab00b8e2f2e3f9c79977c2f7d1cf22d7242d706",
+          "latency_ms": 6.4403,
+          "samples": 20,
+          "irq_delta": 40,
+          "error": null
+        }
+      ],
+      "ops_on_npu": {
+        "CONV": 36,
+        "DWCONV": 17,
+        "ADD": 10,
+        "RESHAPE": 1
+      },
+      "ops_on_cpu": {
+        "AVGPOOL": 1
+      }
+    },
+    {
+      "name": "ssd_mobilenet_v1_quant",
+      "expect": "partial",
+      "features": [
+        "CONV_2D",
+        "DEPTHWISE_CONV_2D",
+        "CONCATENATION",
+        "RESHAPE",
+        "LOGISTIC"
+      ],
+      "verdict": "PASS",
+      "details": "",
+      "repeats": 2,
+      "runs": [
+        {
+          "workload": "ssd_mobilenet_v1_quant",
+          "status": "ok",
+          "cosine": 0.075347,
+          "max_diff": 69.0,
+          "first_cosine": 0.075347,
+          "deterministic": true,
+          "distinct_outputs": 1,
+          "invokes": 23,
+          "output_digest": "e885f00fc9a1d55ce3331bf830033353031e7d9dad6fdc5323a35fb924867915",
+          "latency_ms": 13.7458,
+          "samples": 20,
+          "irq_delta": 186,
+          "error": null
+        },
+        {
+          "workload": "ssd_mobilenet_v1_quant",
+          "status": "ok",
+          "cosine": 0.075347,
+          "max_diff": 69.0,
+          "first_cosine": 0.075347,
+          "deterministic": true,
+          "distinct_outputs": 1,
+          "invokes": 23,
+          "output_digest": "e885f00fc9a1d55ce3331bf830033353031e7d9dad6fdc5323a35fb924867915",
+          "latency_ms": 13.7231,
+          "samples": 20,
+          "irq_delta": 181,
+          "error": null
+        }
+      ],
+      "ops_on_npu": {
+        "CONV": 28,
+        "DWCONV": 13,
+        "RESHAPE": 13
+      },
+      "ops_on_cpu": {
+        "CONV": 6,
+        "CONCAT": 2,
+        "LOG": 1,
+        "unknown": 1
+      },
+      "compare_inputs_of": "TFLite_Detection_PostProcess",
+      "compare_tensors": [
+        "165 Squeeze",
+        "174 convert_scores"
+      ],
+      "compare_runs": [
+        {
+          "workload": "ssd_mobilenet_v1_quant.inputs_of",
+          "status": "ok",
+          "cosine": 0.999997,
+          "max_diff": 7,
+          "first_cosine": 0.999997,
+          "deterministic": true,
+          "distinct_outputs": 1,
+          "invokes": 23,
+          "output_digest": "dff6a4d62160540d25d679b71706fda4b64e5e5d822280bfe219c54396a342d4",
+          "latency_ms": 13.9469,
+          "samples": 20,
+          "irq_delta": 187,
+          "error": null
+        },
+        {
+          "workload": "ssd_mobilenet_v1_quant.inputs_of",
+          "status": "ok",
+          "cosine": 0.999997,
+          "max_diff": 7,
+          "first_cosine": 0.999997,
+          "deterministic": true,
+          "distinct_outputs": 1,
+          "invokes": 23,
+          "output_digest": "dff6a4d62160540d25d679b71706fda4b64e5e5d822280bfe219c54396a342d4",
+          "latency_ms": 13.9301,
+          "samples": 20,
+          "irq_delta": 188,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "inception_v1_quant",
+      "expect": "npu",
+      "verdict": "SKIP",
+      "details": "missing /home/tcmichals/projects/cubie/downloads/tflite-models/inception_v1_224_quant.tflite",
+      "runs": [],
+      "ops_on_cpu": {}
+    },
+    {
+      "name": "yolov8n_int8",
+      "expect": "partial",
+      "verdict": "SKIP",
+      "details": "missing /home/tcmichals/projects/cubie/downloads/tflite-models/yolov8n_int8.tflite",
+      "runs": [],
+      "ops_on_cpu": {}
+    }
+  ],
+  "switch": [
+    {
+      "pair": [
+        "mobilenet_v1_quant",
+        "mobilenet_v2_quant"
+      ],
+      "sequence": [
+        "mobilenet_v1_quant",
+        "mobilenet_v2_quant",
+        "mobilenet_v1_quant",
+        "mobilenet_v2_quant",
+        "mobilenet_v1_quant",
+        "mobilenet_v2_quant",
+        "mobilenet_v1_quant"
+      ],
+      "verdict": "PASS",
+      "details": "7/7 loads ok=7, unstable=[], kernel errors=0"
+    },
+    {
+      "pair": [
+        "conv2d_3x3_s1",
+        "mobilenet_v1_quant"
+      ],
+      "sequence": [
+        "conv2d_3x3_s1",
+        "mobilenet_v1_quant",
+        "conv2d_3x3_s1",
+        "mobilenet_v1_quant",
+        "conv2d_3x3_s1",
+        "mobilenet_v1_quant",
+        "conv2d_3x3_s1"
+      ],
+      "verdict": "PASS",
+      "details": "7/7 loads ok=7, unstable=[], kernel errors=0"
+    }
+  ],
   "teflon_lib": {
-    "host_path": "../mesa-npu-build-a7a/src/gallium/targets/teflon/libteflon.so",
-    "md5": "8b0a265da9f895a3f99609594f744a16",
-    "mesa_npu": "shipped-a7a-20261208-6-gabfae81"
+    "host_path": "/tmp/claude-1000/-home-tcmichals-projects-cubie-cubie-a5e/c5215480-e18b-4950-9e15-b282af574f86/scratchpad/libteflon-overlap.so",
+    "md5": "ea95442840ace45bad1781563a437b0b",
+    "mesa_npu": "shipped-a7a-0010-6-gb1bb4bc"
   },
+  "gem_before": 3,
+  "gem_after": 3,
   "kernel_errors": [],
-  "regressions": [],
-  "overall": "PASS",
-  "incomplete": []
+  "overall": "INCOMPLETE",
+  "incomplete": [
+    "model inception_v1_quant: not run (missing /home/tcmichals/projects/cubie/downloads/tflite-models/inception_v1_224_quant.tflite)",
+    "model yolov8n_int8: not run (missing /home/tcmichals/projects/cubie/downloads/tflite-models/yolov8n_int8.tflite)"
+  ]
 }

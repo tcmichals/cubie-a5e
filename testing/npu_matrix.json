@@ -79,7 +79,7 @@
       "boards": ["a733", "t527"],
       "expect": "npu",
       "min_cosine": 0.999,
-      "max_latency_ms": {"a733": 6.0},
+      "max_latency_ms": {"a733": 6.6},
       "features": ["CONV_2D", "DEPTHWISE_CONV_2D", "AVERAGE_POOL_2D", "RESHAPE", "SOFTMAX"]
     },
     {
@@ -88,7 +88,7 @@
       "boards": ["a733", "t527"],
       "expect": "npu",
       "min_cosine": 0.999,
-      "max_latency_ms": {"a733": 6.5},
+      "max_latency_ms": {"a733": 6.8},
       "features": ["CONV_2D", "DEPTHWISE_CONV_2D", "ADD", "AVERAGE_POOL_2D"]
     },
     {

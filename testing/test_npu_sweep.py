@@ -41,7 +41,7 @@ idx type            ver support     inputs
 """
 
 
-def teflon_result(cos=1.0, irq=7, status="ok", max_diff=0, lat=1.0, first=None, det=True,
+def teflon_result(cos=1.0, irq=20, status="ok", max_diff=0, lat=1.0, first=None, det=True,
                   digest="d0", workload="w"):
     """A teflon result as tools/npu_perf_compare.py writes it ("accuracy" = worst invoke)."""
     return {"workload": workload, "backend": "teflon", "status": status, "npu_irq_delta": irq,
@@ -133,6 +133,9 @@ class Verdicts(unittest.TestCase):
         unsup = [[(0, "MAXPOOL", 1, False)]]
         self.assertEqual(npu_sweep.classify_probe(teflon_result(), sup)[0], "NPU")
         self.assertEqual(npu_sweep.classify_probe(teflon_result(irq=0), sup)[0], "CLAIMED")
+        # one stray IRQ (runtime resume) over 20 invokes is not NPU work
+        self.assertEqual(npu_sweep.classify_probe(teflon_result(irq=1), sup)[0], "CLAIMED")
+        self.assertEqual(npu_sweep.classify_probe(teflon_result(irq=20), sup)[0], "NPU")
         self.assertEqual(npu_sweep.classify_probe(teflon_result(irq=0), unsup)[0], "CPU")
         self.assertEqual(npu_sweep.classify_probe(teflon_result(cos=0.5), sup)[0], "WRONG")
         self.assertEqual(npu_sweep.classify_probe(teflon_result(max_diff=9), sup)[0], "WRONG")
@@ -273,7 +276,7 @@ class FakeBoard:
             digest = f"{name}-{n if name in self.flaky else 0}"
             # the real SSD output is sorted after NMS: element-wise cosine is meaningless
             cos = 0.075 if name == "ssd_mobilenet_fake" else 1.0
-            self.report = {"results": [teflon_result(irq=5 if on_npu else 0, lat=1.0, cos=cos, digest=digest,
+            self.report = {"results": [teflon_result(irq=20 if on_npu else 0, lat=1.0, cos=cos, digest=digest,
                                                      workload=name)] * n_models}
             return 0, "", log
         if cmd.startswith("cat /tmp/npu-sweep/") and cmd.endswith(".json 2>/dev/null"):
