@@ -144,14 +144,18 @@ class FakeBoard:
 
     def __init__(self, *a, **k):
         c = dict(board="a7z", tools=("media-ctl", "v4l2-ctl", "v4l2-compliance"), missing_sensor=None,
-                 gap_node=None, rx_fe_ch=None, compliance_failed=0, cma_leak=0)
+                 gap_node=None, rx_fe_ch=None, compliance_failed=0, cma_leak=0, cma_sysfs=True,
+                 isp_version=0x00602100, isp_version_dmesg=False)
         c.update(FakeBoard.cfg)
         self.c = c
         self.files = {}
         self.pushed = {}
         self.cma = 120000
-        self.dmesg = ["[    1.000000] sun60i-isp 5900000.isp: Allwinner Hardware ISP version: 0x00602100 (rev 602.100)",
-                      "[    1.100000] sun60i-isp 5900000.isp: TDM200 offline mode available (tdm_offline=1)"]
+        self.dmesg = ["[    1.100000] sun60i-isp 5900000.isp: TDM200 offline mode available (tdm_offline=1)"]
+        self.isp_ver = 0                                    # read by the kernel at the first ISP stream
+        if c["isp_version_dmesg"]:                          # the ISP streamed before the run
+            self.isp_ver = c["isp_version"]
+            self.dmesg.append(f"[    9.000000] sun60i-isp 5900000.isp: ISP version 0x{self.isp_ver:08x} (602.100)")
         b = c["board"]
         if b == "a7z":
             self.model = "Radxa Cubie A7Z"
@@ -185,6 +189,7 @@ class FakeBoard:
         dev, fourcc, n = opt["-d"], opt["-f"], int(opt["-n"])
         cc = fake_cc(dev, fourcc, n, self.fps, gap=(dev == self.c["gap_node"]))
         if fourcc == "NV12":
+            self.isp_ver = self.c["isp_version"]
             ch = 0 if dev == "/dev/video0" else 1
             fe = 0x10 if self.c["rx_fe_ch"] == ch else 0
             self.dmesg.append(f"[{50.0 + len(self.dmesg):12.6f}] sun60i-isp 5900000.isp: TDM ch{ch} stop: gcfg=0x00000001 ist=0x00000000 "
@@ -215,8 +220,14 @@ class FakeBoard:
             return 0, "", ""
         if cmd.startswith("v4l2-ctl --list-devices"):
             return 0, "sun6i-csi-capture (platform:5800800.csi):\n\t/dev/video0\n\t/dev/media0\n", ""
-        if cmd.startswith("dmesg | grep -i 'Hardware ISP version'"):
-            return 0, self.dmesg[0] + "\n", ""
+        if cmd.startswith("dmesg | grep -iE 'ISP version"):
+            return 0, "".join(x + "\n" for x in self.dmesg if "ISP version" in x), ""
+        if "cd /sys/kernel/debug" in cmd:
+            return 0, f"5900000.isp/isp_version:0x{self.isp_ver:08x}\n", ""
+        if "/sys/kernel/mm/cma" in cmd:
+            if not c["cma_sysfs"]:
+                return 0, "4096\n", ""
+            return 0, f"4096\n/sys/kernel/mm/cma/reserved/available_pages:{self.cma // 4}\n", ""
         if cmd == "dmesg":
             return 0, "\n".join(self.dmesg) + "\n", ""
         if "/proc/interrupts" in cmd:
@@ -330,6 +341,34 @@ class EndToEnd(unittest.TestCase):
         rc, rep = self.run_sweep(cma_leak=2048)
         self.assertEqual(rep["overall"], "FAIL")
         self.assertTrue(all(x["verdict"] == "FAIL" for x in rep["leak"]))
+        self.assertIn("available_pages", rep["leak"][0]["details"][0])
+
+    def test_cma_without_sysfs_is_incomplete(self):
+        rc, rep = self.run_sweep(cma_sysfs=False, cma_leak=2048)
+        self.assertEqual(rep["overall"], "INCOMPLETE")
+        self.assertTrue(all(x["verdict"] == "INCOMPLETE" for x in rep["leak"]))
+        self.assertIn("CONFIG_CMA_SYSFS", " ".join(rep["leak"][0]["details"]))
+
+    def test_isp_version_from_debugfs_after_isp_capture(self):
+        rc, rep = self.run_sweep()
+        chk = rep["preflight"]["checks"]["isp_version"]
+        self.assertTrue(chk["ok"] and chk["required"], chk)
+        self.assertIn("0x00602100", chk["value"])
+        rc, rep = self.run_sweep(isp_version=0x00602000)
+        self.assertEqual(rep["overall"], "FAIL")
+        self.assertFalse(rep["preflight"]["checks"]["isp_version"]["ok"])
+
+    def test_isp_version_from_dmesg(self):
+        rc, rep = self.run_sweep(isp_version_dmesg=True)
+        self.assertEqual(rep["overall"], "PASS", rep["incomplete"])
+        self.assertIn("dmesg", rep["preflight"]["checks"]["isp_version"]["value"])
+        rc, rep = self.run_sweep(isp_version_dmesg=True, isp_version=0x1)
+        self.assertEqual(rep["overall"], "FAIL")
+
+    def test_isp_version_without_isp_capture_is_incomplete(self):
+        rc, rep = self.run_sweep(["--only", "raw10", "--stages", "preflight,capture"])
+        self.assertEqual(rep["overall"], "INCOMPLETE")
+        self.assertIn("ISP version not checked", " ".join(rep["incomplete"]))
 
     def test_baseline_missing_entry_is_regression(self):
         base_path = os.path.join(self.out, "base.json")
@@ -467,6 +506,9 @@ class Parsers(unittest.TestCase):
         self.assertEqual(camera_sweep.classify_board("", m), "unknown")
         self.assertEqual(camera_sweep.parse_cma_free_kb("CmaFree:  1234 kB\n"), 1234)
         self.assertIsNone(camera_sweep.parse_cma_free_kb(""))
+        self.assertEqual(camera_sweep.parse_cma_sysfs_kb("/sys/kernel/mm/cma/a/available_pages:100\n"
+                                                         "/sys/kernel/mm/cma/b/available_pages:28\n", 4096), 512)
+        self.assertIsNone(camera_sweep.parse_cma_sysfs_kb("", 4096))
         irq = camera_sweep.parse_interrupts(" 161:  10  5  GICv3 161 Level  5900000.isp\n  1: 3 GICv3 eth\n")
         self.assertEqual(list(irq.values()), [15])
         argv = camera_sweep.media_ctl_args('-V "{sensor}":0[fmt:SRGGB10_1X10/1920x1080 field:none]',

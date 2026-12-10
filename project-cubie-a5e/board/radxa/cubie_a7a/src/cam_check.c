@@ -26,6 +26,10 @@
  * of queued buffers, wrote frames over the last one and the run showed a
  * sequence gap at frame 3. Frame 0 is now copied (memcpy, wide loads) and
  * averaged after the stream; user_hold tells whether a gap came from the tool.
+ * The last frame is averaged in place after STREAMOFF: averaged before it,
+ * the stream ran on for the length of the loop with the last buffers only,
+ * and the frames the DMA started without a queued buffer (frames_no_buffer,
+ * +1 per run, +18 in the dual NV12 run of 2026-12-10) came from the tool.
  *
  * Exit code: 0 = every frame arrived and no gap, duplicate, short, error-
  * flagged, constant frame or interval outlier; 1 = a check failed;
@@ -591,6 +595,8 @@ int main(int argc, char **argv)
 	unsigned char *first_copy = NULL;
 	struct region first_rg[MAX_REGIONS];
 	unsigned int n_first_rg = 0;
+	struct region last_rg[MAX_REGIONS];
+	unsigned int n_last_rg = 0;
 	unsigned int nbufs = 0;
 	uint32_t caps;
 
@@ -897,9 +903,10 @@ int main(int argc, char **argv)
 			}
 		}
 		if (idx == o.frames - 1) {
-			R.n_means_last = nr;
+			/* averaged after STREAMOFF: the buffer stays dequeued */
 			for (unsigned int k = 0; k < nr; k++)
-				R.mean_last[k] = region_mean(&rg[k], fourcc_is_u16(L.fourcc));
+				last_rg[k] = rg[k];
+			n_last_rg = nr;
 		}
 		if (o.dump_prefix && (idx == 0 || idx == o.frames - 1 ||
 				      (o.dump_every && idx % o.dump_every == 0)))
@@ -926,6 +933,9 @@ int main(int argc, char **argv)
 stop:
 	if (streaming && xioctl(fd, VIDIOC_STREAMOFF, &type) < 0)
 		add_err(1, "streamoff", "%s", strerror(errno));
+	R.n_means_last = n_last_rg;
+	for (unsigned int k = 0; k < n_last_rg; k++)
+		R.mean_last[k] = region_mean(&last_rg[k], fourcc_is_u16(L.fourcc));
 out:
 	for (unsigned int i = 0; i < nbufs; i++)
 		for (unsigned int p = 0; p < VIDEO_MAX_PLANES; p++)

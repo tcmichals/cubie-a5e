@@ -16,7 +16,9 @@ Stages (--stages, default all):
               of the profile found BY ENTITY NAME (media device bus info, sensor
               entity regex, sun6i-csi-capture node, enabled links sensor ->
               capture, ISP subdev); a sensor the profile expects but the graph
-              lacks fails the run; ISP version line from dmesg; cam_check present.
+              lacks fails the run; cam_check present. ISP version: from dmesg if
+              the ISP has streamed since boot, else <debugfs>/<dev>.isp/isp_version
+              after the first ISP capture (hard check once the ISP has streamed).
   compliance  v4l2-compliance on each capture node and ISP meta node, and -m on
               each camera media device; full output saved; totals parsed. Any
               failed test = FAIL; tool missing (or -m unsupported) = INCOMPLETE.
@@ -33,7 +35,9 @@ Stages (--stages, default all):
   dual        both cameras streaming at once (A7Z): every per-camera check, the
               two streams must overlap in time, and both TDM channels are checked.
   leak        light robustness: STREAMON/STREAMOFF cycles (cam_check -n small);
-              each cycle must deliver its frames; CMA free memory before/after.
+              each cycle must deliver its frames; CMA the drivers hold before/after
+              from /sys/kernel/mm/cma/*/available_pages (CONFIG_CMA_SYSFS). Without
+              it the stage is INCOMPLETE: CmaFree also counts movable pages.
 
 After every capture the new kernel log lines are scanned for CSI/MIPI/ISP/TDM
 errors and kernel warnings; any such line fails the run. The debugfs counters
@@ -102,7 +106,10 @@ DMESG_ERROR_RX = re.compile(
     r"|ISP ch\d+ IRQ error|TDM IRQ error"
     r"|Unable to handle kernel|Internal error: Oops|WARNING: CPU|BUG:",
     re.IGNORECASE)
-ISP_VERSION_RX = re.compile(r"Hardware ISP version: (0x[0-9a-fA-F]+)")
+# Before 2026-12-10 the ISP printed 'Hardware ISP version: 0x...' at probe; it now
+# prints 'ISP version 0x... (602.100)' at the first stream start (the register reads 0
+# until the CSI enables the CSIC ISP clock gate) and keeps it in <debugfs>/<dev>.isp/isp_version.
+ISP_VERSION_RX = re.compile(r"ISP version:? (0x[0-9a-fA-F]+)")
 TDM_STOP_RX = re.compile(r"TDM ch(\d+) stop: (.*)$")
 KV_RX = re.compile(r"(\w+)=(0x[0-9a-fA-F]+|\d+)")
 
@@ -371,6 +378,25 @@ def debugfs_problems(dbg, cc):
     return p
 
 
+def isp_version_from_runs(captures, duals):
+    """(ISP streamed?, isp_version from the debugfs after an ISP capture or None).
+
+    An ISP capture is an entry with expect_tdm (NV12 through TDM200 and the ISP)
+    that ran (verdict PASS or FAIL, debugfs read)."""
+    runs = [c for c in captures or [] if c.get("expect_tdm") and c.get("verdict") in ("PASS", "FAIL")]
+    runs += [s for d in duals or [] if d.get("verdict") in ("PASS", "FAIL")
+             for s in d.get("streams", []) if s.get("expect_tdm")]
+    streamed, value = False, None
+    for r in runs:
+        st = (r.get("debugfs") or {}).get("state") or {}
+        vals = [v for k, v in st.items() if k.endswith(".isp/isp_version")]
+        if vals:
+            streamed = True
+            if vals[0]:
+                value = vals[0]
+    return streamed, value
+
+
 def tdm_from_debugfs(dbg, ch):
     """A TDM record like parse_tdm_lines() from the debugfs counters of ISP channel ch, or None."""
     st, er = (dbg or {}).get("state") or {}, (dbg or {}).get("errors") or {}
@@ -408,6 +434,23 @@ def evaluate_compliance(text, rc):
 
 def dmesg_errors(lines):
     return [ln for ln in lines if DMESG_ERROR_RX.search(ln)]
+
+
+def parse_cma_sysfs_kb(text, page_size):
+    """Sum of available_pages over the CMA areas ('path:value' lines of grep -H) in kB, or None.
+
+    /sys/kernel/mm/cma/<area>/available_pages (CONFIG_CMA_SYSFS) counts only the pages
+    cma_alloc() has not handed out. CmaFree in /proc/meminfo also drops when movable
+    pages (page cache, anonymous memory) are placed in the CMA area, so it does not
+    measure what the drivers hold."""
+    vals = []
+    for ln in (text or "").splitlines():
+        path, sep, val = ln.rpartition(":")
+        if sep and path.endswith("/available_pages") and val.strip().isdigit():
+            vals.append(int(val.strip()))
+    if not vals or not page_size:
+        return None
+    return sum(vals) * page_size // 1024
 
 
 def parse_cma_free_kb(meminfo):
@@ -628,15 +671,17 @@ class Bench:
                 if cam.get("isp_entity"):
                     check(f"{name}_isp_entity", info["isp_present"], cam["isp_entity"])
 
-        _, dm, _ = t.run("dmesg | grep -i 'Hardware ISP version' | tail -n 1")
+        _, dm, _ = t.run("dmesg | grep -iE 'ISP version:? 0x' | tail -n 1")
         m = ISP_VERSION_RX.search(dm)
         want = prof.get("isp_version")
         if want:
             if m:
-                check("isp_version", int(m.group(1), 16) == int(want, 16), f"{m.group(1)} (expect {want})")
+                check("isp_version", int(m.group(1), 16) == int(want, 16), f"{m.group(1)} (expect {want}, dmesg)")
             else:
-                check("isp_version", False, "no 'Hardware ISP version' line in dmesg", required=False)
-                incomplete.append("preflight: ISP version line not in dmesg (driver not probed or ring buffer wrapped)")
+                # The ISP has not streamed since boot: checked after the first ISP capture
+                # (finish_isp_version), from <debugfs>/<dev>.isp/isp_version.
+                check("isp_version", True, "not read yet (the ISP has not streamed since boot)", required=False)
+                res["isp_version_deferred"] = want
 
         rc, _, _ = t.run(f"test -x {shlex.quote(self.cam_check)}")
         check("cam_check", rc == 0, self.cam_check, required=False)
@@ -654,6 +699,25 @@ class Bench:
 
         res["ok"] = all(v["ok"] for v in c.values() if v["required"])
         return res
+
+    @staticmethod
+    def finish_isp_version(pf, captures, duals):
+        """The deferred ISP version check, once an ISP capture ran: a hard check."""
+        want = pf.pop("isp_version_deferred", None)
+        if not want:
+            return
+        streamed, value = isp_version_from_runs(captures, duals)
+        c = pf["checks"]
+        if not streamed:
+            c["isp_version"] = {"ok": False, "required": False,
+                                "value": "not read: no ISP capture ran and no version line in dmesg"}
+            pf["incomplete"].append("preflight: ISP version not checked (no ISP capture ran)")
+            return
+        ok = value is not None and value == int(want, 16)
+        c["isp_version"] = {"ok": ok, "required": True,
+                            "value": f"{'0x%08x' % value if value is not None else 'reads 0'} "
+                                     f"(expect {want}, debugfs after the first ISP capture)"}
+        pf["ok"] = all(v["ok"] for v in c.values() if v["required"])
 
     # compliance -------------------------------------------------------------
     def compliance(self, pf):
@@ -896,6 +960,13 @@ class Bench:
         _, out, _ = self.t.run("grep -E '^CmaFree' /proc/meminfo")
         return parse_cma_free_kb(out)
 
+    def cma_available(self):
+        """kB of CMA not allocated by cma_alloc() (CONFIG_CMA_SYSFS), or None."""
+        _, out, _ = self.t.run("getconf PAGESIZE; grep -H . /sys/kernel/mm/cma/*/available_pages 2>/dev/null")
+        lines = out.splitlines()
+        page = int(lines[0]) if lines and lines[0].strip().isdigit() else None
+        return parse_cma_sysfs_kb("\n".join(lines[1:]), page)
+
     def leak(self, leaks, by_name, pf):
         out = []
         for lk in leaks:
@@ -912,6 +983,7 @@ class Bench:
             frames = lk.get("frames", 5)
             problems, log = self.configure(entry, cam, info)
             before = self.cma_free()
+            avail0 = self.cma_available()
             fails = []
             if not problems:
                 for i in range(cycles):
@@ -924,22 +996,32 @@ class Bench:
                         fails.append(f"cycle {i}: rc {rc}, frames {(cc or {}).get('frames_received')}/{frames} {errs}".rstrip())
                         break
             after = self.cma_free()
+            avail1 = self.cma_available()
             new, errs = self.check_dmesg(f"leak {lk['entry']}")
             details = problems + fails
             if errs:
                 details.append(f"kernel: {errs[0]}")
             slack = self.args.leak_slack_kb
             verdict = "FAIL" if details else "PASS"
-            if before is None or after is None:
+            if avail0 is not None and avail1 is not None:
+                if avail0 - avail1 > slack:
+                    verdict = "FAIL"
+                    details.append(f"CMA allocated by drivers rose {avail0 - avail1} kB "
+                                   f"(cma available_pages {avail0} -> {avail1} kB, more than {slack} kB)")
+            else:
+                # CmaFree also moves with page cache and anonymous pages placed in the CMA
+                # area (2026-12-10 A7Z: +1636 kB over 20 NV12 cycles, -15212 kB over 20
+                # RAW10 cycles, then +8172 kB at idle with no camera open): not a leak measure.
                 if verdict == "PASS":
                     verdict = "INCOMPLETE"
-                details.append("CmaFree not in /proc/meminfo (CMA use not measured)")
-            elif before - after > slack:
-                verdict = "FAIL"
-                details.append(f"CmaFree {before} -> {after} kB (dropped more than {slack} kB)")
+                details.append("driver CMA use not measured: /sys/kernel/mm/cma/*/available_pages missing "
+                               "(CONFIG_CMA_SYSFS); CmaFree also counts movable pages in the CMA area")
+                if before is not None and after is not None and before - after > slack:
+                    details.append(f"CmaFree {before} -> {after} kB (not attributable to a driver)")
             self.save(f"{name.replace(':', '-')}.log", log + "\n" + "\n".join(details))
             out.append({"name": name, "cycles": cycles, "frames": frames, "cma_free_before_kb": before,
-                        "cma_free_after_kb": after, "verdict": verdict, "details": details})
+                        "cma_free_after_kb": after, "cma_available_before_kb": avail0,
+                        "cma_available_after_kb": avail1, "verdict": verdict, "details": details})
             print(f"  {name:36s} {verdict} {'; '.join(details)}")
         return out
 
@@ -1043,7 +1125,8 @@ def write_markdown(report, path):
     if report.get("leak"):
         L += ["## STREAMON/STREAMOFF cycles", ""]
         for x in report["leak"]:
-            L.append(f"- {x['name']}: **{x['verdict']}** {x.get('cycles', '-')} cycles, CmaFree "
+            L.append(f"- {x['name']}: **{x['verdict']}** {x.get('cycles', '-')} cycles, CMA available "
+                     f"{x.get('cma_available_before_kb')} -> {x.get('cma_available_after_kb')} kB, CmaFree "
                      f"{x.get('cma_free_before_kb')} -> {x.get('cma_free_after_kb')} kB {'; '.join(x.get('details', []))}")
         L.append("")
     if report.get("not_yet"):
@@ -1188,6 +1271,7 @@ def main(argv=None):
             if "capture" not in stages and "dual" not in stages:
                 report["stage_notes"].append("tdm: needs the capture or dual stage")
             report["tdm"] = bench.tdm(report["captures"], report["dual"])
+        bench.finish_isp_version(pf, report["captures"], report["dual"])
         if "leak" in stages and leaks:
             print("[leak]")
             report["leak"] = bench.leak(leaks, by_name, pf)
@@ -1200,6 +1284,8 @@ def main(argv=None):
     if args.baseline:
         with open(args.baseline) as f:
             report["regressions"] = compare_baseline(report, json.load(f), args.fps_slack)
+    if report.get("preflight"):
+        Bench.finish_isp_version(report["preflight"], report["captures"], report["dual"])   # stages skipped
     report["overall"] = overall(report)
     report["incomplete"] = incomplete_reasons(report)
 
