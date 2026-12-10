@@ -1,0 +1,130 @@
+{
+  "schema_version": "1.0",
+  "timestamp_utc": "1970-01-01T00:03:17Z",
+  "run_label": "mobilenet_v1_quant",
+  "system": {
+    "dt_model": "Radxa Cubie A7Z",
+    "board": "Cubie A7Z",
+    "ram_hint": "LPDDR4/4X",
+    "hostname": "cubie-a7a-flight",
+    "uname": "Linux cubie-a7a-flight 7.1.0 #49 SMP PREEMPT_RT Wed Dec  9 11:16:25 CST 2026 aarch64",
+    "kernel_release": "7.1.0",
+    "machine": "aarch64",
+    "cpu_count": 8,
+    "cpu_policies": {
+      "policy0": {
+        "related_cpus": "0 1 2 3 4 5",
+        "governor": "schedutil",
+        "cur_mhz": 1794.0,
+        "max_mhz": 1794.0,
+        "min_mhz": 416.0
+      },
+      "policy6": {
+        "related_cpus": "6 7",
+        "governor": "schedutil",
+        "cur_mhz": 1404.0,
+        "max_mhz": 2002.0,
+        "min_mhz": 416.0
+      }
+    },
+    "npu_devfreq": {},
+    "npu_irq_initial": 122,
+    "thermal_initial": {
+      "cpu-big-thermal": 46.0,
+      "ddr-thermal": 45.63,
+      "npu-thermal": 45.01,
+      "cpu-little-thermal": 46.5,
+      "gpu-thermal": 45.2
+    },
+    "thermal_initial_max_c": 46.5,
+    "thermal_initial_max_zone": "cpu-little-thermal",
+    "pinned_cpu": 7
+  },
+  "config": {
+    "backends": [
+      "teflon",
+      "cpu"
+    ],
+    "cpu_threads": [
+      1
+    ],
+    "warmup": 3,
+    "iters": 20,
+    "safe_temp_c": 75.0
+  },
+  "thermal_guard": {
+    "triggered": false,
+    "zone": null,
+    "temp_c": null
+  },
+  "mem_bench": null,
+  "results": [
+    {
+      "workload": "mobilenet_v1_1.0_224_quant",
+      "backend": "cpu-1t",
+      "status": "ok",
+      "latency_ms": {
+        "samples": 20,
+        "mean": 19.7085,
+        "p50": 19.7125,
+        "p95": 19.7523,
+        "p99": 19.7671,
+        "min": 19.6575,
+        "max": 19.7708
+      },
+      "fps": 50.74,
+      "npu_irq_delta": 0,
+      "cpu_util_pct": 17.63,
+      "accuracy": null,
+      "thermal": {
+        "start_max_c": 46.5,
+        "peak_max_c": 48.98,
+        "peak_zone": "cpu-little-thermal",
+        "end_zones": {
+          "cpu-big-thermal": 46.0,
+          "ddr-thermal": 45.63,
+          "npu-thermal": 44.7,
+          "cpu-little-thermal": 48.98,
+          "gpu-thermal": 45.63
+        }
+      }
+    },
+    {
+      "workload": "mobilenet_v1_1.0_224_quant",
+      "backend": "teflon",
+      "status": "ok",
+      "latency_ms": {
+        "samples": 20,
+        "mean": 6.3697,
+        "p50": 6.2548,
+        "p95": 6.6657,
+        "p99": 6.6707,
+        "min": 6.1545,
+        "max": 6.672
+      },
+      "fps": 156.99,
+      "npu_irq_delta": 40,
+      "npu_offloaded": true,
+      "cpu_util_pct": 10.89,
+      "accuracy": {
+        "cosine": 0.999958,
+        "mae": 0.05894,
+        "max_diff": 31,
+        "exact_ratio": 0.99301,
+        "elements": 1001
+      },
+      "thermal": {
+        "start_max_c": 48.98,
+        "peak_max_c": 48.98,
+        "peak_zone": "cpu-little-thermal",
+        "end_zones": {
+          "cpu-big-thermal": 46.0,
+          "ddr-thermal": 45.63,
+          "npu-thermal": 44.7,
+          "cpu-little-thermal": 48.98,
+          "gpu-thermal": 45.63
+        }
+      }
+    }
+  ]
+}
