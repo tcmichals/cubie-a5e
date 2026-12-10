@@ -319,6 +319,10 @@ Timing must be pinned (`--pin-cpu 7`): the same library gives MobileNetV1 8.9 ms
 
 ### 9.5 Getting the NN-job overlap back safely
 
+**Done 2026-12-10 (mesa-npu `b1bb4bc`, A7A patch `0015`).** The vendor's dependency mechanism is descriptor word 31 (`further6`) bit 12 (0x1000): set on exactly the jobs that read the previous NN job's output (1003 vendor jobs decoded, no conv counterexample). On the A733 our descriptors must also keep bit 2 (0x4): every value without it hangs the core (measured, 1.5 s per inference with hang recovery). Board results with overlap (desc+1) forced on every job: further6 0x4 or 0x6004 non-deterministic and wrong; 0x1004 and 0x7004 deterministic and correct. Implemented rule: consecutive NN jobs overlap; a job that depends on the previous one (RAW/WAR/WAW, BO + byte ranges) gets 0x1004; a job that depends on an older job that may still be running ends the chain before it (bit 11 = 0x0800 "wait for all" is untested, behind `ETNA_MESA_DEBUG=npu_wait_older`); the last NN job before a TP/CPU op or the end keeps desc+0 + 0x10a4 = 0. `ETNA_MESA_DEBUG=npu_serial` forces the serialized form. Bench (`logs/npu-sweep-a733-20261210-064608`, --repeat 3, pinned A76, kernel with the threaded idle wait): MobileNetV1 6.27 ms (serialized 6.31), MobileNetV2 6.43 ms (6.51), SSD 13.82 ms (14.06); all identical on every invoke and every run, SSD pre-NMS cosine 0.999997. Kernel idle wait in the IRQ thread: max 175 us, average 3.4 us (hard-IRQ version: max 1385 us).
+
+Earlier analysis (kept for the record):
+
 The vendor writes desc+1 (overlap allowed) and still gets correct results, so its descriptors carry a dependency mechanism we do not decode yet. Options, best first:
 
 1. **Decode the vendor's mechanism**: run the same model through VIPLite on the Radxa 5.15 image, capture the command stream and NN descriptors, and diff against ours (candidate undecoded bits: word 0 bit 30, word 18 bit 28, `further2`/`further6`). If a per-job "wait for producer" bit exists, set it only where a job reads the previous job's output.

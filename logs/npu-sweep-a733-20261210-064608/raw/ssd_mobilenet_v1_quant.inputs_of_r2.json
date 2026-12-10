@@ -1,0 +1,226 @@
+{
+  "schema_version": "1.0",
+  "timestamp_utc": "1970-01-01T00:03:39Z",
+  "run_label": "ssd_mobilenet_v1_quant.inputs_of_r2",
+  "system": {
+    "dt_model": "Radxa Cubie A7Z",
+    "board": "Cubie A7Z",
+    "ram_hint": "LPDDR4/4X",
+    "hostname": "cubie-a7a-flight",
+    "uname": "Linux cubie-a7a-flight 7.1.0 #79 SMP PREEMPT_RT Thu Dec 10 06:36:57 CST 2026 aarch64",
+    "kernel_release": "7.1.0",
+    "machine": "aarch64",
+    "cpu_count": 8,
+    "cpu_policies": {
+      "policy0": {
+        "related_cpus": "0 1 2 3 4 5",
+        "governor": "schedutil",
+        "cur_mhz": 780.0,
+        "max_mhz": 1794.0,
+        "min_mhz": 416.0
+      },
+      "policy6": {
+        "related_cpus": "6 7",
+        "governor": "schedutil",
+        "cur_mhz": 2002.0,
+        "max_mhz": 2002.0,
+        "min_mhz": 416.0
+      }
+    },
+    "npu_devfreq": {},
+    "npu_irq_initial": 1939,
+    "thermal_initial": {
+      "cpu-big-thermal": 51.09,
+      "ddr-thermal": 50.78,
+      "npu-thermal": 50.1,
+      "cpu-little-thermal": 52.82,
+      "gpu-thermal": 51.09
+    },
+    "thermal_initial_max_c": 52.82,
+    "thermal_initial_max_zone": "cpu-little-thermal",
+    "pinned_cpu": 7
+  },
+  "config": {
+    "backends": [
+      "teflon",
+      "cpu"
+    ],
+    "cpu_threads": [
+      1
+    ],
+    "warmup": 3,
+    "iters": 30,
+    "safe_temp_c": 75.0
+  },
+  "thermal_guard": {
+    "triggered": false,
+    "zone": null,
+    "temp_c": null
+  },
+  "mem_bench": null,
+  "results": [
+    {
+      "workload": "ssd_mobilenet_v1_quant.inputs_of",
+      "backend": "cpu-1t",
+      "status": "ok",
+      "latency_ms": {
+        "samples": 30,
+        "mean": 27.4638,
+        "p50": 27.3888,
+        "p95": 27.7399,
+        "p99": 27.7568,
+        "min": 27.234,
+        "max": 27.7622
+      },
+      "fps": 36.41,
+      "npu_irq_delta": 0,
+      "cpu_util_pct": 14.16,
+      "accuracy": null,
+      "accuracy_first": null,
+      "deterministic": true,
+      "distinct_outputs": 1,
+      "first_divergent_invoke": null,
+      "output_digest": "54022f5dc40b7b3a93c6ca73c37825fa2d2c2702dd570c1d702468c216731309",
+      "per_invoke": {
+        "invokes": 33,
+        "warmup": 3,
+        "cosine": null,
+        "max_diff": null
+      },
+      "thermal": {
+        "start_max_c": 52.82,
+        "peak_max_c": 55.3,
+        "peak_zone": "cpu-little-thermal",
+        "end_zones": {
+          "cpu-big-thermal": 51.52,
+          "ddr-thermal": 49.35,
+          "npu-thermal": 50.16,
+          "cpu-little-thermal": 55.3,
+          "gpu-thermal": 51.09
+        }
+      }
+    },
+    {
+      "workload": "ssd_mobilenet_v1_quant.inputs_of",
+      "backend": "teflon",
+      "status": "ok",
+      "latency_ms": {
+        "samples": 30,
+        "mean": 13.912,
+        "p50": 13.9433,
+        "p95": 14.0722,
+        "p99": 14.1264,
+        "min": 13.4298,
+        "max": 14.1473
+      },
+      "fps": 71.88,
+      "npu_irq_delta": 278,
+      "npu_offloaded": true,
+      "cpu_util_pct": 15.73,
+      "accuracy": {
+        "cosine": 0.999997,
+        "mae": 0.05868,
+        "max_diff": 7,
+        "exact_ratio": 0.94736,
+        "elements": 182115
+      },
+      "accuracy_first": {
+        "cosine": 0.999997,
+        "mae": 0.05868,
+        "max_diff": 7,
+        "exact_ratio": 0.94736,
+        "elements": 182115
+      },
+      "deterministic": true,
+      "distinct_outputs": 1,
+      "first_divergent_invoke": null,
+      "output_digest": "dff6a4d62160540d25d679b71706fda4b64e5e5d822280bfe219c54396a342d4",
+      "per_invoke": {
+        "invokes": 33,
+        "warmup": 3,
+        "cosine": [
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997,
+          0.999997
+        ],
+        "max_diff": [
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "thermal": {
+        "start_max_c": 55.3,
+        "peak_max_c": 55.3,
+        "peak_zone": "cpu-little-thermal",
+        "end_zones": {
+          "cpu-big-thermal": 51.52,
+          "ddr-thermal": 49.35,
+          "npu-thermal": 50.16,
+          "cpu-little-thermal": 55.3,
+          "gpu-thermal": 50.96
+        }
+      }
+    }
+  ]
+}
