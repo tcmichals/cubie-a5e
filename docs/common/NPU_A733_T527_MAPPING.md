@@ -291,6 +291,17 @@ Dev tree `~/projects/cubie/mesa-npu`, branch `npu`, on top of tag `shipped-a7a-2
 | `abfae81` (`0010`) | v8 ADD/SUB as a plain 1×1 convolution (2C → C) instead of the reshaped width-1 form | G2 speed | cross-build | **done**: ADD 56×56×24 1.77 → 0.22 ms (CPU 0.34 ms), bit-exact; MobileNetV2 fully on the NPU 5.94 ms, cosine 0.99986 (shipped: 5.61 ms, **wrong**, cosine 0.978) |
 | `5b1f436` (`0007`) | opt-in `TEFLON_PER_CHANNEL=requant`: fold per-channel weight scales into one scale at load time (option C below) | G1 | cross-build; host unit test (`testing/test_mesa_npu.py`) | `--env TEFLON_PER_CHANNEL=requant`: `conv2d_3x3_int8_perchannel` / `dwconv_3x3_int8_perchannel` CPU → NPU and their cosine; then real per-channel models |
 
+**Correctness fixes 2026-12-09/10** (dev tree, after tag `shipped-a7a-0010`; not yet exported as A7A patches; logs `logs/npu-debug-20261209/`, `logs/npu-sweep-a733-20261209-180705`):
+
+| Where | Change | Bug | Bench check on the A733 |
+| :--- | :--- | :--- | :--- |
+| kernel `linux-cubie` `fb56bf259716` | IRQ handler polls `HI_IDLE_STATE` until every module except FE is idle before signalling fences (vendor `EXPECT_IDLE_VALUE_NOT_FE`), 5 ms limit, counters in debugfs `gpu` | completion IRQ arrives while NN cores still write (seen up to 1.4 ms) | conv 64-320 px exact 48/48 (224 s1 failed 3-4/8); `ETNA_NPU_REREAD` 0 bytes change after fences |
+| `2002785` | v8 NN jobs serialized: instruction address desc+0 (not the vendor's desc+1) and 0x10a4 = 0; desc+1 only with `ETNA_MESA_DEBUG=npu_parallel` (same default as the v7 path) | desc+1 let a job start before the previous one finished writing; MobileNetV2 differed on every run (max diff 19-102) | V2 identical every run (max diff 4); switch V1↔V2 PASS; cost ~7 µs per NN job (V1 6.30→6.52, V2 6.41→6.82, SSD 13.54→14.06 ms) |
+| `7feb0ac` | stride-2 jobs on odd input sizes start one pixel early (TFLite SAME pads 1 at top/left) | SSD 75→38 and 19→10 dwconv off by one pixel | SSD op7 exact |
+| `7668515` | NCHW subgraph outputs detransposed while copying out, read at the tensor offset; NCHW reshape feeding an in-graph op gets a detranspose job | SSD box/class heads (RESHAPE relabelled NCHW bytes) and the backbone output read by CPU layers | SSD pre-NMS cosine 0.9978 → 0.999997, max diff 163 → 7 |
+
+Why the bench missed the overlap race: model accuracy was taken after the warm-up, when the stale data had converged; only the switch stage caught it. The bench must check the first invoke and compare SSD's pre-NMS tensors (the sorted detection outputs reorder on tied scores). Open: win the overlap back safely (see §9.5).
+
 G1 options: **A** native per-channel through the A733's `NN_PER_CHANNEL_QUANT` (coefficient layout unknown: capture it from a vendor per-channel `.nb` running under VIPLite on the Radxa 5.15 image); **B** split the convolution into groups of channels with similar scales plus a concat (the upstream idea, Tomeu Vizoso, XDC 2025, with fewer jobs than one per channel); **C** requantize to one scale (done, opt-in, accuracy to be measured). C is the stopgap; A is the target.
 
 ### 9.4 Measured model results (A733, Cubie A7Z, 2026-12-08, pinned to a Cortex-A76)
@@ -302,6 +313,16 @@ Timing must be pinned (`--pin-cpu 7`): the same library gives MobileNetV1 8.9 ms
 | MobileNetV1 uint8 | 5.15 ms, cosine 0.99996 | 5.12 ms, cosine 0.99996; CPU: AVGPOOL, SOFTMAX | 1.8 ms |
 | MobileNetV2 uint8 | 5.61 ms, **cosine 0.978 (wrong)**; CPU: ADD×10, AVGPOOL | **5.94 ms, cosine 0.99986**; CPU: AVGPOOL | 2.0 ms (per-channel build) |
 | SSD MobileNetV1 uint8 | 12.5 ms, **cosine 0.24 (wrong)** | same (not caused by 0005–0010) | — |
+
+2026-12-10 (dev tree with the fixes above, kernel idle-wait, pinned A76): MobileNetV1 6.52 ms cosine 0.99996; MobileNetV2 6.82 ms, max diff 4, same every run; SSD 14.06 ms, pre-NMS cosine 0.999997. The 5.1/5.9 ms numbers above came from overlapped NN jobs and were only correct when the timing happened to work out.
+
+### 9.5 Getting the NN-job overlap back safely
+
+The vendor writes desc+1 (overlap allowed) and still gets correct results, so its descriptors carry a dependency mechanism we do not decode yet. Options, best first:
+
+1. **Decode the vendor's mechanism**: run the same model through VIPLite on the Radxa 5.15 image, capture the command stream and NN descriptors, and diff against ours (candidate undecoded bits: word 0 bit 30, word 18 bit 28, `further2`/`further6`). If a per-job "wait for producer" bit exists, set it only where a job reads the previous job's output.
+2. **Overlap only independent jobs** (Mesa, compile time): desc+1 when the next job does not read the previous job's output (parallel branches: SSD heads, Inception, YOLO necks); desc+0 otherwise. Safe without new hardware knowledge; no gain on linear models such as MobileNet.
+3. **Fewer jobs**: the cost is per job (~7 µs), so fusing ops (conv + ADD, conv + activation, merged small 7×7 layers) and moving the CPU-staged transposes onto the NN engine (G3) save more than the overlap ever did.
 
 Next: find the SSD error (6 CONV declined, LOGISTIC, CONCAT on the CPU), then cut the CPU share (G3 transposes on NN, G4 per-invoke work) — that is where the gap to the vendor's 1.8 ms is.
 
