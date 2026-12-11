@@ -109,7 +109,7 @@ class Target:
             print("[dry-run]", " ".join(shlex.quote(a) for a in argv))
             return 0, "", ""
         try:
-            p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+            p = subprocess.run(argv, capture_output=True, text=True, errors="replace", timeout=timeout)
         except subprocess.TimeoutExpired:
             return 124, "", f"timeout after {timeout}s: {cmd}"
         if check and p.returncode != 0:
