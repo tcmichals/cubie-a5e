@@ -241,3 +241,24 @@ The Allwinner A733 features an integrated **T-Head XuanTie E902** 32-bit RISC-V 
 > For E902 clocks, resets, memory map, rebuild steps, and the DRAM concurrent-read glitch, see:
 > **[Allwinner XuanTie RISC-V Co-Processor Reference Guide (§13)](ALLWINNER_HETEROGENEOUS_RISCV_REFERENCE.md)**
 
+---
+
+## 9. Resolved Bring-Up Issues & Upstream Tracking
+
+*(Merged from `A7A_BRINGUP_AND_KNOWN_ISSUES.md`, `A7A_MAINLINE_PLAN.md`, and obsolete `A7A_KERNEL_PATCH_VALIDATION.md`, 2026-12-11.)*
+
+| Issue | Root Cause | Verified Fix |
+| :--- | :--- | :--- |
+| **GICv2 vs GICv3 panic** | Vendor DT used `arm,cortex-a15-gic`, but BL31 sets `ICC_SRE_EL1.SRE=1` | Native GICv3 (`0x03400000` / `0x03460000`) + ITS (`0x03440000`) in `sun60i-a733.dtsi` |
+| **Silent hang at BL31** | Including `sun55i-a523.dtsi` starved A733 clocks | Standalone `sun60i-a733.dtsi` |
+| **U-Boot `/memory` `FDT_ERR_NOTFOUND`** | Vendor U-Boot expects an existing `/memory` node | Explicit `memory@40000000` node in DTS |
+| **GMAC0 PHY reset / RX framing** | `PH10` is `RGMII0-RXD3`; PHY reset is `PH16` | Restored `PH10` in `gmac0_pins`, moved reset to `PH16` |
+| **MSGBOX0 CCU freeze** | Missing `RST_BUS_MSGBOX0` wrote offset `0x0000` (`CLK_PLL_CPUX`) | Registered `CLK_MSGBOX0` / `RST_BUS_MSGBOX0` at `0x0744` |
+| **R-CCU `r-ahb` hang** | Offset `0x004` instead of `0x000` | Fixed `r_ahb_clk` to `0x000` in `ccu-sun60i-a733-r.c` |
+| **USB0/1 EHCI gated & `PD_USB2` off** | Missing EHCI bit 4/20; `sun55i-pck600` assumed domains already on | Fixed EHCI bits, fixed `sun55i-pck600` initial state; see [ALLWINNER_A733_USB_DWC3_INTEGRATION_GUIDE.md](ALLWINNER_A733_USB_DWC3_INTEGRATION_GUIDE.md) |
+| **Warm reboot hang** | `sunxi_wdt.c` lacked `"allwinner,sun60i-a733-wdt"` | Added `wdt_regs_60i`; ~20–25 s reboot pause is normal `boot0` LPDDR5 retraining |
+
+- **Image audit tool**: `python3 project-cubie-a5e/board/radxa/cubie_a7a/tools/verify_sdcard_image.py bld.a7a/images/sdcard.img`
+- **Upstream tracking**: `tools/watch_a733_upstream.py` (tracks `ccu-sun60i-a733`, `pinctrl-sun60i-a733`, `sun6i-rtc` on `lore.kernel.org`).
+- **Firmware provenance**: `boot0_sdcard.bin` (240 KB, sector 256, `0xd6c0cbdf`), `bl31.bin` / `optee` (`radxa/allwinner-device` `device-a733-v1.4.6`), mainline U-Boot (`dlan17/u-boot` `allwinner/A733/boot-2026.01`).
+

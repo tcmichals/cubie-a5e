@@ -228,7 +228,7 @@ cubie-a5e/
 - **[Cubie A7Z v2 How-To: Linux on UFS + MicroSD Video Recording](docs/platforms/CUBIE_A7Z_V2_VIDEO_UFS_HOWTO.md)** — Unified A733 boot, UFS OS flashing, microSD `ext4`/`exFAT` alignment & writeback tuning, and power-loss-safe segmented H.264/H.265 recording.
 - **[Cubie A7A Chronological Hardware Debug Log](docs/platforms/CUBIE_A7A_DEBUG_LOG.md)** — Rail sequencing, PMIC registers, PHY tuning, and peripheral bring-up.
 - **[Allwinner Heterogeneous RISC-V Reference](docs/platforms/ALLWINNER_HETEROGENEOUS_RISCV_REFERENCE.md)** — E906 (T527) & E902 (A733) silicon comparison, clocks/resets, stock BL31 (`scp.fex` removal), rebuild steps, and DRAM glitch findings (§13).
-- **[Cubie A7A Platform Specification](docs/platforms/CUBIE_A7A_PLATFORM_GUIDE.md)** & **[Known Issues](docs/buildroot/A7A_BRINGUP_AND_KNOWN_ISSUES.md)** — Hardware specs, GICv3, USB DWC3, and watchdog notes.
+- **[Cubie A7A Platform Specification & Resolved Issues](docs/platforms/CUBIE_A7A_PLATFORM_GUIDE.md)** — Hardware specs, GICv3, USB DWC3, watchdog, and bring-up fixes (§9).
 
 ---
 
