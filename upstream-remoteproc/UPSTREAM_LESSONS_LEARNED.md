@@ -437,6 +437,18 @@ findings. Ledger: [v3/COMMENTS.md](v3/COMMENTS.md).
   built with `CONFIG_PM=n` or ran sparse.
 * **Rule**: `C=1` and `CONFIG_PM=n` builds are in the pre-send checklist ([v4/PRESEND_CHECKLIST.md](v4/PRESEND_CHECKLIST.md)).
 
+### Lesson 6.6: Release Metadata & Submission Workspace Hygiene (2026-12-11)
+* **What Went Wrong**: After v4 code, KUnit, 100% line coverage, and board sweeps all passed, the release
+  metadata drifted behind: `SUBMISSION_TRACKER.md` still pointed to `v3/COVER_LETTER_DRAFT.txt`,
+  `v4/README.md` still said "In prep / 4 owner questions open", `v4/REPLIES_DRAFT.md` kept a stale Q1/Q2
+  `TBD` note, `v4/PRESEND_CHECKLIST.md` left the cover-letter item unchecked, and `README.md` / `TODO.md`
+  still listed resolved v3/v4 items as open.
+* **Rule**: Never edit prior `v<N-1>/` archives (they are frozen historical records). Before
+  `git format-patch` / `git send-email`, run a release-metadata sync across `v<N>/README.md`,
+  `v<N>/COVER_LETTER_DRAFT.txt`, `v<N>/REPLIES_DRAFT.md`, `v<N>/PRESEND_CHECKLIST.md`,
+  `SUBMISSION_TRACKER.md`, `README.md`, and `TODO.md`: zero `TBD`s, zero pointers to `v<N-1>` drafts,
+  and all resolved technical items reconciled.
+
 ---
 
 ## Summary Checklist Before Next Patch Submission
@@ -466,4 +478,5 @@ findings. Ledger: [v3/COMMENTS.md](v3/COMMENTS.md).
 - [ ] KUnit run under UML with `PROVE_LOCKING`, `DEBUG_PREEMPT`, `DEBUG_ATOMIC_SLEEP` and `KASAN`, and the kernel log has no `WARNING:`/`BUG:` from a test: KUnit passes a case that only warns (2026-10-27: a test raised its IRQ with interrupts on, warned, and passed). The full sweep checks the board's log the same way.
 - [ ] Drivers and KUnit tests built for arm64 both `=y` and `=m` with a full `Image modules` build, so modpost runs (2026-10-27: a test used the unexported `irq_to_desc()` and only failed as a module), with GCC and clang at `W=1`.
 - [ ] Nothing in the series contradicts [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md) without the owner's sign-off.
+- [ ] Release metadata synced (Lesson 6.6): `v<N>/README.md`, `COVER_LETTER_DRAFT.txt`, `REPLIES_DRAFT.md`, `PRESEND_CHECKLIST.md`, `SUBMISSION_TRACKER.md`, `README.md`, and `TODO.md` have zero `TBD`s, zero `v<N-1>` draft pointers, and match the actual build/test state (prior `v<N-1>/` archives untouched).
 - [ ] `git send-email` dispatched as an independent top-level thread (NO `--in-reply-to` linking to previous versions).
