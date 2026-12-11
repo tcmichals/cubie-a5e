@@ -112,6 +112,7 @@
     },
     {
       "name": "yolov8n_int8",
+      "_source": "Ultralytics yolov8n.pt exported 2026-12-10 (ultralytics 8.3.253 tf 2.19.1 onnx2tf 1.28.8): yolo export format=tflite int8=True imgsz=640 data=coco8.yaml; file = yolov8n_full_integer_quant.tflite (int8 input and output, per-channel weights), copied as yolov8n_int8.tflite, md5 6ff84fd8c2aed14a7e244450993b4231. Export env: downloads/yolo-export/.venv (Python 3.12, uv).",
       "file": "yolov8n_int8.tflite",
       "boards": ["a733", "t527"],
       "expect": "partial",
