@@ -139,3 +139,5 @@ DRAM or an E906 SRAM, owner: "the examples show that this works, we have tests")
 No High finding; nothing in the code paths changed from the board-tested build. All Low fixes
 are comments, includes, commit text and cover letter: after folding them, re-run the per-patch
 build and checkpatch (no board retest needed unless K-1 changes the binding).
+
+**Resolution addendum (2026-11-08):** K-1 answered by the owner (option A, fixed in `d685a4cd8d49` / fold 3/7 `b7e96f74b2e1`) and L-1 … L-11 completed (fold tip `6250bc6f4df3`); no technical blockers remain.

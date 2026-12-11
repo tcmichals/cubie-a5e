@@ -74,7 +74,8 @@ with the same driver and test files:
   - On next-20261105, each patch on its own: W=1 with GCC 15.1 and
     clang 21.1, as modules, no warnings. On 7.1 also built in, with
     CONFIG_PM=n, and as COMPILE_TEST on 32-bit ARM.
-    dt_binding_check and dtbs_check (Cubie A5E) clean. checkpatch
+    dt_binding_check clean; dtbs_check (Cubie A5E) introduces no new
+    warnings (one unrelated thermal-zone warning remains). checkpatch
     --strict: only the MAINTAINERS note on 1, 3, 6 and 7 (the entries
     come with the drivers in 2 and 4 and cover those files).
   - sparse (C=2) clean on the new files.

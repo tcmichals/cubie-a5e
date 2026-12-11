@@ -10,7 +10,8 @@ This dashboard tracks all upstream Linux kernel submissions, mailing list thread
 | :---: | :---: | :--- | :--- |
 | **RFC v1** | 2026-09-22 | [`20260922034711.190253-1-tcmichals@gmail.com`](https://lore.kernel.org/linux-sunxi/CAGb2v66_AaPnwErV72eF=KQ2k15spXA2UJcugnOcGcp5PAKVXw@mail.gmail.com/) | **Superseded**<br>Initial RFC submission (7 patches). Reviewed by Krzysztof Kozlowski, Rob Herring, and Chen-Yu Tsai. |
 | **v2** | 2026-09-26 | [`20260927002021.797069-1-tcmichals@gmail.com`](https://lore.kernel.org/linux-sunxi/20260927002021.797069-1-tcmichals@gmail.com/) | **Reviewed**<br>Added 68 in-tree KUnit tests. Flagged for: `last_tx_done` pacing (`M2`), big-endian mock MMIO (`K2`), DT `reg-names` enum (`D1`), and unconstrained interrupts (`D2`). |
-| **v3** | 2026-11-01 | [lore](https://lore.kernel.org/linux-sunxi/20261101185735.762559-1-tcmichals@gmail.com/)<br>Standalone top-level thread | **Sent; reviewed**<br>• 6 replies: Krzysztof on 1/7 and 3/7, Sashiko on 1/7, 2/7, 4/7, 7/7 (8 findings). Ledger and verbatim emails: [v3/COMMENTS.md](v3/COMMENTS.md).<br>• Next: v4 (open items V3-S6/K2c crash IRQ, V3-K2a/b memory-region). |
+| **v3** | 2026-11-01 | [lore](https://lore.kernel.org/linux-sunxi/20261101185735.762559-1-tcmichals@gmail.com/)<br>Standalone top-level thread | **Sent; reviewed (archived)**<br>• 8 replies: Krzysztof (1/7, 3/7), Uwe (2/7, 4/7), Sashiko (1/7, 2/7, 4/7, 7/7), kernel test robot (7/7). Ledger and verbatim emails: [v3/COMMENTS.md](v3/COMMENTS.md). |
+| **v4** | Pending export | Not sent yet | **Technically ready; awaiting owner export & send**<br>• All v3 findings resolved (TX write IRQ only, crash IRQ removed, `memory-region` description updated, `vq_work` locking, `PM=n`, sparse `C=2`, 60/60 board KUnit, 100% line coverage, RT/lockdep/FAILSLAB board sweep PASS).<br>• Remaining owner steps: [v4/PRESEND_CHECKLIST.md](v4/PRESEND_CHECKLIST.md) §4. |
 
 ---
 
@@ -55,26 +56,31 @@ upstream-remoteproc/
 │   ├── emails/                 # 8 raw review .eml files from Lore
 │   ├── COMMENTS.md             # Verbatim parsed feedback from Krzysztof & Sashiko
 │   └── AUDIT.md                # v2 audit report (flagged M2, K2)
-└── v3/                         # v3 patch series workspace
-    ├── v3-*.patch              # exported series (re-exported after the fixes are folded in)
-    ├── COVER_LETTER_DRAFT.txt  # cover letter draft until export
-    └── review/                 # pre-send reviews and the scoring answer key
+├── v3/                         # v3 patch series archive (sent 2026-11-01; frozen)
+│   ├── v3-*.patch              # archived v3 series
+│   ├── COVER_LETTER_DRAFT.txt  # archived v3 cover letter
+│   └── review/                 # pre-send reviews and the scoring answer key
+└── v4/                         # v4 patch series workspace (active)
+    ├── README.md               # v4 workspace status
+    ├── COVER_LETTER_DRAFT.txt  # finalized v4 cover letter draft
+    ├── REPLIES_DRAFT.md        # post-send v3 reply draft
+    ├── PRESEND_CHECKLIST.md    # build, test, review, and §4 Send gates
+    └── review/                 # v4 concurrency, coverage, and kreview/kseries reports
 ```
 
 ---
 
-## 4. Upstream Submission Workflow (Submitting v3)
+## 4. Upstream Submission Workflow (Submitting v4)
 
-Every step happens in `linux-cubie` (`/home/tcmichals/projects/cubie/linux-cubie`):
+Follow [v4/PRESEND_CHECKLIST.md](v4/PRESEND_CHECKLIST.md) §4 (all build/test/review gates in §1–§3 are complete):
 
-1. **Board test**: the fixes on `cubie-linux-7.1` pass the full test sweep on the Cubie A5E, plus one non-RT boot with `CONFIG_DEBUG_ATOMIC_SLEEP=y`.
-2. **Fold and export**: fold the fixes into `next-sun55i-rproc-msgbox` (KUnit patches last), delete the old `v3/v3-*.patch`, then:
+1. **Final patch changelogs & `Signed-off-by`**: verify each patch changelog answers every v3 comment (marking v2/v3 repeats explicitly) and add the owner's `Signed-off-by` to all 7 patches.
+2. **Export v4** from `linux-cubie` (`next-20261105` base):
    ```bash
-   git format-patch -v3 --cover-letter -o ../cubie-a5e/upstream-remoteproc/v3/ 5c4d4169604b..next-sun55i-rproc-msgbox
+   git format-patch -v4 --cover-letter --base=<next-tag> -o ../cubie-a5e/upstream-remoteproc/v4/ <base>..HEAD
    ```
-   (`5c4d4169604b` = linux-next 20260921, the series base.)
-3. **Cover letter**: use `v4/COVER_LETTER_DRAFT.txt` for v4 (`v3/COVER_LETTER_DRAFT.txt` is archived v3 only). See [v4/PRESEND_CHECKLIST.md](v4/PRESEND_CHECKLIST.md) §4 for the current v4 send workflow.
-4. **Dispatch as Independent Thread** (recipients = v2 list, see `TODO.md` T3; no get_maintainer keyword-only matches):
+3. **Cover letter**: paste `v4/COVER_LETTER_DRAFT.txt` into `v4-0000-cover-letter.patch` (never use archived `v3/COVER_LETTER_DRAFT.txt`).
+4. **Dispatch as Independent Thread** (re-run `get_maintainer.pl`; Chen-Yu at `wens@kernel.org`; Cc Uwe Kleine-König):
    ```bash
    # DO NOT use --in-reply-to!  Send only with the owner's go-ahead.
    git send-email \
@@ -87,10 +93,11 @@ Every step happens in `linux-cubie` (`/home/tcmichals/projects/cubie/linux-cubie
        --cc="Chen-Yu Tsai <wens@kernel.org>" \
        --cc="Jernej Skrabec <jernej.skrabec@gmail.com>" \
        --cc="Samuel Holland <samuel@sholland.org>" \
+       --cc="Uwe Kleine-König <u.kleine-koenig@baylibre.com>" \
        --cc=linux-sunxi@lists.linux.dev \
        --cc=linux-remoteproc@vger.kernel.org \
        --cc=devicetree@vger.kernel.org \
        --cc=linux-arm-kernel@lists.infradead.org \
        --cc=linux-kernel@vger.kernel.org \
-       v3/*.patch
+       v4/v4-*.patch
    ```
