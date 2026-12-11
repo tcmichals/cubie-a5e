@@ -73,7 +73,7 @@ Every step happens in `linux-cubie` (`/home/tcmichals/projects/cubie/linux-cubie
    git format-patch -v3 --cover-letter -o ../cubie-a5e/upstream-remoteproc/v3/ 5c4d4169604b..next-sun55i-rproc-msgbox
    ```
    (`5c4d4169604b` = linux-next 20260921, the series base.)
-3. **Cover letter**: paste `v3/COVER_LETTER_DRAFT.txt` into `v3-0000-cover-letter.patch` and fill in the Testing section from step 1.
+3. **Cover letter**: use `v4/COVER_LETTER_DRAFT.txt` for v4 (`v3/COVER_LETTER_DRAFT.txt` is archived v3 only). See [v4/PRESEND_CHECKLIST.md](v4/PRESEND_CHECKLIST.md) §4 for the current v4 send workflow.
 4. **Dispatch as Independent Thread** (recipients = v2 list, see `TODO.md` T3; no get_maintainer keyword-only matches):
    ```bash
    # DO NOT use --in-reply-to!  Send only with the owner's go-ahead.

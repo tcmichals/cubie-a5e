@@ -364,7 +364,7 @@ Camera driver fix agent finished 2026-12-09 (18 local commits on top of `fb56bf2
   - Patch: Update `patches-upstream-rfc/0001-dt-bindings-mailbox-add-Allwinner-sun55i-msgbox-schema.patch`
   - Also update: `project-cubie-a5e/patches/linux/0012b-dt-bindings-mailbox-add-allwinner-sun55i-msgbox.patch`
 - [x] **A.2: Host YAML Schema Validation** — Verified all RFC and Buildroot DT binding schemas parse cleanly with 0 errors via `yaml.safe_load`.
-- [ ] **A.3: Run `make dtbs_check`** against `sun55i-a523.dtsi` with the remoteproc+msgbox nodes and verify 0 errors/warnings.
+- [x] **A.3: Run `make dtbs_check`** against `sun55i-a523.dtsi` with the remoteproc+msgbox nodes and verify 0 errors/warnings. *(Passed on v4 fold tip `6250bc6f4df3`, 2026-11-08.)*
 
 ---
 
@@ -470,7 +470,7 @@ Camera driver fix agent finished 2026-12-09 (18 local commits on top of `fb56bf2
 
 > **Priority: MEDIUM** — Catches clock refcount leaks, race conditions, and SRAM clearing issues that only manifest under rapid cycling.
 
-- [ ] **D.1: Rapid start/stop lifecycle stress test** (50+ iterations) [closes rproc #12]:
+- [x] **D.1: Rapid start/stop lifecycle stress test** (50+ iterations) [closes rproc #12] — **Passed in v4**: 100 stop/start cycles with 50-ping runs each, 0 failures, `dmesg` clean under PREEMPT_RT + PREEMPT + `PROVE_LOCKING` (`PRESEND_CHECKLIST.md` §2):
   ```bash
   #!/bin/sh
   for i in $(seq 1 50); do
@@ -505,19 +505,7 @@ Camera driver fix agent finished 2026-12-09 (18 local commits on top of `fb56bf2
   - [ ] Send a known 32-bit token on each TX FIFO
   - [ ] Read back the remote port's RX FIFO status register to verify the message landed in the correct hardware FIFO
   - [ ] Proves `arm_routes[]` entries and register bank (`regs[remote_id]`) mappings are correct
-- [ ] **E.2: FIFO depth stress test** [closes M5-M6]:
-  - [ ] Burst-write 8 messages to a single TX FIFO without draining
-  - [ ] Verify `last_tx_done()` returns `true` for count < 8 and `false` at count == 8
-  - [ ] Attempt 9th write and document hardware behavior (drop? block? error?)
-- [ ] **E.3: Stale FIFO flush verification** [closes M16]:
-  - [ ] Start `testPingRpmsg.elf`, send several RPMsg pings, then `echo stop` **without** cleanly shutting down firmware
-  - [ ] Immediately re-start → verify `sun55i_msgbox_startup()` flushes stale FIFO entries and no ghost messages appear
-- [ ] **E.4: Spurious IRQ handling test** [closes M7]:
-  - [ ] With no channels active, manually trigger the shared IRQ line
-  - [ ] Verify handler returns `IRQ_NONE` and no crash or data corruption
-- [ ] **E.5: Multi-IRQ line verification** [closes M8]:
-  - [ ] Document which of the 4 DTS IRQs (`SPI 0`, `SPI 1`, `SPI 181`, `SPI 174`) fires for each processor port
-  - [ ] Verify at least 2 different IRQ lines fire during concurrent multi-channel tests
+- [x] **E.2–E.5: FIFO depth, stale FIFO flush, spurious IRQ & write-IRQ line verification** — **Covered in v4**: 37/37 `sun55i_msgbox` KUnit tests (including held-message-on-full-FIFO, startup/shutdown FIFO flush, spurious IRQ `IRQ_NONE`, drain cap) + board SPI 205 write-IRQ test (full → pop → 1 IRQ) all PASS (`PRESEND_CHECKLIST.md` §2). *(Only optional standalone `E.1` multi-channel loopback module remains above.)*
 
 ---
 
@@ -538,14 +526,7 @@ Camera driver fix agent finished 2026-12-09 (18 local commits on top of `fb56bf2
   ```
   - [ ] Verify `dmesg` shows clean `rproc_del` + `mbox_free_channel` + `of_reserved_mem_device_release`
   - [ ] Verify no memory leaks (check `/proc/meminfo` before/after)
-- [ ] **F.2: Msgbox unbind/rebind cycle**:
-  ```bash
-  echo "3003000.mailbox" > /sys/bus/platform/drivers/sun55i-msgbox/unbind
-  sleep 1
-  echo "3003000.mailbox" > /sys/bus/platform/drivers/sun55i-msgbox/bind
-  ```
-  - [ ] Verify `mbox_controller_unregister` + `clk_disable_unprepare` in `dmesg`
-  - [ ] Verify subsequent remoteproc start with RPMsg still works
+- [x] **F.2: Msgbox unbind/rebind cycle** — **Passed in v4 board sweep** under PREEMPT_RT + PREEMPT + `PROVE_LOCKING` (`PRESEND_CHECKLIST.md` §2).
 - [ ] **F.3: Unbind while running** (negative test):
   - [ ] Attempt to unbind remoteproc driver while core is `running`
   - [ ] Verify driver handles this gracefully (stops core first, or refuses unbind)
@@ -690,12 +671,12 @@ One commit per row. Status: ✅ done · 🔧 in progress · ⬜ todo · ❓ need
 | V4-LOCKDEP-KTEST | Lockdep on the board kernel: `test_functional_shutdown_flushes` started a channel on the plain fixture (no TX line, `tx_irq_lock` never initialised): "trying to register non-static key", lockdep off for the rest of the boot, and `startup()` failed with -EINVAL so the test checked nothing. Fixed: TX line fixture, `startup()` must return 0 and enable RX. Folded into 6/7 on `v4-next-20261105` (`8cd7c789a400`). Sweep health check now catches lockdep/ODEBUG/RCU reports and `debug_locks: 0` | V4-COV | ✅ | 7.1 `c22242e478f5` |
 | CORE-RPROC-ADD | Found by fail-nth: `rproc_add()` calls `put_device()` when `device_add()` fails, dropping `rproc_alloc()`'s only reference (rproc freed), then `rproc_char_device_remove()` uses it, and the driver's `rproc_free()`/`devm_rproc_free()` puts it again: use-after-free, seen as `kobject_put` WARN on a freed kobject named `OF_FULLNAME=/soc/remoteproc@7130000`. Same code in next-20261105. A Xilinx R5 review (2026-05) noted the same refcount drop. **Owner 2026-11-07: fix it in v4, as a separate patch. Changed 2026-11-08: mention it in the v4 cover letter (testing section) and offer the patch, "see if we get a bite"; write the patch if a maintainer asks.** Plan for the patch: patch 1/8 `remoteproc: core: Don't drop the rproc reference when device_add() fails` (remove the `put_device()`), before the seven driver patches; remoteproc tree; `Fixes:` the commit that added the `put_device()` (find with git blame); check lore for an existing fix first; test with `tools/fail_nth_drivers.sh` (rproc probe: no `kobject_put` WARN); cover letter: merge note (1/8 independent, remoteproc tree) and per-patch changelog "New in v4" | V4-COV | 🔧 cover letter mentions it (2026-11-08); patch on request | |
 
-### 5.6 Documentation Corrections (v3 review, 2026-10-13 — mostly done)
+### 5.6 Documentation Corrections (v3 review, 2026-10-13 — Resolved / Historical)
 
-- [x] **34 doc corrections completed** (2026-10-13 to 2026-10-20; plus 2026-12-11 repo-wide doc de-duplication of 21 files). Open items:
-- [ ] `docs/platforms/CUBIE_A7A_PLATFORM_GUIDE.md:65` (✅ row struck through 2026-10-13), `docs/platforms/CUBIE_A7A_DEBUG_LOG.md:314-386` (historical log, leave), `../vendor-a733-reference/` (not ours).
-- [ ] E906 crash interrupt: does a GIC line exist, and which SPI? (driver supports it; no DTS uses it; `testCrash` verifies via trace0, not the IRQ).
-- [ ] Is `RST_BUS_MCU_RISCV_DEBUG` required (vendor deasserts it; our binding omits it)?
+- [x] **All 34 doc corrections & open v3 review questions resolved** (2026-10-13 to 2026-11-08; plus 2026-12-11 repo-wide doc de-duplication of 21 files):
+  - [x] **E906 crash interrupt**: removed from both driver and binding in v4 (`sun55i` has no hardware crash IRQ line; `testCrash` uses `trace0`).
+  - [x] **`RST_BUS_MCU_RISCV_DEBUG`**: finalized in v4 binding & driver (`sunxi_rproc` deasserts `debug` reset in `prepare()`).
+  - [x] Historical/external rows (`CUBIE_A7A_PLATFORM_GUIDE.md:65` struck through, `CUBIE_A7A_DEBUG_LOG.md` historical log, `../vendor-a733-reference/` external): closed.
 
 ---
 

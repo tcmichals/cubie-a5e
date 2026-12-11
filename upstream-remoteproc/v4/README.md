@@ -7,7 +7,7 @@ Same layout as [../v3/](../v3/).
 |:--|:--|
 | Previous version | v3, sent 2026-11-01: https://lore.kernel.org/linux-sunxi/20261101185735.762559-1-tcmichals@gmail.com/ |
 | v3 reviews | [../v3/COMMENTS.md](../v3/COMMENTS.md) (6 emails, raw in [../v3/emails/](../v3/emails/)) |
-| Status | **In prep**: 4 owner questions open (Q1–Q4, see the checklist); triple check in [review/TRIPLE_CHECK_20261103.md](review/TRIPLE_CHECK_20261103.md) |
+| Status | **Ready to send**: all owner questions (Q1–Q4) answered, all build/KUnit/coverage/board gates passed (2026-11-08); only §4 Send in [PRESEND_CHECKLIST.md](PRESEND_CHECKLIST.md) remains |
 | Work branch | `linux-cubie`: v4 fixes on `cubie-linux-7.1` first (board test), then folded onto a fresh linux-next branch (name to be chosen when created) |
 | Patches | 7, same order as v3: 1 mailbox binding, 2 mailbox driver, 3 rproc binding, 4 rproc driver, 5 DTS, 6 mailbox KUnit, 7 rproc KUnit |
 
@@ -17,7 +17,7 @@ Same layout as [../v3/](../v3/).
 |:--|:--|
 | [V3_TO_V4_RECONCILIATION_CHECKLIST.md](V3_TO_V4_RECONCILIATION_CHECKLIST.md) | Every v3 review comment → v4 change, status, evidence. Also the v1/v2 items that came back |
 | [PRESEND_CHECKLIST.md](PRESEND_CHECKLIST.md) | Build, test and review gates before sending, including the checks v3 missed (sparse, PM=n, concurrency pass) |
-| [COVER_LETTER_DRAFT.txt](COVER_LETTER_DRAFT.txt) | v4 cover letter draft; `TBD` marks text that depends on the open items or on test results |
+| [COVER_LETTER_DRAFT.txt](COVER_LETTER_DRAFT.txt) | Finalized v4 cover letter draft (no TBDs; use this for submission, not `../v3/COVER_LETTER_DRAFT.txt`) |
 | [REPLIES_DRAFT.md](REPLIES_DRAFT.md) | Replies to Krzysztof's v3 emails, sent by the owner after v4 is posted |
 | [review/](review/) | Our own reviews of the v4 code |
 | `v4-*.patch` | Exported series (not yet; `git format-patch -v4 --cover-letter --base=...`) |
