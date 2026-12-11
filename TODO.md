@@ -764,7 +764,10 @@ One commit per row. Status: ✅ done · 🔧 in progress · ⬜ todo · ❓ need
         - [ ] Verify that `aicwf_process_msg_rxframes()` and `msg_rx_work` cannot leak skbs or race with command completion timeouts.
         - [ ] Check `need_cfm` buffer allocation sizing in `aicwf_usb.c::aicwf_usb_bus_txdata()` for boundary safety and alignment.
         - [ ] Audit module unload lifecycle (`rmmod aic8800_fdrv`): ensure all URB anchors (`usb_kill_anchored_urbs`) and workqueues are cleanly flushed with zero kernel oops or NULL pointer jumps.
-      - [ ] **Code Hygiene & Upstream RFC v3 Formatting**:
+      - [ ] **Upstream v5 Rebase & Diff (`[PATCH wireless-next v5 0/4]`, Nov 2026 — Yanli Yang)**:
+        - [ ] Fetch `[PATCH wireless-next v5 0/4] wifi: aic: Add the AIC8800D80 and D80N FullMAC driver` from `linux-wireless` (dropped `RFC` tag; adds D80N, `W=1`/sparse/static/kernel-doc cleanups, `cfg80211` per-interface HE caps & BSS IE fixes, DT bindings; still SDIO-only).
+        - [ ] Diff our local `aic8800-rfcv3/` + `docs/upstream_patches/0001..0004` + A7A USB port against v5, check which of our 4 SDIO fixes are still needed, and rebase onto v5 (plus check the parallel `btaic` UART HCI series on `linux-bluetooth`).
+      - [ ] **Code Hygiene & Upstream Formatting**:
         - [ ] Run `scripts/checkpatch.pl --strict` on all modified files and resolve formatting, whitespace, and camelCase violations.
         - [ ] Prune dead vendor debug macros (`AICWFDBG`), commented-out legacy code, and redundant structures.
         - [ ] Format clean, bisect-friendly patch series ready for submission to `linux-wireless@vger.kernel.org`.

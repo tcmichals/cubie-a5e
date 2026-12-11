@@ -190,9 +190,9 @@ Verified on physical hardware across both platforms:
 
 ---
 
-## 7. Upstream Patch Series (`docs/upstream_patches/`) — Active RFC Work
+## 7. Upstream Patch Series (`docs/upstream_patches/`) — Active Upstream Work
 
-Upstream work against the `wireless-next` AIC8800D80 RFC series (`aic8800-rfcv3/`) is **still in progress** (open code review, `checkpatch --strict`, and patch formatting tasks are tracked in [TODO.md](../../TODO.md) Part II §2 Step 11). Four fixes against RFC v3 are stored in [`docs/upstream_patches/`](../upstream_patches/):
+Upstream work against `wireless-next` is **still in progress** (tracked in [TODO.md](../../TODO.md) Part II §2 Step 11). Our local tree (`aic8800-rfcv3/`) is based on RFC v3; upstream has since moved to **`[PATCH wireless-next v5 0/4] wifi: aic: Add the AIC8800D80 and D80N FullMAC driver`** (Nov 2026, Yanli Yang — still SDIO-only, with `W=1`/sparse/kernel-doc cleanups and `cfg80211` updates; parallel `btaic` series on `linux-bluetooth`). Four fixes against RFC v3 are stored in [`docs/upstream_patches/`](../upstream_patches/):
 
 1. `0001-wifi-aic-fix-stack-buffer-overflow-in-aicbt_patch_i.patch` — bounds-checks `memcpy` in `aicbt_patch_info_unpack()` to prevent `-fstack-protector` panics.
 2. `0002-wifi-aic-update-cfg80211-API-compatibility-for-mode.patch` — updates `netif_rx`, `cfg80211_probe_status`, and `remain_on_channel` for Linux 6.x/7.x.
