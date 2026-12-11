@@ -98,7 +98,7 @@ def main():
         print("  echo start > /sys/class/remoteproc/remoteproc0/state")
         sys.exit(1)
 
-    print(f"{ANSI_BOLD}{ANSI_CYAN}=== RemoteProc Trace0 Live Monitor (T527 E906) ==={ANSI_RESET}")
+    print(f"{ANSI_BOLD}{ANSI_CYAN}=== RemoteProc Trace0 Live Monitor (XuanTie RISC-V) ==={ANSI_RESET}")
     print(f"Target: {args.trace} | Packet Size: {PKT_SIZE} bytes | Poll: {args.poll*1000:.0f}ms")
     print(f"{ANSI_YELLOW}Note: debugfs polling eats CPU cycles. Phase 2 introduces hardware Mailboxes for 0% CPU wait.{ANSI_RESET}\n")
 

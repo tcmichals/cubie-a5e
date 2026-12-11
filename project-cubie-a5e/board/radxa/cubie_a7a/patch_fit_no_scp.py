@@ -10,8 +10,7 @@ needs the E902 left alone, so the list becomes
 
 The property is edited in place: its length goes from 10 to 6 and the freed 4 bytes become an
 FDT_NOP token, as libfdt's fdt_nop_property() does. The FIT keeps its size and every image
-keeps its offset, so patch_bl31_security.py (fixed offsets inside the FIT's atf data) still
-applies. Idempotent; exits non-zero if the property is not in either known form.
+keeps its offset. Idempotent; exits non-zero if the property is not in either known form.
 
 Usage: patch_fit_no_scp.py radxa_a733_bootloader.bin
 """

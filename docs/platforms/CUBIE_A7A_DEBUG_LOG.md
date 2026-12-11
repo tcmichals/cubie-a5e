@@ -1334,6 +1334,8 @@ In an attempt to align with vendor BSP DTS (`maximum-speed = "super-speed-plus"`
 
 ### Milestone 11: Arm Trusted Firmware (TF-A / BL31) Reverse Engineering, In-Segment Executable Trampoline Patching, and `sdcard.img` Pipeline Integration
 
+> **Historical note (superseded 2026-11-10 / 2026-11-14 — see Milestone 22 & `ALLWINNER_HETEROGENEOUS_RISCV_REFERENCE.md` §13):** Stock vendor BL31 leaves `R_SPC` Port 3 open at its power-on default; `patch_bl31_security.py` was not needed and has been dropped in favor of stock BL31 + `patch_fit_no_scp.py`.
+
 #### 1. Context & Architectural Root Cause
 Running `make -C bld.a7a linux-rebuild` recompiles only the Linux kernel (`Image`) and in-tree DTB (`sun60i-a733-cubie-a7a.dtb`). It does **not**:
 1. Recompile ARM Trusted Firmware (TF-A / BL31);
@@ -1492,7 +1494,7 @@ To un-gate Port 3 without altering FIT lengths or memory layout, an in-segment e
   - Cross-referencing `ccu-sun55i-a523-r.c` line 221 and A733 User Manual §4.2.5 revealed that reset index 13 is `RST_BUS_R_CPUCFG` (`0x022C` bit 16), which controls the CPU Configuration domain of the SoC.
   - When `sunxi_rproc_stop` invoked `reset_control_assert(priv->rst_core)`, it placed `R_CPUCFG` into reset, immediately disabling the ARM CPU complex.
 * **Resolution**:
-  - According to [A733 User Manual §4.2.5.24](file:///home/tcmichals/projects/cubie/tina-source/manuals-text/A733_User_Manual_V1.00.txt#L13651), the RISC-V block has only one reset: `RISCV_CFG_RST` at `0x021C` bit 16 (`r_ccu` index 12).
+  - According to [A733 User Manual §4.2.5.24](file:///home/tcmichals/projects/cubie/tina-source/manuals-text/A733_User_Manual_V1.00.txt#L13651), `r_ccu` exposes `RISCV_CFG_RST` at `0x021C` bit 16 (`r_ccu` index 12). *(Correction 2026-11-10, see Milestone 22: there is a second reset — the actual E902 core reset is `0x07050008` bit 0 in `R_PRCM`, wired as `core` via `e902_core_rst`, while `<&r_ccu 12>` is `cfg`.)*
   - Updated [`cubie-a7a-rproc.dtso`](file:///home/tcmichals/projects/cubie/cubie-a5e/project-cubie-a5e/dts-overlay/allwinner/cubie-a7a-rproc.dtso) to map `core` reset to `<&r_ccu 12>` and recompiled `cubie-a7a-rproc.dtbo`.
 
 #### 4. Hardware Watchdog / System Reset Architecture
@@ -1873,7 +1875,7 @@ Steps from `docs/A733_E902_BOOT_AND_COPROCESSOR_ARCHITECTURE.md` §6.F. Board: C
   - With `scp` still in the FIT: none of 30 samples of the SCP image (32 bytes every 4 KiB) is in SRAM A2 (`0x40000`–`0x73fff`, read with `devmem`), and the reserved `scp@40014000` DRAM region reads zero.
   - So the "two owners" situation in Milestone 20 did not happen on images built with this blob. The FIT edit is kept anyway: with it, the SPL does not copy the SCP image into DRAM at all.
   - §6.E check 1 ("no `[SCP]` lines") passes on this blob either way, so it does not prove requirement 1 alone.
-- **BL31 still needs the port-3 change without the arisc**: `sunxi_security_setup` (VA `0x48013180`) is straight-line code with no branch on whether an SCP was loaded: it always opens SPC ports 0–7, R_TZMA, and R_SPC ports 0–2. It is the only code in BL31 that addresses R_SPC, and the BL31 image holds no literal `0x07002034`, `0x07032000` or `0x07032204`. So the stock BL31 runs without the arisc but never makes port 3 non-secure on its own; Linux remoteproc still needs `patch_bl31_security.py` (or the one-line source change in §6.A).
+- **BL31 still needs the port-3 change without the arisc** *(Disproved same day — see Milestone 22 & `ALLWINNER_HETEROGENEOUS_RISCV_REFERENCE.md` §13.1: `R_SPC` port 3 defaults open at power-on, so stock BL31 works without `patch_bl31_security.py`)*: `sunxi_security_setup` (VA `0x48013180`) is straight-line code with no branch on whether an SCP was loaded: it always opens SPC ports 0–7, R_TZMA, and R_SPC ports 0–2. It is the only code in BL31 that addresses R_SPC, and the BL31 image holds no literal `0x07002034`, `0x07032000` or `0x07032204`.
 - **Without `scp` in the FIT**: Linux boots (three boots); `reboot` works; USB hub `1a40:0101`, AIC8800 (`a69c:8d81`, `wlan0` DHCP `192.168.1.12`), `eth0`, and `/dev/video0` (OV5647, not streamed in this test) all come up. E902 remoteproc start/stop with `exampleRiscv.elf`: 10/10, dmesg clean. **Correction (same day):** the E902 did not run that firmware; the start address write is lost while `RISCV_CFG_RST` is held, so the core starts at `0x40014000`. Only the reset toggling was shown. See `CUBIE_A7A_E902_REBUILD_GUIDE.md` §6, which also shows no BL31 change is needed without `scp`.
 - **`tools/run_full_sweep.py --target a7a --ip 192.168.1.12`: FAIL**, not caused by this change (the arisc is not running in either configuration, see above). No passing A7A RPMsg run is recorded before this one.
   - KUnit 0/60: the image has no KUnit modules (`MISSING`).

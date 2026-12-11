@@ -185,6 +185,14 @@ All tests execute strictly from on-chip `SRAM` and dedicated DDR carveouts. No f
 | **DDR Carveout (`vdev`)** | `0x48000000` | `0x48000000` | `0x48000000` | 1 MB | Dedicated non-cacheable DDR payload pool for bulk streaming (`testDRAMMsg`) |
 | **DDR RPMsg Pool** | `0xf2f80000` | `0xf2f80000` | `0xf2f80000` | Coherent DMA | Dynamically allocated by Linux kernel (`dma_alloc_coherent`) in DDR DRAM for VirtIO vrings & RPMsg payload buffers (`testPingRpmsg`) |
 
+#### Allwinner A733 / XuanTie E902 (Cubie A7A / A7Z) Memory Map (`CORE=e902`)
+
+| Memory Region | E902 Core Address (DA) | Host Address (A733) | Size | Usage in Test Suite |
+| :--- | :--- | :--- | :--- | :--- |
+| **SRAM A2 (CPUS-only)** | `0x40000000`–`0x40003FFF` | `0x00040000`–`0x00043FFF` | 16 KB | Reserved by CPUS; **E902 cannot execute here** |
+| **SRAM A2 (Executable)** | `0x40004000`–`0x40033FFF` | `0x00044000`–`0x00073FFF` | 192 KB | `e902_sram.ld` boot, `.text`, `.data`, `.stack`, `.trace_buffer` |
+| **SRAM A2 RPMsg Carveout** | `0x40014000`–`0x40033FFF` | `0x00054000`–`0x00073FFF` | 128 KB | `cubie-a7a-rproc.dtso` `rproc@54000` vrings & RPMsg buffers (avoids A733 concurrent-DRAM hazard) |
+
 ---
 
 ## 3. Phase 1: Walk — Boot, Trace & Diagnostics

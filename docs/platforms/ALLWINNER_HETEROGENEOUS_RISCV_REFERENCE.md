@@ -100,23 +100,22 @@ E906 HALT / STOP SEQUENCE:
 > The XuanTie E902 is an ultra-compact embedded core that **does not implement Tightly Coupled Memories (NO ITCM, NO DTCM)**.
 > - On the **T527 (E906)**: no TCMs either; the E906 runs from SRAM A3 (Space 0 at DA `0x3FFC0000`, Space 1 at DA `0x40000000`) and DRAM. (Earlier versions of this guide wrongly listed ITCM `0x07110000` / DTCM `0x07120000` for the T527.)
 > - On the **A733 (E902)**: Addresses `0x07110000` and `0x07120000` **do not exist in silicon**. Any attempt to access them triggers an immediate interconnect DECERR / asynchronous SError abort!
-> - **Everything executes out of Shared SRAM A2 (`0x00040000`–`0x00073FFF`)**: The hardware reset vector, code, data, BSS, and stack all reside in Shared SRAM A2.
-> - The A733 Device Tree does not declare TCM memory windows, and the linker script (`firmware.ld`) links directly to `ORIGIN = 0x00044000`.
+> - **Everything executes out of Shared SRAM A2 (host `0x00044000`–`0x00073FFF`, E902 DA `0x40004000`–`0x40033FFF`)**: The first 16 KB (`0x00040000`–`0x00043FFF`) is CPUS-only and non-executable on the E902; code, data, BSS, and stack reside in the upper 192 KB of SRAM A2.
+> - The A733 Device Tree does not declare TCM memory windows, and the linker script (`e902_sram.ld`) links directly to `ORIGIN = 0x40004000` (host `0x00044000`).
 
 | Memory / Register Region | Host (ARM64) Address | RISC-V Core Address | Size | Primary Usage |
 | :--- | :--- | :--- | :--- | :--- |
-| **Shared SRAM A2** (`sram`) | `0x00040000` | `0x00040000` | 208 KB | **Reset Vector Table, Code, Stack & Data** |
+| **Shared SRAM A2** (`sram`) | `0x00040000`–`0x00073FFF` | `0x40000000`–`0x40033FFF` | 208 KB (16 KB CPUS + 192 KB E902) | **Reset Vector Table, Code, Stack & Data (`0x40004000`+)** |
 | **R-CCU / PRCM** | `0x07010000` | `0x07010000` | 64 KB | Always-On Clock & Reset Controller |
 | **R-PIO (S_GPIO)** | `0x07025000` | `0x07025000` | 8 KB | Low-Latency I/O (`PL`, `PM` pin banks) |
+| **E902_CFG** | `0x07032000` | `0x07032000` | 4 KB | E902 Boot Start Address (`E902_STA_ADD_REG` @ `+0x204`) |
 | **S_UART0** | `0x07080000` | `0x07080000` | 4 KB | Dedicated RISC-V Serial Console (115200) |
 | **Mailbox / Msgbox** | `0x03004000` / `0x07094000` | `0x07094000` | 4 KB | Doorbell IPC IRQ |
 
-#### A733 R-CCU RISC-V Control Register (`0x0701021C`):
-* **Bit 0** (`CLK_RISCV`): Core Clock Gate (`1` = Clock Enabled)
-* **Bit 1** (`CLK_RISCV_CFG`): Bus Interconnect Clock Gate (`1` = Bus Clock Enabled)
-* **Bit 16** (`RST_BUS_RISCV_CFG`): Core Reset (`1` = Out of Reset / Running, `0` = Held in Reset)
-* **Status**: Verified in hardware via early boot register inspection: `0x0701021c` -> `0x00010003` (Clocked & running).
-* **Reset Vector**: Hardwired in silicon to fetch its first instruction from **`0x00040000`** (Base of SRAM A2). No MMIO boot address register is used.
+#### A733 E902 Clock, Reset & Boot Vector Registers (Silicon Verified — see §13):
+* **R-CCU `0x0701021C`**: Bit 0 `CLK_RISCV`, Bit 1 `CLK_RISCV_CFG`, Bit 16 `RST_BUS_RISCV_CFG` (`cfg` reset, `<&r_ccu 12>`). Must be released before writing `E902_STA_ADD_REG`.
+* **R-PRCM `0x07050008`**: Bit 0 `E902_CORE_RST` (`core` reset, active-low, `<&e902_core_rst 0>`). Released in `sunxi_rproc_start()` after writing the boot address.
+* **Boot Vector**: Programmable via `E902_STA_ADD_REG` (`0x07032204`, power-on default `0x40014000`), set to `0x40004000` (host `0x00044000`) by `sunxi_rproc`.
 
 ---
 
@@ -462,8 +461,8 @@ Enabling seamless RemoteProc lifecycle management without security aborts or bus
 |                       MULTI-PRIVILEGE HETEROGENEOUS BOOT STACK                        |
 |                                                                                       |
 |  [EL3: Arm Trusted Firmware (TF-A BL31)]                                              |
-|  * R_SPC Security Peripheral Controller & R_TZMA Memory Adapter                       |
-|  * Port 3 Un-Gated (0x07032204 Non-Secure Accessible, patched at Sector 2804)         |
+|  * Stock vendor BL31 (no binary patch needed; R_SPC Port 3 is open at power-on)       |
+|  * Boot-package FIT has "scp" removed (patch_fit_no_scp.py) so arisc is not loaded    |
 |                                  | (Hands off to EL2 / EL1)                           |
 |                                  v                                                    |
 |  [EL2: Das U-Boot 2024+ (boot.cmd -> boot.scr)]                                       |
@@ -473,22 +472,20 @@ Enabling seamless RemoteProc lifecycle management without security aborts or bus
 |                                  | (Passes live DTB to Kernel)                        |
 |                                  v                                                    |
 |  [EL1: Linux Kernel 7.1 PREEMPT_RT (drivers/remoteproc/sunxi_rproc.c)]                |
-|  * Optional exclusive reset handling (devm_reset_control_get_optional_exclusive)      |
-|  * Single hardware reset line (<&r_ccu 12>) for core execution                        |
+|  * Two reset lines: cfg (<&r_ccu 12>) released in prepare(), core (0x07050008 bit 0)  |
+|  * Writes E902_STA_ADD_REG (0x07032204 = 0x40004000) then deasserts core reset        |
 |  * Hardware Soft Reset in sunxi_wdt.c (WDT_SRST_REG 0x02050008 = 0x16aa0001)         |
 |                                  | (Loads ELF into SRAM A2 & Deasserts Reset)         |
 |                                  v                                                    |
 |  [Machine Mode: XuanTie E902 Co-Processor @ 200 MHz]                                 |
-|  * Executes firmware directly from System SRAM A2 (0x00040000 - 0x00073FFF)          |
-|  * Hardware-coherent zero-copy memory access (no D-Cache hazards)                     |
+|  * Executes firmware from SRAM A2 (DA 0x40004000-0x40033FFF / host 0x00044000-0x73FFF)|
+|  * Hardware-coherent zero-copy SRAM IPC (no D-Cache hazards)                          |
 +---------------------------------------------------------------------------------------+
 ```
 
 ### 12.1 Arm Trusted Firmware (TF-A BL31) Security Architecture
-* **The TrustZone Abort Hazard**:
-  On Allwinner A733, the co-processor boot address register (`0x07032204`) resides inside the CPUS (Always-On) peripheral block. By default, vendor BL31 configures the Security Peripheral Controller (`R_SPC`) and TrustZone Memory Adapter (`R_TZMA`) to assign Port 3 as **Secure World only**. Any write from Linux Non-Secure EL1 throws an immediate synchronous external abort (SError).
-* **The BL31 Trampoline Patch**:
-  Reverse engineering identified the security configuration function in BL31. In our image build pipeline, BL31 is patched at sector 2804 (byte offset `0x15e96c` on the SD card) by changing opcode `0x140008ea` to `0x48015570`. This un-gates Port 3 during early EL3 boot, permitting Linux Non-Secure EL1 to dynamically configure the E902 boot vector and deassert core reset without requiring runtime SMC traps into EL3.
+* **Stock Vendor BL31 Works Unpatched (Verified 2026-11-10 / 2026-11-14)**:
+  Earlier bring-up notes assumed vendor BL31 locked `R_SPC` Port 3 (`0x07002034`) as Secure-only and used a binary trampoline patch (`patch_bl31_security.py`). Silicon testing with stock BL31 and `scp.fex` removed from the FIT proved that `R_SPC` Port 3 defaults open at power-on and `E902_STA_ADD_REG` (`0x07032204`) is readable and writable from Linux Non-Secure EL1 once `RST_BUS_RISCV_CFG` is deasserted. The BL31 binary patch has been dropped; only `patch_fit_no_scp.py` is applied to the boot package (see §13.1).
 
 ### 12.2 Das U-Boot Dynamic Multi-Overlay Contract
 * **Zero U-Boot Source Code Modifications**:
@@ -504,9 +501,8 @@ Enabling seamless RemoteProc lifecycle management without security aborts or bus
 ### 12.3 Linux Kernel Driver Architecture & Reset Deduplication
 * **Multi-Compatible Support**:
   `sunxi_rproc.c` handles both `allwinner,sun55i-a523-rproc` (E906) and `allwinner,sun60i-a733-rproc` (E902).
-* **Reset Collision Resolution**:
-  Unlike T527 (which has distinct `cfg`, `core`, and `debug` resets), Allwinner A733 provides only **one reset line** in `r_ccu` at offset `0x021C` bit 16: `RISCV_CFG_RST` (index 12).
-  In earlier driver drafts, requesting both `cfg` and `core` exclusively against `<&r_ccu 12>` triggered `-EBUSY` (`error -16`). `sunxi_rproc.c` was patched to make `priv->rst_cfg` optional exclusive (`devm_reset_control_get_optional_exclusive`), enabling clean initialization with a single `core` reset line in the devicetree overlay.
+* **Two-Reset Sequence (`cfg` + `core`)**:
+  Allwinner A733 has two distinct E902 resets: `RISCV_CFG_RST` (`<&r_ccu 12>`, `0x0701021C` bit 16) for the config block (`cfg`, released in `sunxi_rproc_prepare()`) and `E902_CORE_RST` (`<&e902_core_rst 0>`, `0x07050008` bit 0, active-low via mainline `reset-simple`) for core execution (`core`, released in `sunxi_rproc_start()` after writing `E902_STA_ADD_REG` `0x07032204`). See §13.2 for full register details.
 * **Hardware Watchdog Soft Reset**:
   `drivers/watchdog/sunxi_wdt.c` implements soft reset via `WDT_SRST_REG` (`0x02050008` = `0x16aa0001`), ensuring deterministic software reboots directly from the Linux prompt.
 

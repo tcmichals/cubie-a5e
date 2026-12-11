@@ -61,8 +61,13 @@ int main(void) {
     hal::Timer::init();
 
     hal::Trace::puts("================================================================\n");
+#ifdef CORE_E902
+    hal::Trace::puts("  Allwinner A733 XuanTie E902 String & Binary Trace0 Test       \n");
+    hal::Trace::puts("  Features: RV32EMC Trace0 Telemetry                            \n");
+#else
     hal::Trace::puts("  Allwinner T527 XuanTie E906 String & Binary Trace0 Test       \n");
     hal::Trace::puts("  Features: RV32IMAFCX Hardware Single-Precision FPU            \n");
+#endif
     hal::Trace::printf("  SRAM Binary Packet: %p (%u bytes in .sram_c)                  \n",
                        (void *)&sram_telemetry_packet, (uint32_t)sizeof(TelemetryPacket));
     hal::Trace::puts("================================================================\n");

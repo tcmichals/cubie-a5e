@@ -139,7 +139,7 @@ $(ELF): $(OBJS) $(LDSCRIPT)
 	$(SIZE) $@
 	@GEN_DEVMEM=$$(ls $(COMMON_DIR)/../riscv-firmware/tools/generate_devmem_map.py $(COMMON_DIR)/../tools/generate_devmem_map.py 2>/dev/null | head -n 1); \
 	if [ -n "$$GEN_DEVMEM" ] && [ -f "$$GEN_DEVMEM" ]; then \
-		python3 "$$GEN_DEVMEM" $(ELF) $(MAP) $(TARGET) $(CROSS_COMPILE) 2>/dev/null || true; \
+		python3 "$$GEN_DEVMEM" $(ELF) $(MAP) $(TARGET) $(CROSS_COMPILE) --core $(CORE) 2>/dev/null || true; \
 	fi
 
 $(BIN): $(ELF)

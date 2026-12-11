@@ -44,7 +44,11 @@ int main(void) {
     // 1. Initialize remoteproc trace buffer
     trace_init();
     trace_puts("================================================================\n");
-    trace_puts("  Radxa Cubie A7A - XuanTie E906 RISC-V Co-Processor Ready!     \n");
+#ifdef CORE_E902
+    trace_puts("  Radxa Cubie A7A - XuanTie E902 RISC-V Co-Processor Ready!     \n");
+#else
+    trace_puts("  Radxa Cubie A5E - XuanTie E906 RISC-V Co-Processor Ready!     \n");
+#endif
     trace_puts("  Firmware: exampleRiscv (C++ HAL Engine)                       \n");
     trace_puts("  Trace Buffer: /sys/kernel/debug/remoteproc/remoteproc0/trace0 \n");
     trace_puts("================================================================\n");
@@ -61,11 +65,19 @@ int main(void) {
 
         hal::Timer::delay_ms(1000);
 
+#ifdef CORE_E902
+        trace_puts("[E902 HAL] Heartbeat #");
+        put_uint(uptime_sec);
+        trace_puts(" (uptime: ");
+        put_uint(uptime_sec);
+        trace_puts("s) | Core: E902 @ 200MHz | Status: OK\n");
+#else
         trace_puts("[E906 HAL] Heartbeat #");
         put_uint(uptime_sec);
         trace_puts(" (uptime: ");
         put_uint(uptime_sec);
-        trace_puts("s) | Core: E906 @ 600MHz | Status: OK\n");
+        trace_puts("s) | Core: E906 @ 200MHz | Status: OK\n");
+#endif
     }
 
     return 0;

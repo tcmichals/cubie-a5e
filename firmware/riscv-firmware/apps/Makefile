@@ -50,11 +50,11 @@ stage-bin: $(APPS) host-tools
 		if [ -f $$app/$$app.elf ]; then \
 			cp -v $$app/$$app.elf $(BIN_DIR)/; \
 			cp -v $$app/$$app.bin $(BIN_DIR)/; \
-			if [ -f $$app/$$app\_devmem.md ]; then cp -v $$app/$$app\_devmem.md $(BIN_DIR)/; fi; \
+			if [ -f $$app/$$app\_$(CORE)\_devmem.md ]; then cp -v $$app/$$app\_$(CORE)\_devmem.md $(BIN_DIR)/; fi; \
 			if [ "$(CORE)" = "e906" ]; then \
 				cp -v $$app/$$app.elf $(ROOT_BIN_DIR)/; \
 				cp -v $$app/$$app.bin $(ROOT_BIN_DIR)/; \
-				if [ -f $$app/$$app\_devmem.md ]; then cp -v $$app/$$app\_devmem.md $(ROOT_BIN_DIR)/; fi; \
+				if [ -f $$app/$$app\_$(CORE)\_devmem.md ]; then cp -v $$app/$$app\_$(CORE)\_devmem.md $(ROOT_BIN_DIR)/; fi; \
 			fi; \
 		fi \
 	done

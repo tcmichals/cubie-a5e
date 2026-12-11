@@ -14,7 +14,7 @@ This document is the authoritative hardware, bootloader, firmware provenance, an
 | :--- | :--- | :--- |
 | **SoC** | Allwinner A733 (`sun60iw2p1`) | 2× Cortex-A76 (Big @ 2.0 GHz) + 6× Cortex-A55 (LITTLE @ 1.8 GHz) DynamIQ Cluster |
 | **RAM** | 6 GiB LPDDR5 (400 MHz to 1800 MHz) | 4-PState dynamic PHY training executed by `boot0` in SRAM |
-| **Co-Processor** | **XuanTie E902 RISC-V** (RV32EMC) | Dual-mode: Mode 1 (Vendor CPUS `scp.fex`) or Mode 2 (Mainline Linux `remoteproc` via `allwinner,sun60i-a733-rproc`). See [E902 Rebuild Guide](file:///home/tcmichals/projects/cubie/cubie-a5e/docs/platforms/CUBIE_A7A_E902_REBUILD_GUIDE.md). |
+| **Co-Processor** | **XuanTie E902 RISC-V** (RV32EMC) | Dual-mode: Mode 1 (Vendor CPUS `scp.fex`) or Mode 2 (Mainline Linux `remoteproc` via `allwinner,sun60i-a733-rproc`). See [Allwinner XuanTie RISC-V Reference (§13)](ALLWINNER_HETEROGENEOUS_RISCV_REFERENCE.md). |
 | **Interrupt Controller** | ARM GIC-600 (GICv3) | Distributor: `0x03400000`, Redistributors: `0x03460000`, ITS: `0x03440000` |
 | **Clock Controller (CCU)** | Main CCU: `0x02002000`, PRCM R_CCU: `0x07010000` | Verified against A733 silicon memory map |
 | **Mainline Kernel** | **Linux 7.1 PREEMPT_RT** | Ingests CCU, RTC, Pinctrl, and GICv3 patches |
@@ -230,7 +230,7 @@ sudo dd if=$PWD/bld.a7a/images/sdcard.img of=/dev/sdX bs=4M status=progress conv
 
 ---
 
-## 8. XuanTie E902 Remoteproc & BL31 Security Un-Gating
+## 8. XuanTie E902 Remoteproc (Dual-Mode)
 
 The Allwinner A733 features an integrated **T-Head XuanTie E902** 32-bit RISC-V core (`RV32EMC`) operating in the Always-On (`R_`) power management domain at 200 MHz.
 
