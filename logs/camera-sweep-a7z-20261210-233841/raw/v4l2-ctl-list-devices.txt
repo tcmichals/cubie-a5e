@@ -1,0 +1,17 @@
+sun6i-csi-capture (platform:5800800.csi):
+	/dev/video0
+	/dev/media0
+
+sun6i-csi-capture (platform:5831000.csi):
+	/dev/video1
+	/dev/media1
+
+cedrus-enc (platform:cedrus):
+	/dev/video6
+	/dev/media2
+
+sun60i-isp-params (platform:sun60i-isp):
+	/dev/video2
+	/dev/video3
+	/dev/video4
+	/dev/video5

@@ -1,0 +1,278 @@
+{
+  "schema": "npu-sweep/4",
+  "date": "20261210-204142",
+  "only": "yolov8n",
+  "repeat": 1,
+  "iters": 20,
+  "op_iters": 5,
+  "pin_cpu": 7,
+  "host": "192.168.1.11",
+  "stages": [
+    "preflight",
+    "models"
+  ],
+  "env": [],
+  "preflight": {
+    "board": "a733",
+    "kernel": "7.1.0",
+    "dt_model": "Radxa Cubie A7Z",
+    "gpu_model": "",
+    "gpu_revision": "",
+    "checks": {
+      "kernel_modules_dir": {
+        "ok": true,
+        "value": "/lib/modules/7.1.0",
+        "required": true
+      },
+      "etnaviv_probed": {
+        "ok": false,
+        "value": "GC rev ",
+        "required": true
+      },
+      "npu_revision_matches": {
+        "ok": false,
+        "value": "expected 9202, got ",
+        "required": true
+      },
+      "render_node_etnaviv": {
+        "ok": true,
+        "value": "etnaviv",
+        "required": true
+      },
+      "kconfig_etnaviv": {
+        "ok": true,
+        "value": "CONFIG_DRM_ETNAVIV=y",
+        "required": false
+      },
+      "etnaviv_is_module": {
+        "ok": true,
+        "value": false,
+        "required": false
+      },
+      "teflon_libs": {
+        "ok": true,
+        "value": "/usr/lib/libteflon.so, /usr/lib/libtensorflow-lite.so",
+        "required": true
+      },
+      "python3": {
+        "ok": true,
+        "value": "Python 3.14.7",
+        "required": true
+      },
+      "npu_irq_line": {
+        "ok": true,
+        "value": "14:       4332          0          0          0          0          0          0          0    GICv3  97 Level     3600000.npu",
+        "required": true
+      },
+      "npu_temp": {
+        "ok": true,
+        "value": "npu-thermal 50964",
+        "required": false
+      },
+      "dmesg_clean_at_start": {
+        "ok": false,
+        "value": [
+          "[ 6730.954937] etnaviv-gpu 3600000.npu: recover hung GPU!",
+          "[ 6732.899321] etnaviv-gpu 3600000.npu: recover hung GPU!",
+          "[ 6734.843299] etnaviv-gpu 3600000.npu: recover hung GPU!",
+          "[ 6736.786954] etnaviv-gpu 3600000.npu: recover hung GPU!",
+          "[ 6738.731305] etnaviv-gpu 3600000.npu: recover hung GPU!"
+        ],
+        "required": false
+      }
+    },
+    "ok": false,
+    "profile": {
+      "boards": [
+        "Cubie A7A",
+        "Cubie A7Z"
+      ],
+      "npu_model": "9000",
+      "npu_revision": "9202",
+      "nn_cores": 8,
+      "tp_cores": 0,
+      "mesa_patches": [
+        "0001",
+        "0002",
+        "0003",
+        "0004",
+        "0005",
+        "0006",
+        "0007",
+        "0008",
+        "0009",
+        "0010",
+        "0011",
+        "0012",
+        "0013",
+        "0014"
+      ],
+      "kernel_config": [
+        "CONFIG_DRM_ETNAVIV"
+      ],
+      "irq_name": "3600000.npu"
+    }
+  },
+  "ops": [],
+  "models": [
+    {
+      "name": "yolov8n_int8",
+      "expect": "partial",
+      "features": [
+        "CONV_2D",
+        "LOGISTIC",
+        "MUL",
+        "ADD",
+        "RESIZE_NEAREST_NEIGHBOR",
+        "MAX_POOL_2D",
+        "CONCATENATION",
+        "STRIDED_SLICE"
+      ],
+      "verdict": "FAIL",
+      "details": "first invoke cosine 0.501833 < 0.98; kernel: [ 6802.402896] etnaviv-gpu 3600000.npu: recover hung GPU!",
+      "repeats": 1,
+      "runs": [
+        {
+          "workload": "yolov8n_int8",
+          "status": "ok",
+          "cosine": 0.501833,
+          "max_diff": 255,
+          "first_cosine": 0.501833,
+          "deterministic": true,
+          "distinct_outputs": 1,
+          "invokes": 23,
+          "output_digest": "7d9572f3cab6eda0f27744c80b109497db855ae73afc9267f62d07730cceebc1",
+          "latency_ms": 1951.0271,
+          "samples": 20,
+          "irq_delta": 140,
+          "error": null
+        }
+      ],
+      "ops_on_npu": {
+        "CONV": 1,
+        "ADD": 7,
+        "CONCAT": 16,
+        "TRANSPOSE": 3,
+        "RESHAPE": 6,
+        "SUB": 1
+      },
+      "ops_on_cpu": {
+        "PAD": 7,
+        "CONV": 63,
+        "LOG": 58,
+        "MUL": 59,
+        "STRIDED_SLICE": 20,
+        "ADD": 1,
+        "CONCAT": 2,
+        "MAXPOOL": 3,
+        "QUANT": 3,
+        "RESIZE": 2,
+        "TRANSPOSE": 1,
+        "SOFTMAX": 1,
+        "SUB": 1
+      }
+    }
+  ],
+  "switch": [],
+  "teflon_lib": {
+    "host_path": "/tmp/claude-1000/-home-tcmichals-projects-cubie-cubie-a5e/c5215480-e18b-4950-9e15-b282af574f86/scratchpad/libteflon-overlap.so",
+    "md5": "ea95442840ace45bad1781563a437b0b",
+    "mesa_npu": "shipped-a7a-0010-7-g708a805-dirty"
+  },
+  "kernel_errors": [
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6802.402896] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6804.371320] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6806.323321] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6808.274893] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6810.227303] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6812.178936] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6814.131639] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6816.083326] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6818.034940] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6819.986930] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6821.938916] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6823.890911] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6825.842876] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6827.795326] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6829.747322] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6831.698895] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6833.650912] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6835.602935] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6837.554899] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6839.506936] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6841.458934] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6843.412735] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model yolov8n_int8",
+      "line": "[ 6845.363321] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    }
+  ],
+  "overall": "FAIL",
+  "incomplete": []
+}

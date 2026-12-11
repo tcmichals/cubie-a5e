@@ -1,0 +1,31 @@
+Media controller API version 7.1.0
+
+Media device information
+------------------------
+driver          cedrus
+model           cedrus
+serial          
+bus info        platform:cedrus
+hw revision     0x0
+driver version  7.1.0
+
+Device topology
+- entity 1: cedrus-enc-source (1 pad, 1 link)
+            type Node subtype V4L flags 0
+            device node name /dev/video6
+	pad0: SOURCE
+		-> "cedrus-enc-proc":0 [ENABLED,IMMUTABLE]
+
+- entity 3: cedrus-enc-proc (2 pads, 2 links)
+            type Node subtype Unknown flags 0
+	pad0: SINK
+		<- "cedrus-enc-source":0 [ENABLED,IMMUTABLE]
+	pad1: SOURCE
+		-> "cedrus-enc-sink":0 [ENABLED,IMMUTABLE]
+
+- entity 6: cedrus-enc-sink (1 pad, 1 link)
+            type Node subtype V4L flags 0
+            device node name /dev/video6
+	pad0: SINK
+		<- "cedrus-enc-proc":1 [ENABLED,IMMUTABLE]
+

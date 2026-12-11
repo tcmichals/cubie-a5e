@@ -1,0 +1,334 @@
+{
+  "schema": "camera-sweep/1",
+  "date": "20261210-233755",
+  "only": "csi_r_3a",
+  "stages": [
+    "preflight",
+    "3a"
+  ],
+  "host": "192.168.1.11",
+  "frames": null,
+  "stage_notes": [],
+  "isp_stats": "ae",
+  "compliance": [],
+  "captures": [],
+  "tdm": [],
+  "dual": [],
+  "leak": [],
+  "isp3a": [
+    {
+      "name": "a7z_csi_r_3a",
+      "entry": "a7z_csi_r_isp_nv12_1080p",
+      "camera": "csi_r",
+      "isp_channel": 0,
+      "frames": 150,
+      "stats_requested": "ae",
+      "expect_stats": [
+        "ae"
+      ],
+      "verdict": "FAIL",
+      "problems": [
+        "AE statistics do not follow the exposure (exposure x128.00, AE mean 12.0 -> 12.0)"
+      ],
+      "measurements": {
+        "stats_frames": 130,
+        "stats_error_frames": 0,
+        "stats_seq_gaps": 0,
+        "nonzero_frames": {
+          "ae": 130,
+          "awb": 0,
+          "hist0": 0
+        },
+        "exposure_ratio": 128.0,
+        "ae_raw_mean_first_last": [
+          12.0,
+          12.0
+        ],
+        "awb_g_first_last": [
+          0,
+          0
+        ],
+        "hist0_mean_bin_first_last": [
+          null,
+          null
+        ],
+        "ae": {
+          "target": 50,
+          "tol_pct": 10.0,
+          "converged_frame": null,
+          "overshoot_pct": null,
+          "final_mean8": 0.75,
+          "final_exp": 3184,
+          "final_gain": 448,
+          "start_exp": 199,
+          "start_gain": 0,
+          "limited": "dark"
+        },
+        "awb_stats": {
+          "r_g": null,
+          "b_g": null,
+          "used_windows": 0,
+          "wb_gains": [
+            256,
+            256,
+            256
+          ]
+        },
+        "awb_tap_slope": null,
+        "awb_frame": {
+          "yuv_mean": [
+            61.43,
+            128.34,
+            127.94
+          ],
+          "rgb_mean": [
+            61.35,
+            61.35,
+            62.04
+          ],
+          "r_g": 1.0,
+          "b_g": 1.0112,
+          "error": 0.0112,
+          "tolerance": 0.1,
+          "within_tol": true,
+          "note": "measurement: holds only for a neutral (grey) scene"
+        },
+        "noise": {
+          "diff_std_yuv": [
+            1.5956,
+            0.7078,
+            0.5326
+          ],
+          "sigma_yuv": [
+            1.128,
+            0.5,
+            0.377
+          ],
+          "diff_mean_yuv": [
+            -0.0004,
+            0.0013,
+            0.0055
+          ],
+          "seq": [
+            148,
+            149
+          ],
+          "static_scene": true,
+          "exp": 3184,
+          "gain": 448,
+          "again_x": 8.0
+        },
+        "debugfs": {
+          "module_bypass1": 16908480,
+          "stats_saves": 151
+        }
+      },
+      "tool_exit_code": 0,
+      "cam_check_exit_code": 0,
+      "restored_ctrls": {
+        "exposure": 3184,
+        "analogue_gain": 0
+      },
+      "frames_received": 150,
+      "debugfs": {
+        "errors": {},
+        "info": {},
+        "state": {
+          "5900000.isp/ch0/frame_sequence": 150,
+          "5900000.isp/ch0/module_bypass1": 16908480,
+          "5900000.isp/ch0/stats_saves": 151,
+          "5900000.isp/ch0/tdm_rx_frames": 151,
+          "5900000.isp/ch1/frame_sequence": 0,
+          "5900000.isp/ch1/module_bypass1": 0,
+          "5900000.isp/ch1/stats_saves": 0,
+          "5900000.isp/ch1/tdm_rx_frames": 0,
+          "5900000.isp/isp_version": 6299904,
+          "5900000.isp/tdm/tx_frames": 151
+        }
+      }
+    }
+  ],
+  "not_yet": [],
+  "cam_check": {
+    "host_path": "/home/tcmichals/projects/cubie/cubie-a5e/logs/camera-sweep-a7z-20261210-233755/raw/cam_check",
+    "board_path": "/tmp/camera-sweep/cam_check"
+  },
+  "isp_3a_tool": "/tmp/camera-sweep/a733-isp-3a",
+  "preflight": {
+    "board": "a7z",
+    "kernel": "7.1.0",
+    "dt_model": "Radxa Cubie A7Z",
+    "profile_status": "active",
+    "checks": {
+      "kernel_modules_dir": {
+        "ok": true,
+        "value": "/lib/modules/7.1.0",
+        "required": true
+      },
+      "board_profile": {
+        "ok": true,
+        "value": "Radxa Cubie A7Z",
+        "required": true
+      },
+      "media_ctl_tool": {
+        "ok": true,
+        "value": "media-ctl",
+        "required": false
+      },
+      "v4l2_compliance_tool": {
+        "ok": true,
+        "value": "v4l2-compliance",
+        "required": false
+      },
+      "media_devices": {
+        "ok": true,
+        "value": "/dev/media0 /dev/media1 /dev/media2",
+        "required": true
+      },
+      "csi_r_media_device": {
+        "ok": true,
+        "value": "/dev/media0",
+        "required": true
+      },
+      "csi_r_sensor": {
+        "ok": true,
+        "value": "imx214 3-0010",
+        "required": true
+      },
+      "csi_r_capture_node": {
+        "ok": true,
+        "value": "/dev/video0",
+        "required": true
+      },
+      "csi_r_linked": {
+        "ok": true,
+        "value": "sensor -> capture over enabled links",
+        "required": true
+      },
+      "csi_r_isp_entity": {
+        "ok": true,
+        "value": "sun60i-isp",
+        "required": true
+      },
+      "csi_l_media_device": {
+        "ok": true,
+        "value": "/dev/media1",
+        "required": true
+      },
+      "csi_l_sensor": {
+        "ok": true,
+        "value": "imx214 4-0010",
+        "required": true
+      },
+      "csi_l_capture_node": {
+        "ok": true,
+        "value": "/dev/video1",
+        "required": true
+      },
+      "csi_l_linked": {
+        "ok": true,
+        "value": "sensor -> capture over enabled links",
+        "required": true
+      },
+      "csi_l_isp_entity": {
+        "ok": true,
+        "value": "sun60i-isp-ch1",
+        "required": true
+      },
+      "isp_version": {
+        "ok": true,
+        "required": true,
+        "value": "0x00602100 (expect 0x00602100, debugfs after the first ISP capture)"
+      },
+      "cam_check": {
+        "ok": true,
+        "value": "/tmp/camera-sweep/cam_check",
+        "required": false
+      },
+      "camera_irqs": {
+        "ok": true,
+        "value": "19:          0          0          0          0          0          0          0          0    GICv3 149 Level     5800800.csi\n 20:          0          0          0          0          0          0          0          0    GICv3 150 Level     5831000.csi\n 21:          0          0          0          0          0          0          0          0    GICv3 166 Level     5900000.isp\n 22:          0          0          0          0          0          0          0          0    GICv3 161 Level     5900000.isp\n 23:          0          0          0          0          0          0          0          0    GICv3 162 Level     5900000.isp\n430:          0          0          0          0          0          0          0          0    GICv3 165 Level     5811000.csi, 5811400.csi",
+        "required": false
+      },
+      "dmesg_clean_at_start": {
+        "ok": true,
+        "value": [],
+        "required": false
+      }
+    },
+    "cameras": {
+      "csi_r": {
+        "media": "/dev/media0",
+        "video": "/dev/video0",
+        "sensor": "imx214 3-0010",
+        "sensor_subdev": "/dev/v4l-subdev7",
+        "linked": true,
+        "isp_present": true,
+        "meta_nodes": {
+          "sun60i-isp-params": "/dev/video2",
+          "sun60i-isp-stats": "/dev/video3"
+        },
+        "missing": []
+      },
+      "csi_l": {
+        "media": "/dev/media1",
+        "video": "/dev/video1",
+        "sensor": "imx214 4-0010",
+        "sensor_subdev": "/dev/v4l-subdev3",
+        "linked": true,
+        "isp_present": true,
+        "meta_nodes": {
+          "sun60i-isp1-params": "/dev/video4",
+          "sun60i-isp1-stats": "/dev/video5"
+        },
+        "missing": []
+      }
+    },
+    "incomplete": [],
+    "graphs": {
+      "/dev/media0": {
+        "bus_info": "platform:5800800.csi",
+        "entities": [
+          "sun6i-csi-bridge",
+          "sun6i-csi-capture",
+          "sun60i-isp",
+          "sun60i-isp-params",
+          "sun60i-isp-stats",
+          "sun6i-mipi-csi2",
+          "imx214 3-0010"
+        ]
+      },
+      "/dev/media1": {
+        "bus_info": "platform:5831000.csi",
+        "entities": [
+          "sun6i-csi-bridge",
+          "sun6i-csi-capture",
+          "sun60i-isp-ch1",
+          "sun60i-isp1-params",
+          "sun60i-isp1-stats",
+          "sun6i-mipi-csi2",
+          "imx214 4-0010"
+        ]
+      },
+      "/dev/media2": {
+        "bus_info": "platform:cedrus",
+        "entities": [
+          "cedrus-enc-source",
+          "cedrus-enc-proc",
+          "cedrus-enc-sink"
+        ]
+      }
+    },
+    "tools": [
+      "media-ctl",
+      "python3",
+      "v4l2-compliance",
+      "v4l2-ctl"
+    ],
+    "cam_check_ok": true,
+    "ok": true
+  },
+  "kernel_errors": [],
+  "overall": "FAIL",
+  "incomplete": []
+}

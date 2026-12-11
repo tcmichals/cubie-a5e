@@ -1,0 +1,122 @@
+{
+  "schema": "npu-sweep/4",
+  "date": "20261210-204128",
+  "only": "yolov8n",
+  "repeat": 1,
+  "iters": 20,
+  "op_iters": 5,
+  "pin_cpu": 7,
+  "host": "192.168.1.11",
+  "stages": [
+    "preflight",
+    "models"
+  ],
+  "env": [],
+  "preflight": {
+    "board": "a733",
+    "kernel": "7.1.0",
+    "dt_model": "Radxa Cubie A7Z",
+    "gpu_model": "",
+    "gpu_revision": "",
+    "checks": {
+      "kernel_modules_dir": {
+        "ok": true,
+        "value": "/lib/modules/7.1.0",
+        "required": true
+      },
+      "etnaviv_probed": {
+        "ok": false,
+        "value": "GC rev ",
+        "required": true
+      },
+      "npu_revision_matches": {
+        "ok": false,
+        "value": "expected 9202, got ",
+        "required": true
+      },
+      "render_node_etnaviv": {
+        "ok": true,
+        "value": "etnaviv",
+        "required": true
+      },
+      "kconfig_etnaviv": {
+        "ok": true,
+        "value": "CONFIG_DRM_ETNAVIV=y",
+        "required": false
+      },
+      "etnaviv_is_module": {
+        "ok": true,
+        "value": false,
+        "required": false
+      },
+      "teflon_libs": {
+        "ok": true,
+        "value": "/usr/lib/libteflon.so, /usr/lib/libtensorflow-lite.so",
+        "required": true
+      },
+      "python3": {
+        "ok": true,
+        "value": "Python 3.14.7",
+        "required": true
+      },
+      "npu_irq_line": {
+        "ok": true,
+        "value": "14:       4332          0          0          0          0          0          0          0    GICv3  97 Level     3600000.npu",
+        "required": true
+      },
+      "npu_temp": {
+        "ok": true,
+        "value": "npu-thermal 50902",
+        "required": false
+      },
+      "dmesg_clean_at_start": {
+        "ok": false,
+        "value": [
+          "[ 6730.954937] etnaviv-gpu 3600000.npu: recover hung GPU!",
+          "[ 6732.899321] etnaviv-gpu 3600000.npu: recover hung GPU!",
+          "[ 6734.843299] etnaviv-gpu 3600000.npu: recover hung GPU!",
+          "[ 6736.786954] etnaviv-gpu 3600000.npu: recover hung GPU!",
+          "[ 6738.731305] etnaviv-gpu 3600000.npu: recover hung GPU!"
+        ],
+        "required": false
+      }
+    },
+    "ok": false,
+    "profile": {
+      "boards": [
+        "Cubie A7A",
+        "Cubie A7Z"
+      ],
+      "npu_model": "9000",
+      "npu_revision": "9202",
+      "nn_cores": 8,
+      "tp_cores": 0,
+      "mesa_patches": [
+        "0001",
+        "0002",
+        "0003",
+        "0004",
+        "0005",
+        "0006",
+        "0007",
+        "0008",
+        "0009",
+        "0010",
+        "0011",
+        "0012",
+        "0013",
+        "0014"
+      ],
+      "kernel_config": [
+        "CONFIG_DRM_ETNAVIV"
+      ],
+      "irq_name": "3600000.npu"
+    }
+  },
+  "ops": [],
+  "models": [],
+  "switch": [],
+  "kernel_errors": [],
+  "overall": "FAIL",
+  "incomplete": []
+}

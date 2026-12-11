@@ -1,0 +1,1130 @@
+{
+  "schema": "camera-sweep/1",
+  "date": "20261210-233841",
+  "only": null,
+  "stages": [
+    "preflight",
+    "compliance",
+    "capture",
+    "tdm",
+    "dual",
+    "leak",
+    "3a"
+  ],
+  "host": "192.168.1.11",
+  "frames": 120,
+  "stage_notes": [],
+  "isp_stats": null,
+  "compliance": [
+    {
+      "name": "csi_r:sun6i-csi-capture",
+      "node": "/dev/video0",
+      "verdict": "PASS",
+      "details": "49/49 succeeded, 0 failed, 0 warnings",
+      "totals": {
+        "total": 49,
+        "succeeded": 49,
+        "failed": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "name": "csi_r:sun60i-isp-params",
+      "node": "/dev/video2",
+      "verdict": "PASS",
+      "details": "49/49 succeeded, 0 failed, 2 warnings",
+      "totals": {
+        "total": 49,
+        "succeeded": 49,
+        "failed": 0,
+        "warnings": 2
+      }
+    },
+    {
+      "name": "csi_r:sun60i-isp-stats",
+      "node": "/dev/video3",
+      "verdict": "PASS",
+      "details": "49/49 succeeded, 0 failed, 2 warnings",
+      "totals": {
+        "total": 49,
+        "succeeded": 49,
+        "failed": 0,
+        "warnings": 2
+      }
+    },
+    {
+      "name": "csi_l:sun6i-csi-capture",
+      "node": "/dev/video1",
+      "verdict": "PASS",
+      "details": "49/49 succeeded, 0 failed, 0 warnings",
+      "totals": {
+        "total": 49,
+        "succeeded": 49,
+        "failed": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "name": "csi_l:sun60i-isp1-params",
+      "node": "/dev/video4",
+      "verdict": "PASS",
+      "details": "49/49 succeeded, 0 failed, 2 warnings",
+      "totals": {
+        "total": 49,
+        "succeeded": 49,
+        "failed": 0,
+        "warnings": 2
+      }
+    },
+    {
+      "name": "csi_l:sun60i-isp1-stats",
+      "node": "/dev/video5",
+      "verdict": "PASS",
+      "details": "49/49 succeeded, 0 failed, 2 warnings",
+      "totals": {
+        "total": 49,
+        "succeeded": 49,
+        "failed": 0,
+        "warnings": 2
+      }
+    },
+    {
+      "name": "media:platform:5800800.csi",
+      "node": "/dev/media0",
+      "verdict": "FAIL",
+      "details": "400/406 succeeded, 6 failed, 7 warnings",
+      "totals": {
+        "total": 406,
+        "succeeded": 400,
+        "failed": 6,
+        "warnings": 7
+      }
+    },
+    {
+      "name": "media:platform:5831000.csi",
+      "node": "/dev/media1",
+      "verdict": "FAIL",
+      "details": "400/406 succeeded, 6 failed, 7 warnings",
+      "totals": {
+        "total": 406,
+        "succeeded": 400,
+        "failed": 6,
+        "warnings": 7
+      }
+    }
+  ],
+  "captures": [
+    {
+      "name": "a7z_csi_r_raw10_1080p",
+      "camera": "csi_r",
+      "fourcc": "RG10",
+      "width": 1920,
+      "height": 1080,
+      "fps_target": 48.65,
+      "expect_tdm": false,
+      "isp_channel": 0,
+      "verdict": "FAIL",
+      "problems": [
+        "fps 30.008 outside 48.65 +-3.0 %"
+      ],
+      "frames_requested": 120,
+      "frames_received": 120,
+      "fps": 30.008,
+      "interval_us": {
+        "mean_us": 33324.1,
+        "min_us": 33303,
+        "max_us": 33345,
+        "median_us": 33324,
+        "p95_us": 33341
+      },
+      "interval_outliers": 0,
+      "sequence": {
+        "first": 0,
+        "last": 119,
+        "gaps": 0,
+        "missed": 0,
+        "dup_or_reorder": 0,
+        "first_gap": null
+      },
+      "short": 0,
+      "constant_frames": 0,
+      "plane_mean_first": [
+        512.497
+      ],
+      "plane_mean_last": [
+        512.497
+      ],
+      "user_hold": {
+        "max_us": 34649,
+        "max_index": 0
+      },
+      "debugfs": {
+        "errors": {},
+        "info": {},
+        "state": {
+          "5900000.isp/ch0/frame_sequence": 150,
+          "5900000.isp/ch0/module_bypass1": 352452800,
+          "5900000.isp/ch0/stats_saves": 452,
+          "5900000.isp/ch0/tdm_rx_frames": 151,
+          "5900000.isp/ch1/frame_sequence": 0,
+          "5900000.isp/ch1/module_bypass1": 0,
+          "5900000.isp/ch1/stats_saves": 0,
+          "5900000.isp/ch1/tdm_rx_frames": 0,
+          "5900000.isp/isp_version": 6299904,
+          "5900000.isp/tdm/tx_frames": 151
+        }
+      },
+      "exit_code": 0,
+      "tdm_lines": [],
+      "irq_delta": {
+        "19 GICv3 149 Level 5800800.csi": 241,
+        "20 GICv3 150 Level 5831000.csi": 0,
+        "21 GICv3 166 Level 5900000.isp": 0,
+        "22 GICv3 161 Level 5900000.isp": 0,
+        "23 GICv3 162 Level 5900000.isp": 0,
+        "430 GICv3 165 Level 5811000.csi, 5811400.csi": 0
+      }
+    },
+    {
+      "name": "a7z_csi_r_isp_nv12_1080p",
+      "camera": "csi_r",
+      "fourcc": "NV12",
+      "width": 1920,
+      "height": 1080,
+      "fps_target": 48.65,
+      "expect_tdm": true,
+      "isp_channel": 0,
+      "verdict": "FAIL",
+      "problems": [
+        "fps 30.008 outside 48.65 +-3.0 %"
+      ],
+      "frames_requested": 120,
+      "frames_received": 120,
+      "fps": 30.008,
+      "interval_us": {
+        "mean_us": 33324.1,
+        "min_us": 33310,
+        "max_us": 33338,
+        "median_us": 33324,
+        "p95_us": 33330
+      },
+      "interval_outliers": 0,
+      "sequence": {
+        "first": 0,
+        "last": 119,
+        "gaps": 0,
+        "missed": 0,
+        "dup_or_reorder": 0,
+        "first_gap": null
+      },
+      "short": 0,
+      "constant_frames": 0,
+      "plane_mean_first": [
+        178.901,
+        135.573
+      ],
+      "plane_mean_last": [
+        178.901,
+        135.573
+      ],
+      "user_hold": {
+        "max_us": 26056,
+        "max_index": 0
+      },
+      "debugfs": {
+        "errors": {},
+        "info": {},
+        "state": {
+          "5900000.isp/ch0/frame_sequence": 120,
+          "5900000.isp/ch0/module_bypass1": 352452736,
+          "5900000.isp/ch0/stats_saves": 572,
+          "5900000.isp/ch0/tdm_rx_frames": 121,
+          "5900000.isp/ch1/frame_sequence": 0,
+          "5900000.isp/ch1/module_bypass1": 0,
+          "5900000.isp/ch1/stats_saves": 0,
+          "5900000.isp/ch1/tdm_rx_frames": 0,
+          "5900000.isp/isp_version": 6299904,
+          "5900000.isp/tdm/tx_frames": 121
+        }
+      },
+      "exit_code": 0,
+      "tdm_lines": [],
+      "irq_delta": {
+        "19 GICv3 149 Level 5800800.csi": 241,
+        "20 GICv3 150 Level 5831000.csi": 0,
+        "21 GICv3 166 Level 5900000.isp": 242,
+        "22 GICv3 161 Level 5900000.isp": 241,
+        "23 GICv3 162 Level 5900000.isp": 0,
+        "430 GICv3 165 Level 5811000.csi, 5811400.csi": 0
+      }
+    },
+    {
+      "name": "a7z_csi_l_raw10_1080p",
+      "camera": "csi_l",
+      "fourcc": "RG10",
+      "width": 1920,
+      "height": 1080,
+      "fps_target": 48.65,
+      "expect_tdm": false,
+      "isp_channel": 1,
+      "verdict": "PASS",
+      "problems": [],
+      "frames_requested": 120,
+      "frames_received": 120,
+      "fps": 48.653,
+      "interval_us": {
+        "mean_us": 20553.7,
+        "min_us": 20532,
+        "max_us": 20571,
+        "median_us": 20554,
+        "p95_us": 20568
+      },
+      "interval_outliers": 0,
+      "sequence": {
+        "first": 0,
+        "last": 119,
+        "gaps": 0,
+        "missed": 0,
+        "dup_or_reorder": 0,
+        "first_gap": null
+      },
+      "short": 0,
+      "constant_frames": 0,
+      "plane_mean_first": [
+        512.497
+      ],
+      "plane_mean_last": [
+        512.497
+      ],
+      "user_hold": {
+        "max_us": 7095,
+        "max_index": 0
+      },
+      "debugfs": {
+        "errors": {},
+        "info": {},
+        "state": {
+          "5900000.isp/ch0/frame_sequence": 120,
+          "5900000.isp/ch0/module_bypass1": 352452736,
+          "5900000.isp/ch0/stats_saves": 572,
+          "5900000.isp/ch0/tdm_rx_frames": 121,
+          "5900000.isp/ch1/frame_sequence": 0,
+          "5900000.isp/ch1/module_bypass1": 0,
+          "5900000.isp/ch1/stats_saves": 0,
+          "5900000.isp/ch1/tdm_rx_frames": 0,
+          "5900000.isp/isp_version": 6299904,
+          "5900000.isp/tdm/tx_frames": 121
+        }
+      },
+      "exit_code": 0,
+      "tdm_lines": [],
+      "irq_delta": {
+        "19 GICv3 149 Level 5800800.csi": 0,
+        "20 GICv3 150 Level 5831000.csi": 241,
+        "21 GICv3 166 Level 5900000.isp": 0,
+        "22 GICv3 161 Level 5900000.isp": 0,
+        "23 GICv3 162 Level 5900000.isp": 0,
+        "430 GICv3 165 Level 5811000.csi, 5811400.csi": 0
+      }
+    },
+    {
+      "name": "a7z_csi_l_isp_nv12_1080p",
+      "camera": "csi_l",
+      "fourcc": "NV12",
+      "width": 1920,
+      "height": 1080,
+      "fps_target": 48.65,
+      "expect_tdm": true,
+      "isp_channel": 1,
+      "verdict": "PASS",
+      "problems": [],
+      "frames_requested": 120,
+      "frames_received": 120,
+      "fps": 48.653,
+      "interval_us": {
+        "mean_us": 20553.7,
+        "min_us": 20538,
+        "max_us": 20569,
+        "median_us": 20554,
+        "p95_us": 20560
+      },
+      "interval_outliers": 0,
+      "sequence": {
+        "first": 0,
+        "last": 119,
+        "gaps": 0,
+        "missed": 0,
+        "dup_or_reorder": 0,
+        "first_gap": null
+      },
+      "short": 0,
+      "constant_frames": 0,
+      "plane_mean_first": [
+        178.901,
+        135.573
+      ],
+      "plane_mean_last": [
+        178.901,
+        135.573
+      ],
+      "user_hold": {
+        "max_us": 26361,
+        "max_index": 0
+      },
+      "debugfs": {
+        "errors": {},
+        "info": {},
+        "state": {
+          "5900000.isp/ch0/frame_sequence": 120,
+          "5900000.isp/ch0/module_bypass1": 352452736,
+          "5900000.isp/ch0/stats_saves": 572,
+          "5900000.isp/ch0/tdm_rx_frames": 121,
+          "5900000.isp/ch1/frame_sequence": 120,
+          "5900000.isp/ch1/module_bypass1": 352452736,
+          "5900000.isp/ch1/stats_saves": 120,
+          "5900000.isp/ch1/tdm_rx_frames": 121,
+          "5900000.isp/isp_version": 6299904,
+          "5900000.isp/tdm/tx_frames": 121
+        }
+      },
+      "exit_code": 0,
+      "tdm_lines": [],
+      "irq_delta": {
+        "19 GICv3 149 Level 5800800.csi": 0,
+        "20 GICv3 150 Level 5831000.csi": 241,
+        "21 GICv3 166 Level 5900000.isp": 242,
+        "22 GICv3 161 Level 5900000.isp": 0,
+        "23 GICv3 162 Level 5900000.isp": 241,
+        "430 GICv3 165 Level 5811000.csi, 5811400.csi": 0
+      }
+    }
+  ],
+  "tdm": [
+    {
+      "name": "a7z_csi_r_isp_nv12_1080p",
+      "channel": 0,
+      "verdict": "PASS",
+      "details": [],
+      "values": {
+        "ch": 0,
+        "rx_fe": 0,
+        "rx_f": 121,
+        "tx_f": 121,
+        "isp_f": 121
+      }
+    },
+    {
+      "name": "a7z_csi_l_isp_nv12_1080p",
+      "channel": 1,
+      "verdict": "PASS",
+      "details": [],
+      "values": {
+        "ch": 1,
+        "rx_fe": 0,
+        "rx_f": 121,
+        "tx_f": 121,
+        "isp_f": 121
+      }
+    },
+    {
+      "name": "a7z_dual_isp_nv12_1080p:a7z_csi_r_isp_nv12_1080p",
+      "channel": 0,
+      "verdict": "PASS",
+      "details": [],
+      "values": {
+        "ch": 0,
+        "rx_fe": 0,
+        "rx_f": 121,
+        "tx_f": 242,
+        "isp_f": 121
+      }
+    },
+    {
+      "name": "a7z_dual_isp_nv12_1080p:a7z_csi_l_isp_nv12_1080p",
+      "channel": 1,
+      "verdict": "PASS",
+      "details": [],
+      "values": {
+        "ch": 1,
+        "rx_fe": 0,
+        "rx_f": 121,
+        "tx_f": 242,
+        "isp_f": 121
+      }
+    }
+  ],
+  "dual": [
+    {
+      "name": "a7z_dual_isp_nv12_1080p",
+      "streams": [
+        {
+          "name": "a7z_csi_r_isp_nv12_1080p",
+          "camera": "csi_r",
+          "verdict": "FAIL",
+          "problems": [
+            "19 frame interval(s) outside +-5 % of the median 33324 us (min 29192, max 37316)",
+            "fps 30.040 outside 48.65 +-3.0 %"
+          ],
+          "fps": 30.04,
+          "frames_received": 120,
+          "expect_tdm": true,
+          "isp_channel": 0,
+          "user_hold": {
+            "max_us": 27427,
+            "max_index": 0
+          },
+          "debugfs": {
+            "errors": {},
+            "info": {},
+            "state": {
+              "5900000.isp/ch0/frame_sequence": 120,
+              "5900000.isp/ch0/module_bypass1": 352452736,
+              "5900000.isp/ch0/stats_saves": 692,
+              "5900000.isp/ch0/tdm_rx_frames": 121,
+              "5900000.isp/ch1/frame_sequence": 120,
+              "5900000.isp/ch1/module_bypass1": 352452736,
+              "5900000.isp/ch1/stats_saves": 240,
+              "5900000.isp/ch1/tdm_rx_frames": 121,
+              "5900000.isp/isp_version": 6299904,
+              "5900000.isp/tdm/tx_frames": 242
+            }
+          },
+          "tdm_lines": []
+        },
+        {
+          "name": "a7z_csi_l_isp_nv12_1080p",
+          "camera": "csi_l",
+          "verdict": "FAIL",
+          "problems": [
+            "22 frame interval(s) outside +-5 % of the median 20554 us (min 16447, max 24661)"
+          ],
+          "fps": 48.653,
+          "frames_received": 120,
+          "expect_tdm": true,
+          "isp_channel": 1,
+          "user_hold": {
+            "max_us": 27624,
+            "max_index": 0
+          },
+          "debugfs": {
+            "errors": {},
+            "info": {},
+            "state": {
+              "5900000.isp/ch0/frame_sequence": 120,
+              "5900000.isp/ch0/module_bypass1": 352452736,
+              "5900000.isp/ch0/stats_saves": 692,
+              "5900000.isp/ch0/tdm_rx_frames": 121,
+              "5900000.isp/ch1/frame_sequence": 120,
+              "5900000.isp/ch1/module_bypass1": 352452736,
+              "5900000.isp/ch1/stats_saves": 240,
+              "5900000.isp/ch1/tdm_rx_frames": 121,
+              "5900000.isp/isp_version": 6299904,
+              "5900000.isp/tdm/tx_frames": 242
+            }
+          },
+          "tdm_lines": []
+        }
+      ],
+      "verdict": "FAIL",
+      "problems": [
+        "a7z_csi_r_isp_nv12_1080p: 19 frame interval(s) outside +-5 % of the median 33324 us (min 29192, max 37316)",
+        "a7z_csi_r_isp_nv12_1080p: fps 30.040 outside 48.65 +-3.0 %",
+        "a7z_csi_l_isp_nv12_1080p: 22 frame interval(s) outside +-5 % of the median 20554 us (min 16447, max 24661)"
+      ],
+      "frames": 120
+    },
+    {
+      "name": "a7z_dual_raw10_1080p",
+      "streams": [
+        {
+          "name": "a7z_csi_r_raw10_1080p",
+          "camera": "csi_r",
+          "verdict": "FAIL",
+          "problems": [
+            "fps 30.008 outside 48.65 +-3.0 %"
+          ],
+          "fps": 30.008,
+          "frames_received": 120,
+          "expect_tdm": false,
+          "isp_channel": 0,
+          "user_hold": {
+            "max_us": 35059,
+            "max_index": 0
+          },
+          "debugfs": {
+            "errors": {},
+            "info": {},
+            "state": {
+              "5900000.isp/ch0/frame_sequence": 120,
+              "5900000.isp/ch0/module_bypass1": 352452736,
+              "5900000.isp/ch0/stats_saves": 692,
+              "5900000.isp/ch0/tdm_rx_frames": 121,
+              "5900000.isp/ch1/frame_sequence": 120,
+              "5900000.isp/ch1/module_bypass1": 352452736,
+              "5900000.isp/ch1/stats_saves": 240,
+              "5900000.isp/ch1/tdm_rx_frames": 121,
+              "5900000.isp/isp_version": 6299904,
+              "5900000.isp/tdm/tx_frames": 242
+            }
+          },
+          "tdm_lines": []
+        },
+        {
+          "name": "a7z_csi_l_raw10_1080p",
+          "camera": "csi_l",
+          "verdict": "PASS",
+          "problems": [],
+          "fps": 48.653,
+          "frames_received": 120,
+          "expect_tdm": false,
+          "isp_channel": 1,
+          "user_hold": {
+            "max_us": 34888,
+            "max_index": 0
+          },
+          "debugfs": {
+            "errors": {},
+            "info": {},
+            "state": {
+              "5900000.isp/ch0/frame_sequence": 120,
+              "5900000.isp/ch0/module_bypass1": 352452736,
+              "5900000.isp/ch0/stats_saves": 692,
+              "5900000.isp/ch0/tdm_rx_frames": 121,
+              "5900000.isp/ch1/frame_sequence": 120,
+              "5900000.isp/ch1/module_bypass1": 352452736,
+              "5900000.isp/ch1/stats_saves": 240,
+              "5900000.isp/ch1/tdm_rx_frames": 121,
+              "5900000.isp/isp_version": 6299904,
+              "5900000.isp/tdm/tx_frames": 242
+            }
+          },
+          "tdm_lines": []
+        }
+      ],
+      "verdict": "FAIL",
+      "problems": [
+        "a7z_csi_r_raw10_1080p: fps 30.008 outside 48.65 +-3.0 %"
+      ],
+      "frames": 120
+    }
+  ],
+  "leak": [
+    {
+      "name": "leak:a7z_csi_r_isp_nv12_1080p",
+      "cycles": 20,
+      "frames": 5,
+      "cma_free_before_kb": 125332,
+      "cma_free_after_kb": 116136,
+      "cma_available_before_kb": 129640,
+      "cma_available_after_kb": 129640,
+      "verdict": "PASS",
+      "details": []
+    },
+    {
+      "name": "leak:a7z_csi_l_raw10_1080p",
+      "cycles": 20,
+      "frames": 5,
+      "cma_free_before_kb": 117220,
+      "cma_free_after_kb": 113432,
+      "cma_available_before_kb": 129640,
+      "cma_available_after_kb": 129640,
+      "verdict": "PASS",
+      "details": []
+    }
+  ],
+  "isp3a": [
+    {
+      "name": "a7z_csi_r_3a",
+      "entry": "a7z_csi_r_isp_nv12_1080p",
+      "camera": "csi_r",
+      "isp_channel": 0,
+      "frames": 150,
+      "stats_requested": null,
+      "expect_stats": [
+        "ae",
+        "awb",
+        "hist0"
+      ],
+      "verdict": "FAIL",
+      "problems": [
+        "statistics buffers identical in every frame (stuck)",
+        "AE statistics constant over 130 frames (stuck)",
+        "AE statistics do not follow the exposure (exposure x128.00, AE mean 123.8 -> 123.8)",
+        "AWB statistics unchanged after the exposure change (stuck)",
+        "HIST0 unchanged after the exposure change (stuck)"
+      ],
+      "measurements": {
+        "stats_frames": 130,
+        "stats_error_frames": 0,
+        "stats_seq_gaps": 0,
+        "nonzero_frames": {
+          "ae": 130,
+          "awb": 130,
+          "hist0": 130
+        },
+        "exposure_ratio": 128.0,
+        "ae_raw_mean_first_last": [
+          123.8,
+          123.8
+        ],
+        "awb_g_first_last": [
+          95043,
+          95043
+        ],
+        "hist0_mean_bin_first_last": [
+          7.771,
+          7.771
+        ],
+        "ae": {
+          "target": 50,
+          "tol_pct": 10.0,
+          "converged_frame": null,
+          "overshoot_pct": null,
+          "final_mean8": 7.738,
+          "final_exp": 3184,
+          "final_gain": 448,
+          "start_exp": 199,
+          "start_gain": 0,
+          "limited": "dark"
+        },
+        "awb_stats": {
+          "r_g": 0.9999,
+          "b_g": 1.0003,
+          "used_windows": 768,
+          "wb_gains": [
+            256,
+            256,
+            256
+          ]
+        },
+        "awb_tap_slope": null,
+        "awb_frame": {
+          "yuv_mean": [
+            162.22,
+            128.03,
+            127.72
+          ],
+          "rgb_mean": [
+            161.83,
+            162.4,
+            162.26
+          ],
+          "r_g": 0.9965,
+          "b_g": 0.9991,
+          "error": 0.0035,
+          "tolerance": 0.1,
+          "within_tol": true,
+          "note": "measurement: holds only for a neutral (grey) scene"
+        },
+        "noise": {
+          "diff_std_yuv": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sigma_yuv": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "diff_mean_yuv": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "seq": [
+            148,
+            149
+          ],
+          "static_scene": true,
+          "exp": 3184,
+          "gain": 448,
+          "again_x": 8.0
+        },
+        "debugfs": {
+          "module_bypass1": 352452800,
+          "stats_saves": 942
+        }
+      },
+      "tool_exit_code": 0,
+      "cam_check_exit_code": 0,
+      "restored_ctrls": {
+        "exposure": 1960,
+        "analogue_gain": 0
+      },
+      "frames_received": 150,
+      "debugfs": {
+        "errors": {},
+        "info": {},
+        "state": {
+          "5900000.isp/ch0/frame_sequence": 150,
+          "5900000.isp/ch0/module_bypass1": 352452800,
+          "5900000.isp/ch0/stats_saves": 942,
+          "5900000.isp/ch0/tdm_rx_frames": 151,
+          "5900000.isp/ch1/frame_sequence": 120,
+          "5900000.isp/ch1/module_bypass1": 352452736,
+          "5900000.isp/ch1/stats_saves": 240,
+          "5900000.isp/ch1/tdm_rx_frames": 121,
+          "5900000.isp/isp_version": 6299904,
+          "5900000.isp/tdm/tx_frames": 151
+        }
+      }
+    },
+    {
+      "name": "a7z_csi_l_3a",
+      "entry": "a7z_csi_l_isp_nv12_1080p",
+      "camera": "csi_l",
+      "isp_channel": 1,
+      "frames": 150,
+      "stats_requested": null,
+      "expect_stats": [
+        "ae",
+        "awb",
+        "hist0"
+      ],
+      "verdict": "FAIL",
+      "problems": [
+        "statistics buffers identical in every frame (stuck)",
+        "AE statistics constant over 130 frames (stuck)",
+        "AE statistics do not follow the exposure (exposure x128.00, AE mean 123.8 -> 123.8)",
+        "AWB statistics unchanged after the exposure change (stuck)",
+        "HIST0 unchanged after the exposure change (stuck)"
+      ],
+      "measurements": {
+        "stats_frames": 130,
+        "stats_error_frames": 0,
+        "stats_seq_gaps": 0,
+        "nonzero_frames": {
+          "ae": 130,
+          "awb": 130,
+          "hist0": 130
+        },
+        "exposure_ratio": 128.0,
+        "ae_raw_mean_first_last": [
+          123.8,
+          123.8
+        ],
+        "awb_g_first_last": [
+          95043,
+          95043
+        ],
+        "hist0_mean_bin_first_last": [
+          7.771,
+          7.771
+        ],
+        "ae": {
+          "target": 50,
+          "tol_pct": 10.0,
+          "converged_frame": null,
+          "overshoot_pct": null,
+          "final_mean8": 7.738,
+          "final_exp": 3184,
+          "final_gain": 448,
+          "start_exp": 199,
+          "start_gain": 0,
+          "limited": "dark"
+        },
+        "awb_stats": {
+          "r_g": 0.9999,
+          "b_g": 1.0003,
+          "used_windows": 768,
+          "wb_gains": [
+            256,
+            256,
+            256
+          ]
+        },
+        "awb_tap_slope": null,
+        "awb_frame": {
+          "yuv_mean": [
+            162.22,
+            128.03,
+            127.72
+          ],
+          "rgb_mean": [
+            161.83,
+            162.4,
+            162.26
+          ],
+          "r_g": 0.9965,
+          "b_g": 0.9991,
+          "error": 0.0035,
+          "tolerance": 0.1,
+          "within_tol": true,
+          "note": "measurement: holds only for a neutral (grey) scene"
+        },
+        "noise": {
+          "diff_std_yuv": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sigma_yuv": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "diff_mean_yuv": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "seq": [
+            148,
+            149
+          ],
+          "static_scene": true,
+          "exp": 3184,
+          "gain": 448,
+          "again_x": 8.0
+        },
+        "debugfs": {
+          "module_bypass1": 352452800,
+          "stats_saves": 391
+        }
+      },
+      "tool_exit_code": 0,
+      "cam_check_exit_code": 0,
+      "restored_ctrls": {
+        "exposure": 1960,
+        "analogue_gain": 0
+      },
+      "frames_received": 150,
+      "debugfs": {
+        "errors": {},
+        "info": {},
+        "state": {
+          "5900000.isp/ch0/frame_sequence": 150,
+          "5900000.isp/ch0/module_bypass1": 352452800,
+          "5900000.isp/ch0/stats_saves": 942,
+          "5900000.isp/ch0/tdm_rx_frames": 151,
+          "5900000.isp/ch1/frame_sequence": 150,
+          "5900000.isp/ch1/module_bypass1": 352452800,
+          "5900000.isp/ch1/stats_saves": 391,
+          "5900000.isp/ch1/tdm_rx_frames": 151,
+          "5900000.isp/isp_version": 6299904,
+          "5900000.isp/tdm/tx_frames": 151
+        }
+      }
+    }
+  ],
+  "not_yet": [
+    {
+      "name": "a7z_csi_r_testpattern_colorbars_raw10",
+      "phase": 2,
+      "note": "IMX214 V4L2_CID_TEST_PATTERN colour bars (imx214.c imx214_test_pattern_menu), RAW10, bit-exact host compare with first bad pixel"
+    },
+    {
+      "name": "a7z_csi_r_testpattern_pn9_raw10",
+      "phase": 2,
+      "note": "IMX214 PN9 pattern: link integrity, bit-exact compare"
+    },
+    {
+      "name": "a7z_csi_l_testpattern_colorbars_raw10",
+      "phase": 2,
+      "note": "same as CSI-R on the second sensor"
+    },
+    {
+      "name": "isp_wb_gain_r_x2",
+      "phase": 3,
+      "note": "colour-bar input, SUN60I_ISP_MOD_WB R gain x2 via sun60i-isp-params (V4L2_META_FMT_SUN60I_ISP_PARAMS): R/G 1.8-2.2x within 2 frames"
+    },
+    {
+      "name": "isp_blc_ccm_gamma_toggle",
+      "phase": 3,
+      "note": "toggle SUN60I_ISP_MOD_BLC / CCM / GAMMA one at a time and check the expected change"
+    },
+    {
+      "name": "isp_stats_frame_id_300",
+      "phase": 3,
+      "note": "sun60i-isp-stats (V4L2_META_FMT_SUN60I_ISP_STAT) frame_id continuity over 300 frames; AE zone mean vs measured Y mean"
+    },
+    {
+      "name": "isp_ae_from_max_exposure",
+      "phase": 3,
+      "note": "AE from the maximum exposure (the 3a stage starts from start_exp_frac of the maximum); OV5647 needs its own gain model in a733-isp-3a"
+    }
+  ],
+  "cam_check": {
+    "host_path": "/home/tcmichals/projects/cubie/cubie-a5e/logs/camera-sweep-a7z-20261210-233841/raw/cam_check",
+    "board_path": "/tmp/camera-sweep/cam_check"
+  },
+  "isp_3a_tool": "/tmp/camera-sweep/a733-isp-3a",
+  "preflight": {
+    "board": "a7z",
+    "kernel": "7.1.0",
+    "dt_model": "Radxa Cubie A7Z",
+    "profile_status": "active",
+    "checks": {
+      "kernel_modules_dir": {
+        "ok": true,
+        "value": "/lib/modules/7.1.0",
+        "required": true
+      },
+      "board_profile": {
+        "ok": true,
+        "value": "Radxa Cubie A7Z",
+        "required": true
+      },
+      "media_ctl_tool": {
+        "ok": true,
+        "value": "media-ctl",
+        "required": false
+      },
+      "v4l2_compliance_tool": {
+        "ok": true,
+        "value": "v4l2-compliance",
+        "required": false
+      },
+      "media_devices": {
+        "ok": true,
+        "value": "/dev/media0 /dev/media1 /dev/media2",
+        "required": true
+      },
+      "csi_r_media_device": {
+        "ok": true,
+        "value": "/dev/media0",
+        "required": true
+      },
+      "csi_r_sensor": {
+        "ok": true,
+        "value": "imx214 3-0010",
+        "required": true
+      },
+      "csi_r_capture_node": {
+        "ok": true,
+        "value": "/dev/video0",
+        "required": true
+      },
+      "csi_r_linked": {
+        "ok": true,
+        "value": "sensor -> capture over enabled links",
+        "required": true
+      },
+      "csi_r_isp_entity": {
+        "ok": true,
+        "value": "sun60i-isp",
+        "required": true
+      },
+      "csi_l_media_device": {
+        "ok": true,
+        "value": "/dev/media1",
+        "required": true
+      },
+      "csi_l_sensor": {
+        "ok": true,
+        "value": "imx214 4-0010",
+        "required": true
+      },
+      "csi_l_capture_node": {
+        "ok": true,
+        "value": "/dev/video1",
+        "required": true
+      },
+      "csi_l_linked": {
+        "ok": true,
+        "value": "sensor -> capture over enabled links",
+        "required": true
+      },
+      "csi_l_isp_entity": {
+        "ok": true,
+        "value": "sun60i-isp-ch1",
+        "required": true
+      },
+      "isp_version": {
+        "ok": true,
+        "value": "0x00602100 (expect 0x00602100, dmesg)",
+        "required": true
+      },
+      "cam_check": {
+        "ok": true,
+        "value": "/tmp/camera-sweep/cam_check",
+        "required": false
+      },
+      "camera_irqs": {
+        "ok": true,
+        "value": "19:        905          0          0          0          0          0          0          0    GICv3 149 Level     5800800.csi\n 20:          0          0          0          0          0          0          0          0    GICv3 150 Level     5831000.csi\n 21:        906          0          0          0          0          0          0          0    GICv3 166 Level     5900000.isp\n 22:        905          0          0          0          0          0          0          0    GICv3 161 Level     5900000.isp\n 23:          0          0          0          0          0          0          0          0    GICv3 162 Level     5900000.isp\n430:          0          0          0          0          0          0          0          0    GICv3 165 Level     5811000.csi, 5811400.csi",
+        "required": false
+      },
+      "dmesg_clean_at_start": {
+        "ok": true,
+        "value": [],
+        "required": false
+      }
+    },
+    "cameras": {
+      "csi_r": {
+        "media": "/dev/media0",
+        "video": "/dev/video0",
+        "sensor": "imx214 3-0010",
+        "sensor_subdev": "/dev/v4l-subdev7",
+        "linked": true,
+        "isp_present": true,
+        "meta_nodes": {
+          "sun60i-isp-params": "/dev/video2",
+          "sun60i-isp-stats": "/dev/video3"
+        },
+        "missing": []
+      },
+      "csi_l": {
+        "media": "/dev/media1",
+        "video": "/dev/video1",
+        "sensor": "imx214 4-0010",
+        "sensor_subdev": "/dev/v4l-subdev3",
+        "linked": true,
+        "isp_present": true,
+        "meta_nodes": {
+          "sun60i-isp1-params": "/dev/video4",
+          "sun60i-isp1-stats": "/dev/video5"
+        },
+        "missing": []
+      }
+    },
+    "incomplete": [],
+    "graphs": {
+      "/dev/media0": {
+        "bus_info": "platform:5800800.csi",
+        "entities": [
+          "sun6i-csi-bridge",
+          "sun6i-csi-capture",
+          "sun60i-isp",
+          "sun60i-isp-params",
+          "sun60i-isp-stats",
+          "sun6i-mipi-csi2",
+          "imx214 3-0010"
+        ]
+      },
+      "/dev/media1": {
+        "bus_info": "platform:5831000.csi",
+        "entities": [
+          "sun6i-csi-bridge",
+          "sun6i-csi-capture",
+          "sun60i-isp-ch1",
+          "sun60i-isp1-params",
+          "sun60i-isp1-stats",
+          "sun6i-mipi-csi2",
+          "imx214 4-0010"
+        ]
+      },
+      "/dev/media2": {
+        "bus_info": "platform:cedrus",
+        "entities": [
+          "cedrus-enc-source",
+          "cedrus-enc-proc",
+          "cedrus-enc-sink"
+        ]
+      }
+    },
+    "tools": [
+      "media-ctl",
+      "python3",
+      "v4l2-compliance",
+      "v4l2-ctl"
+    ],
+    "cam_check_ok": true,
+    "ok": true
+  },
+  "kernel_errors": [],
+  "overall": "FAIL",
+  "incomplete": []
+}

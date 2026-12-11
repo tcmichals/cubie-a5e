@@ -1,0 +1,66 @@
+{
+  "tool": "cam_check",
+  "version": 1,
+  "device": "/dev/video0",
+  "driver": "sun6i-csi",
+  "card": "sun6i-csi-capture",
+  "bus_info": "platform:5800800.csi",
+  "mplane": false,
+  "fourcc_requested": "RG10",
+  "fourcc": "RG10",
+  "width": 1920,
+  "height": 1080,
+  "num_planes": 1,
+  "bytesperline": [
+    3840
+  ],
+  "sizeimage": [
+    4147200
+  ],
+  "buffers": 4,
+  "frames_requested": 120,
+  "frames_received": 120,
+  "sequence": {
+    "first": 0,
+    "last": 119,
+    "gaps": 0,
+    "missed": 0,
+    "dup_or_reorder": 0,
+    "first_gap": null
+  },
+  "timestamps": {
+    "skip": 0,
+    "intervals": 119,
+    "mean_us": 33324.1,
+    "min_us": 33303,
+    "max_us": 33345,
+    "median_us": 33324,
+    "p95_us": 33341,
+    "outside_5pct": 0,
+    "fps": 30.008,
+    "first_us": 323452659,
+    "last_us": 327418222
+  },
+  "bytesused": {
+    "short": 0,
+    "first_short_index": null
+  },
+  "error_flag_frames": 0,
+  "constant_frames": 0,
+  "first_constant_index": null,
+  "plane_mean_unit": "u16",
+  "plane_mean_first": [
+    512.497
+  ],
+  "plane_mean_last": [
+    512.497
+  ],
+  "quality": null,
+  "user_hold": {
+    "max_us": 34649,
+    "max_index": 0
+  },
+  "dumps": [],
+  "errors": [],
+  "result": "pass"
+}
