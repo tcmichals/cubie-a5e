@@ -7,7 +7,7 @@ get no reply; their points are answered in each patch's "Changes in v4".
 ---
 
 No reply to Krzysztof's v3 1/7 comment ("Sashiko comment looks valid"): it is accepted and
-answered by the 1/7 and 2/7 changelogs (owner, 2026-11-07: no list reply unless we disagree).
+answered by the 1/7 and 2/7 changelogs (owner, 2026-11-07: no list reply unless disagreeing).
 The kernel test robot's v3 7/7 report (PM=n build error) gets no reply either: v4 7/7 fixes it.
 
 ## 1. Krzysztof, v3 3/7 (remoteproc binding)
@@ -15,7 +15,7 @@ In-Reply-To: `<20261102-warping-victorious-shrew-7cee1e@quoll>`
 
 Owner 2026-11-08: option A (keep `minItems`, description fixed). **Not a disagreement:** v3 did
 not make the reason clear and v4 fixes that. The reply restates the why, so his comment is
-visibly answered and we do not get "you are not listening". No alternatives offered.
+visibly answered rather than appearing ignored. No alternatives offered.
 
 ```text
 On Mon, Nov 02, 2026 at 11:19:54AM +0100, Krzysztof Kozlowski wrote:
