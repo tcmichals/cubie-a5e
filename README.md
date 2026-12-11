@@ -101,7 +101,7 @@ Both boards report CPU, GPU, and DRAM temperatures through mainline `sun8i_therm
 
 ## 🛠️ Hardware Platform Comparison
 
-| Hardware Feature | Radxa Cubie A5E | Radxa Cubie A7A | Radxa Cubie A7Z v2 *(Bring-Up)* |
+| Hardware Feature | Radxa Cubie A5E | Radxa Cubie A7A | Radxa Cubie A7Z v2 *(Silicon Verified)* |
 | :--- | :--- | :--- | :--- |
 | **SoC** | Allwinner A527 / T527 | Allwinner A733 | Allwinner A733 |
 | **Host CPU** | 8× Cortex-A55 @ 1.8 GHz | 2× Cortex-A76 + 6× Cortex-A55 | 2× Cortex-A76 + 6× Cortex-A55 |
@@ -110,7 +110,7 @@ Both boards report CPU, GPU, and DRAM temperatures through mainline `sun8i_therm
 | **System RAM** | 2 GiB / 4 GiB LPDDR4X | 4 GiB / 6 GiB LPDDR5 | LPDDR4 / LPDDR4X |
 | **PMIC** | AXP717 / AXP323 | AXP318 / AXP8191 (`0x36`) | AXP318 / AXP8191 (`0x36`) |
 | **MIPI CSI** | 1× 4-lane | 1× 4-lane (`MCSIB` / `i2c3`) | **2× 4-lane** (`MCSIB` / `i2c3` + `MCSIA` / `i2c4`) |
-| **Storage / Expansion** | microSD / eMMC | microSD / eMMC / UFS / PCIe | UFS 2.2/3.x (planned OS) + microSD (video) + PCIe Gen 3 FPC (planned) |
+| **Storage / Expansion** | microSD / eMMC | microSD / eMMC / UFS / PCIe | 128 GB UFS 3.x (verified, `757 MB/s`) + microSD (video) + PCIe Gen 3 FPC (planned) |
 | **Wi-Fi 6 / BT** | AIC8800D80 (SDIO) | AIC8800D80 (USB `a69c:8d80` → `8d81`) | AIC8800D80 (USB1, `PM0`/`PM1`) |
 | **Base DTB** | `sun55i-a527-cubie-a5e.dtb` | `sun60i-a733-cubie-a7a.dtb` *(via `sun60i-a733.dtsi`)* | `sun60i-a733-cubie-a7z.dtb` *(via `sun60i-a733.dtsi`)* |
 
