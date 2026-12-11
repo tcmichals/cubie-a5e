@@ -4,7 +4,7 @@
 [![Buildroot](https://img.shields.io/badge/Buildroot-2026.05-orange.svg)](project-cubie-a5e/)
 [![RISC-V](https://img.shields.io/badge/Co--Processor-XuanTie_E906_%2F_E902-green.svg)](firmware/)
 [![Wi-Fi 6](https://img.shields.io/badge/Wireless-AIC8800_Wi--Fi_6-teal.svg)](docs/common/WIFI_AIC8800_GUIDE.md)
-[![Upstream Status](https://img.shields.io/badge/Submissions-v3_sent%2C_v4_in_progress-blue.svg)](upstream-remoteproc/)
+[![Upstream Status](https://img.shields.io/badge/Submissions-v3_sent%2C_v4_ready_to_send-green.svg)](upstream-remoteproc/)
 
 Mainline Linux 7.1 (`PREEMPT_RT`) bring-up, Buildroot images, co-processor firmware, and upstreamable drivers for the **Radxa Cubie A5E** (Allwinner A527/T527) and **Radxa Cubie A7A / A7Z v2** (Allwinner A733), replacing vendor Linux 5.10/5.15 BSP blobs with mainline-ready drivers.
 
@@ -30,7 +30,7 @@ This platform stack powers [AbstractX](https://github.com/tcmichals/AbstractX). 
 
 - **Cubie A7Z v2 (Silicon Verified 2026-12-04/10)**: Unified multi-DTB boot, AXP318/DVFS, THS 5 zones + CPU/NPU passive cooling, PM2 LED, auto-loading USB1 AIC8800D80 5 GHz Wi-Fi 6, E902 `remoteproc0`, 3.0 TOPS NPU (6/6 bit-exact, `npu_sweep.py` bench), **Cedrus 1080p H.264 (62.97 FPS) & H.265 (72.62 FPS)**, **concurrent dual 4-lane IMX214 → TDM200 + Hardware ISP 602 1080p NV12 (`97.30 FPS` combined)** + dual closed-loop 3A (`/usr/bin/a733-isp-3a`), 128 GB UFS 3.x, and **4-engine concurrent stress** all verified on silicon. Fabrication-ready 70 mm baseline stereo mount: **[Indoor Stereo Fixture Drawing PDF (1:1 A4)](docs/hardware/cubie_a7z_v2_stereo_fixture_drawing.pdf)** ([generator](tools/generate_stereo_fixture_pdf.py)). Next: board-verify warm-reboot fix (`a88b9606b9e1`), PCIe Gen 3, and full-clock LPDDR4X vs. LPDDR5 profiling (once heatsink fitted).
 - **Cubie A7A**: Close NPU operator gaps on silicon (`npu_sweep.py`: average pool, SiLU/MUL, max pool, native per-channel quant; patches `0005`–`0015` shipped for ADD/SUB, overlap, stride-2, NCHW output); rebase `aic8800-rfcv3/` onto upstream `wireless-next` v5; adopt upstream `linux-sunxi` A733 USB/combophy patches; add `sun50i-cpufreq-nvmem` multi-bin (`vfXXXX`) selection; fix GMAC210 TX DMA timeout; build A733 BL31 from source; upstream `sun60i-isp` RFC to `linux-media`.
-- **Cubie A5E**: Port v4 remoteproc/msgbox fixes to `cubie-linux-7.1`, run full v4 board sweep + KUnit, and submit v4; run `npu_sweep.py` on T527 (`0x9003`, Mesa `0001` now built); re-test `aic8800-rfcv3` SDIO on board; add CPU CCU/OPP/cooling; bring up OV5647 + backport ISP 602.
+- **Cubie A5E**: Send v4 remoteproc/msgbox series (all code fixes, 60/60 KUnit, 100% line coverage, and RT/lockdep board sweep are **done** — only cover letter, `Signed-off-by`, and `git send-email` remain); run `npu_sweep.py` on T527 (`0x9003`, Mesa `0001` now built); re-test `aic8800-rfcv3` SDIO on board; add CPU CCU/OPP/cooling; bring up OV5647 + backport ISP 602.
 
 > [!NOTE]
 > Display / HDMI output is out of scope for this repository. For complete task tracking, see [TODO.md](TODO.md).
@@ -127,7 +127,7 @@ Patch series, cover letters, and maintainer review tracking for `sun55i`/`sun60i
 | **RFC v1** | *Superseded* | [20260922034711.190253-1-tcmichals@gmail.com](https://lore.kernel.org/linux-sunxi/CAGb2v66_AaPnwErV72eF=KQ2k15spXA2UJcugnOcGcp5PAKVXw@mail.gmail.com/) | 7 patches; initial schema and driver feedback |
 | **v2** | *Reviewed* | [20260927002021.797069-1-tcmichals@gmail.com](https://lore.kernel.org/linux-sunxi/20260927002021.797069-1-tcmichals@gmail.com/) | KUnit tests added |
 | **v3** | *Sent 2026-11-01, reviewed* | [20261101185735.762559-1-tcmichals@gmail.com](https://lore.kernel.org/linux-sunxi/20261101185735.762559-1-tcmichals@gmail.com/) | Review responses tracked for v4 |
-| **v4** | **In progress** | Not sent | Fixes on `cubie-linux-7.1`; board test and pre-send checks pending |
+| **v4** | **Ready to send** | Not sent yet | All v3 review fixes, 60/60 KUnit, 100% line coverage, and RT/lockdep/FAILSLAB board sweep **PASS** (2026-11-08); only cover letter / `Signed-off-by` / send remain |
 
 Design rationale and pre-submission gates: [`DESIGN_DECISIONS.md`](upstream-remoteproc/DESIGN_DECISIONS.md), [`UPSTREAM_LESSONS_LEARNED.md`](upstream-remoteproc/UPSTREAM_LESSONS_LEARNED.md), [`SUBMISSION_TRACKER.md`](upstream-remoteproc/SUBMISSION_TRACKER.md).
 
@@ -137,10 +137,10 @@ Design rationale and pre-submission gates: [`DESIGN_DECISIONS.md`](upstream-remo
 
 | Check | Cubie A5E | Cubie A7A |
 | :--- | :--- | :--- |
-| **KUnit** | 63/63 on v3; v4 pending board run | Pending (no camera KUnit tests yet) |
-| **Full Board Sweep** | 45/45 on v3 (2026-10-29); v4 pending | `--target a7a` covers E902 remoteproc only |
-| **Driver Coverage** | `msgbox` 96.77%, `rproc` 89.76% (v3, board + UML) | Not yet recorded |
-| **RT / Lockdep / `W=1`** | Done on v3 (GCC + clang `W=1`, checkpatch, `dt_binding_check`) | Pending for A7A-only patches |
+| **KUnit** | **60/60 PASS on v4** (board built-in & modules, 37 msgbox + 23 rproc; 65/66 UML) | Pending (no camera KUnit tests yet) |
+| **Full Board Sweep** | **PASS on v4** (run #30, 2026-11-08: 3 profiles + 100 stop/start cycles, 0 failures) | `--target a7a` covers E902 remoteproc only |
+| **Driver Coverage** | **100% line coverage** on both drivers (v4, UML + board merged) | Not yet recorded |
+| **RT / Lockdep / `W=1`** | **Done on v4** (PREEMPT_RT + PREEMPT + `PROVE_LOCKING` + `DEBUG_ATOMIC_SLEEP` + `FAILSLAB`, GCC + clang `W=1`, sparse `C=2`, checkpatch, `dt_binding_check`) | Pending for A7A-only patches |
 
 Run the automated sweep over SSH/serial (results in [test_sweep_results.md](test_sweep_results.md) and [the wiki page](wiki/Full-Sweep-Tests.md)):
 
