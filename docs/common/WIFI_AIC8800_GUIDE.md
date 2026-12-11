@@ -190,9 +190,9 @@ Verified on physical hardware across both platforms:
 
 ---
 
-## 7. Upstream Patch Series (`docs/upstream_patches/`)
+## 7. Upstream Patch Series (`docs/upstream_patches/`) — Active RFC Work
 
-Four fixes against the `wireless-next` AIC8800D80 RFC v3 series are stored in [`docs/upstream_patches/`](../upstream_patches/):
+Upstream work against the `wireless-next` AIC8800D80 RFC series (`aic8800-rfcv3/`) is **still in progress** (open code review, `checkpatch --strict`, and patch formatting tasks are tracked in [TODO.md](../../TODO.md) Part II §2 Step 11). Four fixes against RFC v3 are stored in [`docs/upstream_patches/`](../upstream_patches/):
 
 1. `0001-wifi-aic-fix-stack-buffer-overflow-in-aicbt_patch_i.patch` — bounds-checks `memcpy` in `aicbt_patch_info_unpack()` to prevent `-fstack-protector` panics.
 2. `0002-wifi-aic-update-cfg80211-API-compatibility-for-mode.patch` — updates `netif_rx`, `cfg80211_probe_status`, and `remain_on_channel` for Linux 6.x/7.x.

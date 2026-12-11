@@ -755,7 +755,7 @@ One commit per row. Status: ✅ done · 🔧 in progress · ⬜ todo · ❓ need
       - [x] **Remove the old driver** (2026-11-15): `aic8800-driver.mk` unconditionally points at `aic8800-rfcv3/` and `aic8800-upstream/` has been removed from git (`avaota_a1_defconfig` does not enable `AIC8800`, and `cubie_a7z_defconfig` uses SDIO). Step 11 below now applies to `aic8800-rfcv3/`.
 
     - [ ] **Step 11: Unified AIC8800 Wi-Fi 6 Driver Comprehensive Code Review & Upstream Cleanliness**:
-      - **Objective**: Rigorously audit the unified `aic8800-upstream` driver (`aic8800_fdrv/` and `aic8800_bsp/`) for upstream mainline quality, coding style, modular transport abstraction, and zero regressions across SDIO and USB.
+      - **Objective**: Rigorously audit the unified `aic8800-rfcv3/` driver (`aic8800_fdrv/` and `aic8800_bsp/`) for upstream mainline quality, coding style, modular transport abstraction, and zero regressions across SDIO and USB.
       - [ ] **Dual-Bus Abstraction & Modularity Audit**:
         - [ ] Inspect `#elif defined(AICWF_USB_SUPPORT)` in `rwnx_tx.c::rwnx_tx_push()` and `rwnx_main.c`. Evaluate replacing inline `#ifdef` branching with clean `struct aicwf_bus_ops` function pointers.
         - [ ] Verify that USB and SDIO modules cleanly build independently and as a combo without namespace collisions or shared struct corruptions.
