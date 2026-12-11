@@ -11,7 +11,7 @@ docs/
 ├── README.md                                  <-- You are here (Master Index & Sitemap)
 │
 ├── common/                                    <-- Shared Subsystem Architectures
-│   ├── NPU_ACCELERATION_GUIDE.md              <-- NPU general guide: hardware, build, examples, test bench
+│   ├── NPU_ACCELERATION_GUIDE.md              <-- The one NPU guide: hardware, build, op/driver map, gap plan, test bench, audits
 │   ├── A733_VE_ENCODER_GUIDE.md            <-- Hardware VPU Video Encoding (H.264/H.265 4K@30fps / Cedrus)
 │   ├── CAMERA_V4L2_GUIDE.md                   <-- Camera Subsystem, Media Controller & V4L2 Pipelines
 │   ├── WIFI_AIC8800_GUIDE.md                  <-- AIC8800 Wi-Fi 6 / BT (Dual SDIO / USB Architecture)
@@ -19,7 +19,10 @@ docs/
 │
 ├── platforms/                                 <-- Dedicated Hardware & Bootloader Specifications
 │   ├── CUBIE_A5E_PLATFORM_GUIDE.md            <-- Radxa Cubie A5E (Allwinner A527/T527, Mainline U-Boot, SDIO)
-│   ├── ALLWINNER_SUN55I_MSGBOX_REFERENCE.md   <-- Message box hardware: banks, routing, registers, interrupts, TX completion
+│   ├── ALLWINNER_HETEROGENEOUS_RISCV_REFERENCE.md <-- The one E906 (T527) & E902 (A733) coprocessor reference, clocks/resets, rebuild & DRAM glitch
+│   ├── ALLWINNER_SUN55I_MSGBOX_REFERENCE.md   <-- Message box hardware & Tina RTOS reference: banks, routing, registers, IRQs, TX completion
+│   ├── ALLWINNER_A733_USB_DWC3_INTEGRATION_GUIDE.md <-- The one A733 USB board guide (topology, power, PHY, FE1.1S; linux-sunxi lore = SoC SSOT)
+│   ├── AVAOTA_A1_PLATFORM_GUIDE.md            <-- Yuzuki / Pine64 Avaota A1 (T527) build, console & E906 guide
 │   ├── CUBIE_A7A_PLATFORM_GUIDE.md            <-- Radxa Cubie A7A (Allwinner A733, LPDDR5 boot0, GICv3, Dual GMAC)
 │   ├── CUBIE_A7Z_PLATFORM_GUIDE.md            <-- Radxa Cubie A7Z (Allwinner A733 Zero Form Factor, Micro-HDMI)
 │   ├── CUBIE_A7A_ETHERNET_SCHEMATIC_REFERENCE.md <-- Decoded Cubie A7A V1.10 Ethernet sheet (PHY, RJ45, clock, reset, straps)
@@ -36,8 +39,9 @@ docs/
 │   └── README.md                              <-- Silicon Pinmux and Register Map Documentation
 │
 ├── buildroot/                                 <-- Buildroot Build System & Historical Case Studies
+│   ├── BOOT_AND_DISK_LAYOUT.md                <-- A527/T527 & A733 BROM, boot sequence, and SD card partition layout
 │   ├── BuildRootHowTo.md                      <-- Buildroot Package Management & Build Flow
-│   ├── HowToRISCV.md                          <-- Comprehensive XuanTie E906 Co-Processor & RemoteProc Guide
+│   ├── HowToRISCV.md                          <-- XuanTie E906 Co-Processor, RemoteProc & Debugging Workflows (dmem, trace0, JTAG)
 │   ├── DeviceTreeHowTo.md                     <-- Device Tree & Overlay (DTBO) Guide
 │   ├── DebugLog.md                            <-- Chronological Engineering Case Studies & Bug History (Cases 1–7)
 │
