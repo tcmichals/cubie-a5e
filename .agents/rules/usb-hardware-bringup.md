@@ -26,26 +26,23 @@ It prevents regression, eliminates "shotgun debugging", and keeps both AI assist
 
 Any proposal, patch, or commit that violates these invariants is **automatically rejected**:
 
-1. **VBUS Regulator Dynamic Control (`reg_usb1_vbus`)**:
-   - `reg_usb1_vbus` MUST NOT have `regulator-always-on` or `regulator-boot-on`.
-   - **Reason**: The Genesys Logic FE1.1S USB hub (`U6`) reset pin `XRSTJ` is tied to permanent 3.3V (`DCDC1`). The hub resets its state machine **exclusively via its VBUS monitor pin (`VBUSM`, pin 17)** when 5V VBUS drops below ~2.5V. If VBUS is marked `always-on`, Linux can never drop `PM5` low to reset the hub.
-   - `off-on-delay-us = <200000>` (200 ms) and `startup-delay-us = <100000>` (100 ms) must remain in DTS.
+1. **Steady VBUS & Downstream Wi-Fi Regulators (Verified 2026-10-03, `e76f22783782`)**:
+   - `reg_usb1_vbus` (`PM5`), `reg_wifi_power_en` (`PM0`), and `reg_wifi_chip_en` (`PM1`) MUST stay `regulator-always-on; regulator-boot-on;` in DTS, with a single `regulator_enable()` in `phy-sun60i-usb2.c`.
+   - **FORBIDDEN**: Do NOT bounce `reg_usb1_vbus` (`enable -> disable -> enable`) during PHY init. The FE1.1S hub (`U6`) resets on `VBUSM` dips, so bouncing 5V during probe causes brownout disconnects, and leaving `PM0`/`PM1` off causes AIC8800 ESD back-feeding into Hub Port 4.
 
 2. **PHY Control Register (`PHY_USB2_PHYCTL`, 0x10)**:
-   - MUST use **read-modify-write ONLY**: setting `OTGDISABLE` (`bit 10`) and `VBUSVLDEXT` (`bit 5`), and clearing `SIDDQ` (`bit 3`).
+   - MUST use **read-modify-write ONLY**: setting `OTGDISABLE` (`bit 10`) and `VBUSVLDEXT` (`bit 5`), and clearing `SIDDQ` (`bit 3`) and `bit 9`.
    - **FORBIDDEN**: Never write raw literal `0x000e2434` or OR `0x000e2434`. This clobbers factory wafer analog calibration trim (bits [1:0] `VATESTENB`) programmed by eFuse/BROM, destroying transceiver eye margins.
    - **FORBIDDEN**: Never pulse `PHYCTL_RESET` (bit 0) while UTMI clocks are running.
 
-3. **SYSCFG Resistor Calibration (`0x03000160` / `0x03000168`)**:
-   - Must strictly match vendor V2 mode:
-     - `RESCAL_CTRL` (`0x160`): Clear `CAL_EN` (`bit 0 = 0`), set `PCIE_USB_RES200_TRIM_SEL` (`bit 10 = 1`).
-     - `RES1_CTRL` (`0x168`): Clear manual trim bits [15:8] (`val &= ~GENMASK(15, 8)`).
+3. **SYSCFG Resistor Calibration (`0x03000160` / `0x03000168`) & DCAP 24M**:
+   - Must match the verified golden state (`e76f22783782`): `RESCAL_CTRL` (`0x160`) = `0x00c83532` (`CAL_EN` bit 0 clear), `RES1_CTRL` (`0x168`) = `0x00c80000`, and DCAP 24 MHz (`0x02003a00` bit 3) enabled.
    - **FORBIDDEN**: Never leave `CAL_EN` (`bit 0`) asserted. Continuous calibration modulates the 45-ohm termination resistors during active packet transfers, causing CRC and packet framing errors.
 
-4. **DWC3 Host-Mode IP Quirks**:
-   - **FORBIDDEN**: Never set `DWC3_GUCTL1_DEV_FORCE_20_CLK_FOR_30_CLK` in host mode. The `DEV_` prefix denotes this as a Device-Mode-only quirk per the Synopsys Databook.
-   - **FORBIDDEN**: Never add speculative parkmode or LPM quirks without documented hardware errata justification.
-   - `dwc3_core_soft_reset()`: MUST pulse `DWC3_GUSB2PHYCFG_PHYSOFTRST` and sleep 50 ms when `dr_mode == USB_DR_MODE_HOST` to phase-align the UTMI 60 MHz clock.
+4. **DWC3 Host-Mode Settings**:
+   - `maximum-speed = "high-speed"` in DTS (A7A has no SuperSpeed PIPE3 clock; `"super-speed-plus"` causes a 13.6 s xHCI `-110` timeout).
+   - `GUSB2PHYCFG0 USBTRDTIM = 9` and `PHYTUNE = 0x143338d6` (verified 480 Mbps HS enumeration).
+   - **FORBIDDEN**: Never add speculative parkmode or LPM quirks without documented hardware errata justification. Note: check upstream `linux-sunxi` `sun60i-a733` USB/combophy patches before changing local glue.
 
 ---
 

@@ -2,8 +2,8 @@
 
 The **one** A733 USB document (2026-12-11). Merged here: `ALLWINNER_A733_USB_TOPOLOGY.md`, `CUBIE_A7A_USB_POWER_SCHEMATIC_REFERENCE.md`; the Gemini audit prompt bundle moved to `logs/a7a-usb-audit-bundle-20261001/`. Hard rules for changing USB code: [.agents/rules/usb-hardware-bringup.md](../../.agents/rules/usb-hardware-bringup.md). Dated history: [CUBIE_A7A_DEBUG_LOG.md](CUBIE_A7A_DEBUG_LOG.md). Tasks: [TODO.md](../../TODO.md) Part II.
 
-> [!WARNING]
-> Current tree vs. this guide (checked 2026-12-11, `linux-cubie` `a7a_remoteproc_camera_usb`, `sun60i-a733-cubie-a7a.dts`): `reg_usb1_vbus` **still has** `regulator-always-on` / `regulator-boot-on` and no `off-on-delay-us` / `startup-delay-us`, so §7.1 and invariant 1 of the USB rule are not yet in the DTS. The DWC3 core change in §7.4 conflicts with the rule's ban on `drivers/usb/dwc3/` changes; it is the debug finding, not the upstream plan.
+> [!NOTE]
+> Verified silicon state (`linux-cubie` `a7a_remoteproc_camera_usb`, commit `e76f22783782`, 2026-10-03): 480 Mbps High-Speed enumeration works for the FE1.1S hub (`1a40:0101`), USB mass storage, and AIC8800 Wi-Fi 6 (`a69c:8d80` → `a69c:8d81`), including warm reboots. The earlier Oct 1 hypothesis (bouncing `reg_usb1_vbus` with `off-on-delay-us`) caused FE1.1S brownouts and was reverted. Upstream `linux-sunxi` now has active `sun60i-a733` USB/combophy/DWC3 patch series; check upstream before submitting local glue.
 
 ---
 
@@ -78,7 +78,7 @@ graph TD
 
 ---
 
-Open point: which of EHCI0/EHCI1 goes to the bottom Type-A and which to the Type-C `J16` is not confirmed (the two merged notes disagreed; both share `reg_usb0_vbus` in the DTS). Confirm with `lsusb -t` and a device in each port.
+Silicon-verified port mapping: EHCI1 (`0x04200000`) drives the bottom Type-A port (`CON_U3_U2`, verified at 480 Mbps with a 64 GB flash disk); EHCI0 (`0x04101000`) drives Type-C `J16`. Both share `reg_usb0_vbus` (`PL2`) in the DTS.
 
 Hub downstream ports: 1 = top Type-A (`CON1`), 2 and 3 = internal header `J4` (`USB2D0_2`), 4 = AIC8800 Wi-Fi module `U3`.
 
@@ -200,19 +200,18 @@ usb 1-1: device not accepting address 2, error -71
 usb usb1-port1: unable to enumerate USB device
 ```
 
-Comprehensive schematic tracing, register auditing, and vendor BSP cross-referencing identified **three concurrent root causes**:
+Comprehensive schematic tracing, register auditing, and comparison against the working Debian/vendor BSP (`e76f22783782`) identified the root causes:
 
-1. **Regulator Framework State Trap & Missing Capacitor Bleed-Off**:
-   - The hub's reset pin (`XRSTJ`) is tied to the permanent 3.3V board rail (`DCDC1`), so it is never reset by toggling power during warm reboots.
-   - The hub's reset state machine is triggered **exclusively via its VBUS Monitor input (`VBUSM`, pin 17)**, which samples the switched 5V VBUS rail (`VCC5V0_USB20`) via a $200\,\text{k}\Omega$ voltage divider ($R_{64} = 100\,\text{k}\Omega, R_{65} = 100\,\text{k}\Omega$).
-   - The Device Tree originally declared `reg_usb1_vbus` with `regulator-always-on; regulator-boot-on;`. This explicitly forbade the Linux regulator core from driving `PM5` (`USB_HOST_EN`) low.
-   - If U-Boot left `PM5` high, `VCC5V0_USB20` never saw $0\text{ V}$. Furthermore, the $20\,\mu\text{F}$ capacitor bank ($C_{151} + C_{153}$) sustained charge above the FE1.1S brown-out detection threshold ($\sim 2.7\text{ V}$), locking the hub's internal Serial Interface Engine (SIE) into an indeterminate state inherited from the bootloader.
+1. **Missing Clocks, Calibration & Turnaround Timing (Actual `-71` Fix, 2026-10-03)**:
+   - `CLK_USB2_MF` needed 24 MHz HOSC (`assigned-clocks`), `MSI_LITE2` gates enabled, and DCAP 24 MHz (`0x02003a00` bit 3) enabled.
+   - SerDes top bridge (`0x06c00000`) needed interconnect mux `0x00070000` at `+0x04` and ACLK/HCLK/reset at `+0x08`.
+   - SYSCFG resistor calibration (`0x03000160` = `0x00c83532`, `0x03000168` = `0x00c80000`), PHY analog bias (`+0x24 = 0x08`), `PHYTUNE = 0x143338d6`, `DWC3 GUSB2PHYCFG0 USBTRDTIM = 9`, and `maximum-speed = "high-speed"` (no SuperSpeed PIPE3 clock on A7A).
 
 2. **Analog Wafer Trim Overwrite**:
-   - The initial mainline PHY driver overwrote `PHY_USB2_PHYCTL` (`0x10`) with a raw literal (`0x000e2434`). This destroyed factory wafer calibration flags (such as `VATESTENB`, bits [1:0]) initialized by eFuse/BROM, degrading transmitter eye margins.
+   - The initial mainline PHY driver overwrote `PHY_USB2_PHYCTL` (`0x10`) with a raw literal (`0x000e2434`), clobbering factory wafer calibration flags (bits [1:0]). Read-modify-write preserves trim.
 
-3. **UTMI Clock Domain Phase Misalignment**:
-   - The DWC3 IP core operates on an external 60 MHz UTMI clock (`CLK_USB2_U2_REF` / CCU `0x1360`). Following PHY initialization or clock changes, the Synopsys DWC3 UTMI elastic FIFO requires a soft reset pulse (`DWC3_GUSB2PHYCFG_PHYSOFTRST`) to phase-align internal clock domains. Without this pulse in host mode, UTMI packet transactions corrupted with `EPROTO` (-71).
+3. **Steady VBUS & Downstream Wi-Fi Rails (Reverting the Oct 1 Bounce Hypothesis)**:
+   - An earlier Oct 1 attempt removed `regulator-always-on` from `reg_usb1_vbus` and bounced `enable -> disable -> enable` in `phy-sun60i-usb2.c` to reset the FE1.1S hub via `VBUSM`. Because the FE1.1S resets on VBUS dips, bouncing VBUS during probe caused brownout disconnects, and leaving `wifi_power_en`/`wifi_chip_en` off caused ESD back-feeding into Hub Port 4. Matching the vendor BSP — keeping `reg_usb1_vbus`, `reg_wifi_power_en`, and `reg_wifi_chip_en` steady (`regulator-always-on; regulator-boot-on;`) with a single `regulator_enable()` — fixed it.
 
 
 ---
@@ -276,11 +275,11 @@ Comprehensive schematic tracing, register auditing, and vendor BSP cross-referen
 
 ---
 
-## 7. Mainline implementation
+## 7. Current working implementation (`linux-cubie` `a7a_remoteproc_camera_usb`)
 
-### 7.1 Device Tree Specification (`sun60i-a733-cubie-a7a.dts`)
+### 7.1 Device Tree (`sun60i-a733-cubie-a7a.dts` and `sun60i-a733.dtsi`)
 
-Hardware electrical timing characteristics are strictly decoupled from C drivers and defined in Device Tree:
+`reg_usb1_vbus` (`PM5`), `reg_wifi_power_en` (`PM0`), and `reg_wifi_chip_en` (`PM1`) stay enabled (`regulator-always-on; regulator-boot-on;`), matching the vendor BSP:
 
 ```dts
 	reg_usb1_vbus: usb1-vbus {
@@ -290,172 +289,33 @@ Hardware electrical timing characteristics are strictly decoupled from C drivers
 		regulator-max-microvolt = <5000000>;
 		gpios = <&r_pio 1 5 GPIO_ACTIVE_HIGH>; /* PM5 (USB_HOST_EN) */
 		enable-active-high;
-
-		/* Hardware RC Timing Properties */
-		off-on-delay-us = <200000>; /* 200 ms: Bleed 20uF bank below FE1.1S BOR */
-		startup-delay-us = <100000>; /* 100 ms: SGM2576 soft-start & 12 MHz crystal lock */
-
+		regulator-always-on;
+		regulator-boot-on;
 		status = "okay";
 	};
 
-	/* DWC3 Sun60i USB 2.0 PHY */
-	u2phy: phy@6b00000 {
-		compatible = "allwinner,sun60i-a733-usb2-phy";
-		reg = <0x06b00000 0x800>;
-		power-domains = <&pck600 PD_USB2>;
+	&u2phy {
 		vbus-supply = <&reg_usb1_vbus>;
-		aw,phy_tune_param = <0x143338d6>;
-		#phy-cells = <0>;
 		status = "okay";
 	};
 ```
 
-### 7.2 PHY Driver Implementation (`drivers/phy/allwinner/phy-sun60i-usb2.c`)
+In `sun60i-a733.dtsi`, `u2phy` sets `allwinner,phy-tune-param = <0x143338d6>` and `dwc3` sets `maximum-speed = "high-speed"` and `assigned-clocks = <&ccu CLK_USB2_MF>, <&ccu CLK_USB2_SUSPEND>` at `24000000`.
 
-The driver adheres strictly to the Linux regulator subsystem consumer model:
+### 7.2 PHY Driver (`drivers/phy/allwinner/phy-sun60i-usb2.c`)
 
-```c
-static int sun60i_usb2_phy_init(struct phy *phy)
-{
-	struct sun60i_usb2_phy *priv = phy_get_drvdata(phy);
-	int ret;
-
-	if (priv->vbus) {
-		/*
-		 * 1. Increment consumer use_count from 0 to 1.
-		 * Synchronizes software tracking with bootloader hardware state.
-		 */
-		ret = regulator_enable(priv->vbus);
-		if (ret)
-			return ret;
-
-		/*
-		 * 2. Force power cycle to flush the downstream hub state machine.
-		 * Because use_count is now 1, this drops use_count to 0 cleanly,
-		 * pulls PM5 low, and timestamps rdev->last_off without triggering
-		 * kernel warnings about unbalanced disables.
-		 */
-		regulator_disable(priv->vbus);
-
-		/*
-		 * 3. Turn it back on. The Linux regulator core automatically
-		 * checks rdev->last_off and sleeps for `off-on-delay-us` (200ms)
-		 * via fsleep() before asserting PM5, then sleeps for
-		 * `startup-delay-us` (100ms) before returning.
-		 */
-		ret = regulator_enable(priv->vbus);
-		if (ret)
-			return ret;
-	}
-
-	sun60i_usb2_phy_hw_init(priv);
-	return 0;
-}
-```
-
-### 7.3 Analog Silicon Calibration Preservation
-
-To prevent wiping out factory eFuse wafer calibration:
-
-```c
-static void sun60i_usb2_phy_hw_init(struct sun60i_usb2_phy *priv)
-{
-	void __iomem *subsys_bgr;
-	u32 val;
-
-	/*
-	 * Enable ACLK/HCLK and deassert PHY reset in SerDes top bridge.
-	 * Strictly alters ACLK_EN, HCLK_EN, and USB2P0_PHY_RSTN via read-modify-write
-	 * matching vendor combo_usb2_clk_set / combo_usb_clk_set without touching Bit 21.
-	 */
-	subsys_bgr = ioremap(SERDES_TOP_SUBSYS_BGR, 4);
-	if (subsys_bgr) {
-		val = readl(subsys_bgr);
-		val |= BIT(17) | BIT(16) | BIT(4);
-		writel(val, subsys_bgr);
-		iounmap(subsys_bgr);
-	}
-
-	/* Configure 200-ohm calibration trim in SYSCFG (0x03000000) */
-	{
-		void __iomem *syscfg = ioremap(0x03000160, 0x10);
-
-		if (syscfg) {
-			/* RESCAL_CTRL (0x160): select PCIE_USB 200 ohm trim, clear CAL_EN */
-			val = readl(syscfg + 0x00);
-			val &= ~BIT(0);
-			val |= BIT(10);
-			writel(val, syscfg + 0x00);
-
-			/* RES1_CTRL (0x168): clear manual trim bits [15:8] for auto-calibration */
-			val = readl(syscfg + 0x08);
-			val &= ~GENMASK(15, 8);
-			writel(val, syscfg + 0x08);
-
-			iounmap(syscfg);
-		}
-	}
-
-	/* Force ID low and VBUS valid in ISCR to guarantee host mode */
-	writel(0x0000b000, priv->base + PHY_USB2_ISCR);
-
-	/*
-	 * Clear SIDDQ (bit 3) and set OTGDISABLE (bit 10) | VBUSVLDEXT (bit 5) in PHYCTL
-	 * using read-modify-write to preserve factory analog calibration trim.
-	 */
-	val = readl(priv->base + PHY_USB2_PHYCTL);
-	val |= BIT(10) | BIT(5);
-	val &= ~BIT(3);
-	writel(val, priv->base + PHY_USB2_PHYCTL);
-
-	/* Apply analog tuning (squelch threshold, pre-emphasis, DCAP) */
-	writel(priv->tune_param, priv->base + PHY_USB2_PHYTUNE);
-}
-```
-
-### 7.4 DWC3 Host-Mode UTMI Soft Reset (`drivers/usb/dwc3/core.c`)
-
-```diff
---- a/drivers/usb/dwc3/core.c
-+++ b/drivers/usb/dwc3/core.c
-@@ -329,8 +329,22 @@ int dwc3_core_soft_reset(struct dwc3 *dwc)
- 	 * XHCI driver will reset the host block. If dwc3 was configured for
- 	 * host-only mode, then we can return early.
- 	 */
--	if (dwc->current_dr_role == DWC3_GCTL_PRTCAP_HOST)
-+	if (dwc->current_dr_role == DWC3_GCTL_PRTCAP_HOST ||
-+	    dwc->dr_mode == USB_DR_MODE_HOST) {
-+		u32 usb2_port;
-+
-+		usb2_port = dwc3_readl(dwc, DWC3_GUSB2PHYCFG(0));
-+		usb2_port |= DWC3_GUSB2PHYCFG_PHYSOFTRST;
-+		dwc3_writel(dwc, DWC3_GUSB2PHYCFG(0), usb2_port);
-+
-+		usleep_range(1000, 2000);
-+
-+		usb2_port &= ~DWC3_GUSB2PHYCFG_PHYSOFTRST;
-+		dwc3_writel(dwc, DWC3_GUSB2PHYCFG(0), usb2_port);
-+
-+		msleep(50);
- 		return 0;
-+	}
-```
+`sun60i_usb2_phy_init()` calls a single `regulator_enable(priv->vbus)` (no disable/enable bounce), runs `sun60i_usb2_phy_hw_init()`, and sets `DWC3 GUSB2PHYCFG0 USBTRDTIM = 9`. `sun60i_usb2_phy_hw_init()` configures:
+- SerDes top bridge (`0x06c00000`): `+0x04 = 0x00070000`, `+0x08 |= BIT(17) | BIT(16) | BIT(4)`.
+- SYSCFG (`0x03000160`): `RESCAL_CTRL = 0x00c83532`, `RES1_CTRL = 0x00c80000`.
+- CCU DCAP 24 MHz (`0x02003a00`): `|= BIT(3)`.
+- `PHY_USB2_ISCR` = `0`, `PHY_USB2_PHYCTL` RMW (`|= BIT(10) | BIT(5); &= ~(BIT(3) | BIT(9))`), `PHY_USB2_PHYTUNE` = `0x143338d6`, bias `+0x24` = `0x00000008`.
 
 ---
 
-## 8. Upstream patch plan
+## 8. Upstream alignment & cleanup TODO
 
-For submission to `linux-sunxi@lists.linux.dev` and `linux-usb@vger.kernel.org`:
+Before submitting anything to `linux-sunxi@lists.linux.dev` / `linux-usb@vger.kernel.org`:
 
-1. **Patch 1**: `phy: allwinner: sun60i-usb2: add VBUS regulator power-cycle sequencing`
-   - Implement `vbus` regulator support.
-   - Synchronize consumer use count with bootloader state and trigger cold reset.
-   - Preserves wafer analog calibration via read-modify-write.
-2. **Patch 2**: `arm64: dts: allwinner: sun60i-a733-cubie-a7a: bind vbus-supply to u2phy with discharge delays`
-   - Add `off-on-delay-us = <200000>` and `startup-delay-us = <100000>` to `reg_usb1_vbus`.
-   - Remove `regulator-always-on` and `regulator-boot-on`.
-   - Attach `vbus-supply = <&reg_usb1_vbus>;` to `u2phy`.
-3. **Patch 3**: `usb: dwc3: core: pulse PHYSOFTRST during host-mode core soft reset`
-   - Ensures UTMI clock phase lock with external 60 MHz clock generators during host probe.
-
-Patch 3 must be dropped or replaced with a PHY-driver-only equivalent before sending (USB rule §0).
+1. **Check upstream `linux-sunxi` first**: `sun60i-a733` USB / DWC3 / `phy-sun60i-combophy` support is actively being upstreamed on `linux-sunxi`; adopt the mainline bindings and drivers when they land rather than maintaining out-of-tree glue.
+2. **Remove temporary `ioremap()` calls in `phy-sun60i-usb2.c`**: move the 4 hardcoded `ioremap()`s from `e76f22783782` (SerDes `0x06c00000`, SYSCFG `0x03000160`, CCU DCAP `0x02003a00`, DWC3 `0x06a0c200`) to proper clock/reset/syscon/DWC3 owners, and verify on silicon.
+3. **Audit `drivers/usb/dwc3/core.c` diff**: `155a54c4f5f2` still carries `PHYSOFTRST`, `DWC3_OCFG_SFTRSTMASK`, and `GSNPSID` defer changes in generic `dwc3/core.c`; test dropping them once the PHY/glue cleanup is done.

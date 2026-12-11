@@ -1089,7 +1089,7 @@ bit 0 = DSP sharing (reset 1); `STA_ADD` resets to `0x3FFC0000`; ARM msgbox bank
     - Added canonical Linux regulator "Enable -> Disable -> Enable" sequence in `sun60i_usb2_phy_init()` without ad-hoc `msleep()`.
     - Committed & pushed in `linux-cubie` (`5008254da8a9`).
     - Authored upstream integration guide (`docs/platforms/ALLWINNER_A733_USB_DWC3_INTEGRATION_GUIDE.md`).
-    - [x] 2026-12-11: four USB docs reduced to one (`ALLWINNER_A733_USB_DWC3_INTEGRATION_GUIDE.md`). Open from the merge: (1) DTS `reg_usb1_vbus` still `regulator-always-on`/`boot-on`, no off-on/startup delays (USB rule invariant 1); (2) guide's DWC3 `core.c` PHYSOFTRST patch conflicts with the rule's no-core-changes rule: replace or drop; (3) confirm which EHCI goes to bottom Type-A vs Type-C (`lsusb -t`).
+    - [x] 2026-12-11: four USB docs reduced to one (`ALLWINNER_A733_USB_DWC3_INTEGRATION_GUIDE.md`) and updated with `.agents/rules/usb-hardware-bringup.md` to match the verified Oct 3 silicon state (`e76f22783782`: steady `regulator-always-on` VBUS, EHCI1 = bottom Type-A). Remaining upstream cleanup (when board is online or when adopting upstream `linux-sunxi` `sun60i-a733` combophy/DWC3 series): (1) replace the 4 `ioremap()`s in `phy-sun60i-usb2.c` with proper clock/reset/syscon owners; (2) audit/drop the Oct 1 `dwc3/core.c` diff (`155a54c4f5f2`).
   - [x] **Silicon Register Sweep Breakthrough with `PHYTUNE = 0x143333d4`**:
     - [x] Automated parameter sweep on live target proved that `PHYTUNE = 0x143333d4` (squelch threshold = 4) successfully completed High-Speed / Full-Speed descriptors and bound to the Linux hub driver:
       ```text
