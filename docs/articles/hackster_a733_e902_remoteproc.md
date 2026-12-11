@@ -47,7 +47,7 @@ We tested this architecture across both members of Allwinner's modern heterogene
 | **Host Application Cluster** | **4× Cortex-A76 @ 2.0 GHz + 4× Cortex-A55 @ 1.8 GHz** (True Desktop-Class Compute) | 8× Cortex-A55 @ 1.8 GHz (Power-Efficient Cluster) |
 | **System Memory** | Up to **6 GiB LPDDR5** (High-Bandwidth Interconnect) | Up to 4 GiB LPDDR4X |
 | **Real-Time Coprocessor** | **T-Head XuanTie E902** (RV32EMC, 16 GPRs `x0`–`x15`, 200 MHz) | **T-Head XuanTie E906** (RV32IMAFCX, 32 GPRs, FPU & DSP, 200 MHz) |
-| **On-Chip Real-Time Memory** | System SRAM A2 (208 KB Total, **192 KB Usable Coprocessor Pool**) | SRAM A3 (32 KB) + Cadence HiFi4 DSP RAM (64 KB) + Dedicated TCM |
+| **On-Chip Real-Time Memory** | System SRAM A2 (208 KB Total, **192 KB Usable Coprocessor Pool**) | SRAM A3 (2×256 KB) + SRAMA3_2 (512 KB) + HiFi4 DSP RAM (128 KB, no TCM) |
 | **Hardware Signaling** | Hardware Mailbox (`msgbox0` / `0x07090000`, 8 bidirectional FIFOs) | Hardware Mailbox (`msgbox0` / `0x03004000`, 8 bidirectional FIFOs) |
 | **Vision & Hardware Media** | 4K MIPI CSI-2 + **Cedrus Hardware VPU (1080p78 H.264 / H.265)** | MIPI CSI-2 + Hardware Video Engine |
 | **Target Application Roles** | **Linux**: Computer vision, SLAM, ROS 2, smart ag weed detection, web HMIs $\leftrightarrow$ **RISC-V**: Sub-microsecond motor FOC, DShot, multi-axis CNC pulse generation, precision spray valve timing, fail-safe e-stops | **Linux**: Fleet telemetry, supervisory control, cloud sync $\leftrightarrow$ **RISC-V**: Sensor fusion, fast ADC sampling, fieldbus gateway (CAN/Modbus), DSP filtering |
