@@ -38,7 +38,6 @@ docs/
 ├── buildroot/                                 <-- Buildroot Build System & Historical Case Studies
 │   ├── BuildRootHowTo.md                      <-- Buildroot Package Management & Build Flow
 │   ├── HowToRISCV.md                          <-- Comprehensive XuanTie E906 Co-Processor & RemoteProc Guide
-│   ├── HowToDebugRISCV.md                     <-- RemoteProc Diagnostic & Debugging Workflows
 │   ├── DeviceTreeHowTo.md                     <-- Device Tree & Overlay (DTBO) Guide
 │   ├── DebugLog.md                            <-- Chronological Engineering Case Studies & Bug History (Cases 1–7)
 │   ├── A7A_KERNEL_PATCH_VALIDATION.md          <-- Required clean-tree Buildroot patch validation gate

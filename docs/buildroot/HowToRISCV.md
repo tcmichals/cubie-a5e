@@ -924,3 +924,39 @@ devmem2 0x07130248 w
    * **`sunxi_rproc` suite** (23 cases in v4): `da_to_va` SRAM windows, boundaries and overflow, DRAM/trace through `rproc_da_to_va()` carveouts, start/stop/prepare/unprepare on mock MMIO, carveout lifecycle, and the rx-callback-defers-to-workqueue regression test.
    * **`sun55i_msgbox` suite** (37 cases in v4): channel routing, send/peek, held messages, startup/shutdown FIFO flushing, and IRQ handling (spurious, drain cap, cross-talk).
    * Target: 55/55 PASS (100% success).
+
+---
+
+## Debugging Workflows (`dmem` Reality, `trace0`, `S_UART0`, Physical JTAG)
+
+*(Merged from `HowToDebugRISCV.md` and `OpenOCD_DMEM_RISCV_Architecture.md`, 2026-12-11.)*
+
+### 1. Why Target-Hosted OpenOCD `dmem` Is Not Available on T527
+Unlike TI AM62x/AM64x, STM32MP1/MP2, or NXP i.MX SoCs — which expose the RISC-V Debug Module (DM) or CoreSight DAPBUS onto the non-secure ARM interconnect for self-hosted `adapter driver dmem` OpenOCD — **current Allwinner T527 silicon does not memory-map the XuanTie RISC-V Debug Module into the non-secure ARM bus**. Target-side OpenOCD over `dmem` is therefore not supported on this silicon revision.
+
+### 2. Recommended Debugging Mechanisms
+1. **RemoteProc Trace Buffer (`trace0`)**: Circular log buffer in on-chip `SRAM_A3` (`0x40000000` core / `0x07280000` host), exposed at `/sys/kernel/debug/remoteproc/remoteproc0/trace0`.
+2. **Dedicated Hardware Serial Console (`S_UART0` @ `0x07080000`, 115200 baud)**: Independent of the Linux console (`UART0` @ `0x02500000`):
+   ```c
+   #define S_UART0_THR (*(volatile uint32_t *)0x07080000)
+   #define S_UART0_LSR (*(volatile uint32_t *)0x07080014)
+
+   void s_uart_putc(char c) {
+       while ((S_UART0_LSR & (1 << 5)) == 0);
+       S_UART0_THR = (uint32_t)c;
+   }
+   ```
+3. **Lock-Free Shared SRAM Ring Buffers & Hardware Mailbox (`0x03003000`)**: High-rate telemetry and RPMsg/UIO diagnostics.
+4. **Physical Hardware JTAG Probe**: Connect a hardware RISC-V debug probe (T-Head CK-Link, SEGGER J-Link, or FT2232D) to `JTAG_MS`, `JTAG_CK`, `JTAG_DO`, `JTAG_DI` and run OpenOCD + GDB on the host:
+   ```bash
+   openocd -f interface/ftdi/jtag-lock-pick_tiny_2.cfg -f target/xuantie_e906.cfg
+   riscv-none-elf-gdb firmware.elf -ex "target remote localhost:3333"
+   ```
+
+| Task | Command / Interface |
+| :--- | :--- |
+| Load & Start Firmware | `echo <fw>.elf > /sys/class/remoteproc/remoteproc0/firmware && echo start > /sys/class/remoteproc/remoteproc0/state` |
+| Stop Firmware | `echo stop > /sys/class/remoteproc/remoteproc0/state` |
+| Read RemoteProc Trace | `cat /sys/kernel/debug/remoteproc/remoteproc0/trace0` |
+| Serial Diagnostics | `S_UART0` @ `0x07080000` (115200 baud) |
+| Interactive Breakpoints | External JTAG probe + host OpenOCD/GDB |
