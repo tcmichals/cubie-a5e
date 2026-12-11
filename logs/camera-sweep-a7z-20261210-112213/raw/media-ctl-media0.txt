@@ -1,0 +1,75 @@
+Media controller API version 7.1.0
+
+Media device information
+------------------------
+driver          sun6i-csi
+model           Allwinner A31 CSI Device
+serial          
+bus info        platform:5800800.csi
+hw revision     0x0
+driver version  7.1.0
+
+Device topology
+- entity 1: sun6i-csi-bridge (2 pads, 3 links, 0 routes)
+            type V4L2 subdev subtype Unknown flags 0
+            device node name /dev/v4l-subdev4
+	pad0: SINK
+		[stream:0 fmt:SGBRG10_1X10/1920x1080 field:none colorspace:raw]
+		<- "sun6i-mipi-csi2":1 [ENABLED]
+	pad1: SOURCE,MUST_CONNECT
+		[stream:0 fmt:SGBRG10_1X10/1920x1080 field:none colorspace:raw]
+		-> "sun6i-csi-capture":0 [ENABLED,IMMUTABLE]
+		-> "sun60i-isp":0 [ENABLED]
+
+- entity 4: sun6i-csi-capture (1 pad, 1 link)
+            type Node subtype V4L flags 0
+            device node name /dev/video0
+	pad0: SINK,MUST_CONNECT
+		<- "sun6i-csi-bridge":1 [ENABLED,IMMUTABLE]
+
+- entity 10: sun60i-isp (4 pads, 3 links, 0 routes)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev5
+	pad0: SINK
+		[stream:0 fmt:SBGGR10_1X10/1920x1080 field:none colorspace:raw xfer:none ycbcr:601 quantization:full-range]
+		<- "sun6i-csi-bridge":1 [ENABLED]
+	pad1: SOURCE
+		[stream:0 fmt:UYVY8_1X16/1920x1080 field:none colorspace:srgb]
+	pad2: SINK
+		[stream:0 fmt:unknown/0x0 field:none]
+		<- "sun60i-isp-params":0 [ENABLED,IMMUTABLE]
+	pad3: SOURCE
+		[stream:0 fmt:unknown/0x0 field:none]
+		-> "sun60i-isp-stats":0 [ENABLED,IMMUTABLE]
+
+- entity 15: sun60i-isp-params (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video2
+	pad0: SOURCE
+		-> "sun60i-isp":2 [ENABLED,IMMUTABLE]
+
+- entity 21: sun60i-isp-stats (1 pad, 1 link)
+             type Node subtype V4L flags 0
+             device node name /dev/video3
+	pad0: SINK
+		<- "sun60i-isp":3 [ENABLED,IMMUTABLE]
+
+- entity 29: sun6i-mipi-csi2 (2 pads, 2 links, 0 routes)
+             type V4L2 subdev subtype Unknown flags 0
+             device node name /dev/v4l-subdev6
+	pad0: SINK,MUST_CONNECT
+		[stream:0 fmt:SGBRG10_1X10/1920x1080 field:none colorspace:raw]
+		<- "imx214 3-0010":0 [ENABLED,IMMUTABLE]
+	pad1: SOURCE,MUST_CONNECT
+		[stream:0 fmt:SGBRG10_1X10/1920x1080 field:none colorspace:raw]
+		-> "sun6i-csi-bridge":0 [ENABLED]
+
+- entity 34: imx214 3-0010 (1 pad, 1 link, 0 routes)
+             type V4L2 subdev subtype Sensor flags 0
+             device node name /dev/v4l-subdev7
+	pad0: SOURCE
+		[stream:0 fmt:SRGGB10_1X10/4096x2304@1/30 field:none colorspace:srgb xfer:srgb ycbcr:601 quantization:full-range
+		 crop.bounds:(8,8)/4208x3120
+		 crop:(0,0)/4096x2304]
+		-> "sun6i-mipi-csi2":0 [ENABLED,IMMUTABLE]
+

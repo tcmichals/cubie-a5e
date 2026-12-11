@@ -1,0 +1,364 @@
+{
+  "schema": "npu-sweep/4",
+  "date": "20261210-183917",
+  "only": null,
+  "repeat": 1,
+  "iters": 20,
+  "op_iters": 5,
+  "pin_cpu": 7,
+  "host": "192.168.1.11",
+  "stages": [
+    "preflight",
+    "models",
+    "switch"
+  ],
+  "env": [],
+  "preflight": {
+    "board": "a733",
+    "kernel": "7.1.0",
+    "dt_model": "Radxa Cubie A7Z",
+    "gpu_model": "9000",
+    "gpu_revision": "9202",
+    "checks": {
+      "kernel_modules_dir": {
+        "ok": true,
+        "value": "/lib/modules/7.1.0",
+        "required": true
+      },
+      "etnaviv_probed": {
+        "ok": true,
+        "value": "GC9000 rev 9202",
+        "required": true
+      },
+      "npu_revision_matches": {
+        "ok": true,
+        "value": "expected 9202, got 9202",
+        "required": true
+      },
+      "render_node_etnaviv": {
+        "ok": true,
+        "value": "etnaviv",
+        "required": true
+      },
+      "kconfig_etnaviv": {
+        "ok": true,
+        "value": "CONFIG_DRM_ETNAVIV=y",
+        "required": false
+      },
+      "etnaviv_is_module": {
+        "ok": true,
+        "value": false,
+        "required": false
+      },
+      "teflon_libs": {
+        "ok": true,
+        "value": "/usr/lib/libteflon.so, /usr/lib/libtensorflow-lite.so",
+        "required": true
+      },
+      "python3": {
+        "ok": true,
+        "value": "Python 3.14.7",
+        "required": true
+      },
+      "npu_irq_line": {
+        "ok": true,
+        "value": "14:         93          0          0          0          0          0          0          0    GICv3  97 Level     3600000.npu",
+        "required": true
+      },
+      "npu_temp": {
+        "ok": true,
+        "value": "npu-thermal 47368",
+        "required": false
+      },
+      "dmesg_clean_at_start": {
+        "ok": false,
+        "value": [
+          "[  276.590997] etnaviv-gpu 3600000.npu: recover hung GPU!"
+        ],
+        "required": false
+      }
+    },
+    "ok": true,
+    "profile": {
+      "boards": [
+        "Cubie A7A",
+        "Cubie A7Z"
+      ],
+      "npu_model": "9000",
+      "npu_revision": "9202",
+      "nn_cores": 8,
+      "tp_cores": 0,
+      "mesa_patches": [
+        "0001",
+        "0002",
+        "0003",
+        "0004",
+        "0005",
+        "0006",
+        "0007",
+        "0008",
+        "0009",
+        "0010",
+        "0011",
+        "0012",
+        "0013",
+        "0014"
+      ],
+      "kernel_config": [
+        "CONFIG_DRM_ETNAVIV"
+      ],
+      "irq_name": "3600000.npu"
+    }
+  },
+  "ops": [],
+  "models": [
+    {
+      "name": "mobilenet_v1_quant",
+      "expect": "npu",
+      "features": [
+        "CONV_2D",
+        "DEPTHWISE_CONV_2D",
+        "AVERAGE_POOL_2D",
+        "RESHAPE",
+        "SOFTMAX"
+      ],
+      "verdict": "FAIL",
+      "details": "outputs differ between invokes (2 different, first change at invoke 1); kernel: [  294.962816] etnaviv-gpu 3600000.npu: recover hung GPU!",
+      "repeats": 1,
+      "runs": [
+        {
+          "workload": "mobilenet_v1_1.0_224_quant",
+          "status": "ok",
+          "cosine": 0.999165,
+          "max_diff": 162,
+          "first_cosine": 0.999165,
+          "deterministic": false,
+          "distinct_outputs": 2,
+          "invokes": 23,
+          "output_digest": "70cd8040ad7a139ef9da3984483e8c0d5e270ed88e1e2bb64ce9e2b9a9dfa244",
+          "latency_ms": 6.5408,
+          "samples": 20,
+          "irq_delta": 40,
+          "error": null
+        }
+      ],
+      "ops_on_npu": {
+        "CONV": 15,
+        "DWCONV": 13,
+        "RESHAPE": 1
+      },
+      "ops_on_cpu": {
+        "AVGPOOL": 1,
+        "SOFTMAX": 1
+      }
+    },
+    {
+      "name": "mobilenet_v2_quant",
+      "expect": "npu",
+      "features": [
+        "CONV_2D",
+        "DEPTHWISE_CONV_2D",
+        "ADD",
+        "AVERAGE_POOL_2D"
+      ],
+      "verdict": "FAIL",
+      "details": "outputs differ between invokes (2 different, first change at invoke 1); first invoke cosine 0.983525 < 0.999; kernel: [  298.530538] etnaviv-gpu 3600000.npu: recover hung GPU!",
+      "repeats": 1,
+      "runs": [
+        {
+          "workload": "mobilenet_v2_1.0_224_quant",
+          "status": "ok",
+          "cosine": 0.983525,
+          "max_diff": 88,
+          "first_cosine": 0.983525,
+          "deterministic": false,
+          "distinct_outputs": 2,
+          "invokes": 23,
+          "output_digest": "4c230e81658d0e1b16c3181d2058540d51926728bbe15a15fc95e2ae69fed58e",
+          "latency_ms": 6.5631,
+          "samples": 20,
+          "irq_delta": 40,
+          "error": null
+        }
+      ],
+      "ops_on_npu": {
+        "CONV": 36,
+        "DWCONV": 17,
+        "ADD": 10,
+        "RESHAPE": 1
+      },
+      "ops_on_cpu": {
+        "AVGPOOL": 1
+      }
+    },
+    {
+      "name": "ssd_mobilenet_v1_quant",
+      "expect": "partial",
+      "features": [
+        "CONV_2D",
+        "DEPTHWISE_CONV_2D",
+        "CONCATENATION",
+        "RESHAPE",
+        "LOGISTIC"
+      ],
+      "verdict": "FAIL",
+      "details": "outputs differ between invokes (2 different, first change at invoke 1); inputs of TFLite_Detection_PostProcess: outputs differ between invokes (2 different, first change at invoke 1); inputs of TFLite_Detection_PostProcess: first invoke cosine 0.975467 < 0.999; kernel: [  321.098551] etnaviv-gpu 3600000.npu: recover hung GPU!",
+      "repeats": 1,
+      "runs": [
+        {
+          "workload": "ssd_mobilenet_v1_quant",
+          "status": "ok",
+          "cosine": 0.075347,
+          "max_diff": 69.0,
+          "first_cosine": 0.144458,
+          "deterministic": false,
+          "distinct_outputs": 2,
+          "invokes": 23,
+          "output_digest": "efc830a45629b34c1769e88a82cb004c6e9799a4f41264a07b4984d1c511ce73",
+          "latency_ms": 14.4883,
+          "samples": 20,
+          "irq_delta": 186,
+          "error": null
+        }
+      ],
+      "ops_on_npu": {
+        "CONV": 28,
+        "DWCONV": 13,
+        "RESHAPE": 13
+      },
+      "ops_on_cpu": {
+        "CONV": 6,
+        "CONCAT": 2,
+        "LOG": 1,
+        "unknown": 1
+      },
+      "compare_inputs_of": "TFLite_Detection_PostProcess",
+      "compare_tensors": [
+        "165 Squeeze",
+        "174 convert_scores"
+      ],
+      "compare_runs": [
+        {
+          "workload": "ssd_mobilenet_v1_quant.inputs_of",
+          "status": "ok",
+          "cosine": 0.975467,
+          "max_diff": 232,
+          "first_cosine": 0.975467,
+          "deterministic": false,
+          "distinct_outputs": 2,
+          "invokes": 23,
+          "output_digest": "47859e17fb3c9d94d4cd1c5f1d40ab47f9917acc3f3c796ee3250ca1ec47fea2",
+          "latency_ms": 14.4634,
+          "samples": 20,
+          "irq_delta": 180,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "inception_v1_quant",
+      "expect": "npu",
+      "verdict": "SKIP",
+      "details": "missing /home/tcmichals/projects/cubie/downloads/tflite-models/inception_v1_224_quant.tflite",
+      "runs": [],
+      "ops_on_cpu": {}
+    },
+    {
+      "name": "yolov8n_int8",
+      "expect": "partial",
+      "verdict": "SKIP",
+      "details": "missing /home/tcmichals/projects/cubie/downloads/tflite-models/yolov8n_int8.tflite",
+      "runs": [],
+      "ops_on_cpu": {}
+    }
+  ],
+  "switch": [
+    {
+      "pair": [
+        "mobilenet_v1_quant",
+        "mobilenet_v2_quant"
+      ],
+      "sequence": [
+        "mobilenet_v1_quant",
+        "mobilenet_v2_quant",
+        "mobilenet_v1_quant",
+        "mobilenet_v2_quant",
+        "mobilenet_v1_quant",
+        "mobilenet_v2_quant",
+        "mobilenet_v1_quant"
+      ],
+      "verdict": "FAIL",
+      "details": "7/7 loads ok=7, unstable=['mobilenet_v1_1.0_224_quant', 'mobilenet_v2_1.0_224_quant'], kernel errors=7"
+    },
+    {
+      "pair": [
+        "conv2d_3x3_s1",
+        "mobilenet_v1_quant"
+      ],
+      "verdict": "SKIP",
+      "details": "model not available"
+    }
+  ],
+  "teflon_lib": {
+    "host_path": "../bld.a7a/target/usr/lib/libteflon.so",
+    "md5": "16b5e46f3cbb1ec22bf25b3bb0b25d6d",
+    "mesa_npu": "shipped-a7a-0010-6-gb1bb4bc"
+  },
+  "kernel_errors": [
+    {
+      "stage": "model mobilenet_v1_quant",
+      "line": "[  294.962816] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model mobilenet_v2_quant",
+      "line": "[  298.530538] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model ssd_mobilenet_v1_quant",
+      "line": "[  321.098551] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "model ssd_mobilenet_v1_quant (inputs of TFLite_Detection_PostProcess)",
+      "line": "[  324.795941] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "switch mobilenet_v1_quant/mobilenet_v2_quant",
+      "line": "[  328.467306] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "switch mobilenet_v1_quant/mobilenet_v2_quant",
+      "line": "[  330.402565] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "switch mobilenet_v1_quant/mobilenet_v2_quant",
+      "line": "[  332.370811] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "switch mobilenet_v1_quant/mobilenet_v2_quant",
+      "line": "[  334.300023] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "switch mobilenet_v1_quant/mobilenet_v2_quant",
+      "line": "[  336.284595] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "switch mobilenet_v1_quant/mobilenet_v2_quant",
+      "line": "[  338.218992] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    },
+    {
+      "stage": "switch mobilenet_v1_quant/mobilenet_v2_quant",
+      "line": "[  340.202549] etnaviv-gpu 3600000.npu: recover hung GPU!"
+    }
+  ],
+  "regressions": [
+    "model mobilenet_v1_quant: was PASS, now FAIL (outputs differ between invokes (2 different, first change at invoke 1); kernel: [  294.962816] etnaviv-gpu 3600000.npu: recover hung GPU!)",
+    "model mobilenet_v2_quant: was PASS, now FAIL (outputs differ between invokes (2 different, first change at invoke 1); first invoke cosine 0.983525 < 0.999; kernel: [  298.530538] etnaviv-gpu 3600000.npu: recover hung GPU!)",
+    "model ssd_mobilenet_v1_quant: was PASS, now FAIL (outputs differ between invokes (2 different, first change at invoke 1); inputs of TFLite_Detection_PostProcess: outputs differ between invokes (2 different, first change at invoke 1); inputs of TFLite_Detection_PostProcess: first invoke cosine 0.975467 < 0.999; kernel: [  321.098551] etnaviv-gpu 3600000.npu: recover hung GPU!)"
+  ],
+  "overall": "FAIL",
+  "incomplete": [
+    "model inception_v1_quant: not run (missing /home/tcmichals/projects/cubie/downloads/tflite-models/inception_v1_224_quant.tflite)",
+    "model yolov8n_int8: not run (missing /home/tcmichals/projects/cubie/downloads/tflite-models/yolov8n_int8.tflite)",
+    "switch conv2d_3x3_s1/mobilenet_v1_quant: not run (model not available)"
+  ]
+}

@@ -1,0 +1,285 @@
+{
+  "schema": "npu-sweep/4",
+  "date": "20261210-184428",
+  "only": null,
+  "repeat": 1,
+  "iters": 20,
+  "op_iters": 5,
+  "pin_cpu": 7,
+  "host": "192.168.1.11",
+  "stages": [
+    "preflight",
+    "models"
+  ],
+  "env": [],
+  "preflight": {
+    "board": "a733",
+    "kernel": "7.1.0",
+    "dt_model": "Radxa Cubie A7Z",
+    "gpu_model": "9000",
+    "gpu_revision": "9202",
+    "checks": {
+      "kernel_modules_dir": {
+        "ok": true,
+        "value": "/lib/modules/7.1.0",
+        "required": true
+      },
+      "etnaviv_probed": {
+        "ok": true,
+        "value": "GC9000 rev 9202",
+        "required": true
+      },
+      "npu_revision_matches": {
+        "ok": true,
+        "value": "expected 9202, got 9202",
+        "required": true
+      },
+      "render_node_etnaviv": {
+        "ok": true,
+        "value": "etnaviv",
+        "required": true
+      },
+      "kconfig_etnaviv": {
+        "ok": true,
+        "value": "CONFIG_DRM_ETNAVIV=y",
+        "required": false
+      },
+      "etnaviv_is_module": {
+        "ok": true,
+        "value": false,
+        "required": false
+      },
+      "teflon_libs": {
+        "ok": true,
+        "value": "/usr/lib/libteflon.so, /usr/lib/libtensorflow-lite.so",
+        "required": true
+      },
+      "python3": {
+        "ok": true,
+        "value": "Python 3.14.7",
+        "required": true
+      },
+      "npu_irq_line": {
+        "ok": true,
+        "value": "14:          0          0          0          0          0          0          0          0    GICv3  97 Level     3600000.npu",
+        "required": true
+      },
+      "npu_temp": {
+        "ok": true,
+        "value": "npu-thermal 44950",
+        "required": false
+      },
+      "dmesg_clean_at_start": {
+        "ok": true,
+        "value": [],
+        "required": false
+      }
+    },
+    "ok": true,
+    "profile": {
+      "boards": [
+        "Cubie A7A",
+        "Cubie A7Z"
+      ],
+      "npu_model": "9000",
+      "npu_revision": "9202",
+      "nn_cores": 8,
+      "tp_cores": 0,
+      "mesa_patches": [
+        "0001",
+        "0002",
+        "0003",
+        "0004",
+        "0005",
+        "0006",
+        "0007",
+        "0008",
+        "0009",
+        "0010",
+        "0011",
+        "0012",
+        "0013",
+        "0014"
+      ],
+      "kernel_config": [
+        "CONFIG_DRM_ETNAVIV"
+      ],
+      "irq_name": "3600000.npu"
+    }
+  },
+  "ops": [],
+  "models": [
+    {
+      "name": "mobilenet_v1_quant",
+      "expect": "npu",
+      "features": [
+        "CONV_2D",
+        "DEPTHWISE_CONV_2D",
+        "AVERAGE_POOL_2D",
+        "RESHAPE",
+        "SOFTMAX"
+      ],
+      "verdict": "PASS",
+      "details": "",
+      "repeats": 1,
+      "runs": [
+        {
+          "workload": "mobilenet_v1_1.0_224_quant",
+          "status": "ok",
+          "cosine": 0.999958,
+          "max_diff": 31,
+          "first_cosine": 0.999958,
+          "deterministic": true,
+          "distinct_outputs": 1,
+          "invokes": 23,
+          "output_digest": "bf00b44225976572a764bf61942788de28366ab1169cc211f95c371f0b2953a6",
+          "latency_ms": 6.2675,
+          "samples": 20,
+          "irq_delta": 40,
+          "error": null
+        }
+      ],
+      "ops_on_npu": {
+        "CONV": 15,
+        "DWCONV": 13,
+        "RESHAPE": 1
+      },
+      "ops_on_cpu": {
+        "AVGPOOL": 1,
+        "SOFTMAX": 1
+      }
+    },
+    {
+      "name": "mobilenet_v2_quant",
+      "expect": "npu",
+      "features": [
+        "CONV_2D",
+        "DEPTHWISE_CONV_2D",
+        "ADD",
+        "AVERAGE_POOL_2D"
+      ],
+      "verdict": "PASS",
+      "details": "",
+      "repeats": 1,
+      "runs": [
+        {
+          "workload": "mobilenet_v2_1.0_224_quant",
+          "status": "ok",
+          "cosine": 0.999863,
+          "max_diff": 4,
+          "first_cosine": 0.999863,
+          "deterministic": true,
+          "distinct_outputs": 1,
+          "invokes": 23,
+          "output_digest": "9ffa2296703634803d12e070bab00b8e2f2e3f9c79977c2f7d1cf22d7242d706",
+          "latency_ms": 6.4415,
+          "samples": 20,
+          "irq_delta": 40,
+          "error": null
+        }
+      ],
+      "ops_on_npu": {
+        "CONV": 36,
+        "DWCONV": 17,
+        "ADD": 10,
+        "RESHAPE": 1
+      },
+      "ops_on_cpu": {
+        "AVGPOOL": 1
+      }
+    },
+    {
+      "name": "ssd_mobilenet_v1_quant",
+      "expect": "partial",
+      "features": [
+        "CONV_2D",
+        "DEPTHWISE_CONV_2D",
+        "CONCATENATION",
+        "RESHAPE",
+        "LOGISTIC"
+      ],
+      "verdict": "PASS",
+      "details": "",
+      "repeats": 1,
+      "runs": [
+        {
+          "workload": "ssd_mobilenet_v1_quant",
+          "status": "ok",
+          "cosine": 0.075347,
+          "max_diff": 69.0,
+          "first_cosine": 0.075347,
+          "deterministic": true,
+          "distinct_outputs": 1,
+          "invokes": 23,
+          "output_digest": "e885f00fc9a1d55ce3331bf830033353031e7d9dad6fdc5323a35fb924867915",
+          "latency_ms": 13.688,
+          "samples": 20,
+          "irq_delta": 190,
+          "error": null
+        }
+      ],
+      "ops_on_npu": {
+        "CONV": 28,
+        "DWCONV": 13,
+        "RESHAPE": 13
+      },
+      "ops_on_cpu": {
+        "CONV": 6,
+        "CONCAT": 2,
+        "LOG": 1,
+        "unknown": 1
+      },
+      "compare_inputs_of": "TFLite_Detection_PostProcess",
+      "compare_tensors": [
+        "165 Squeeze",
+        "174 convert_scores"
+      ],
+      "compare_runs": [
+        {
+          "workload": "ssd_mobilenet_v1_quant.inputs_of",
+          "status": "ok",
+          "cosine": 0.999997,
+          "max_diff": 7,
+          "first_cosine": 0.999997,
+          "deterministic": true,
+          "distinct_outputs": 1,
+          "invokes": 23,
+          "output_digest": "dff6a4d62160540d25d679b71706fda4b64e5e5d822280bfe219c54396a342d4",
+          "latency_ms": 13.9034,
+          "samples": 20,
+          "irq_delta": 187,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "inception_v1_quant",
+      "expect": "npu",
+      "verdict": "SKIP",
+      "details": "missing /home/tcmichals/projects/cubie/downloads/tflite-models/inception_v1_224_quant.tflite",
+      "runs": [],
+      "ops_on_cpu": {}
+    },
+    {
+      "name": "yolov8n_int8",
+      "expect": "partial",
+      "verdict": "SKIP",
+      "details": "missing /home/tcmichals/projects/cubie/downloads/tflite-models/yolov8n_int8.tflite",
+      "runs": [],
+      "ops_on_cpu": {}
+    }
+  ],
+  "switch": [],
+  "teflon_lib": {
+    "host_path": "/tmp/claude-1000/-home-tcmichals-projects-cubie-cubie-a5e/c5215480-e18b-4950-9e15-b282af574f86/scratchpad/libteflon-overlap.so",
+    "md5": "ea95442840ace45bad1781563a437b0b",
+    "mesa_npu": "shipped-a7a-0010-6-gb1bb4bc"
+  },
+  "kernel_errors": [],
+  "regressions": [],
+  "overall": "INCOMPLETE",
+  "incomplete": [
+    "model inception_v1_quant: not run (missing /home/tcmichals/projects/cubie/downloads/tflite-models/inception_v1_224_quant.tflite)",
+    "model yolov8n_int8: not run (missing /home/tcmichals/projects/cubie/downloads/tflite-models/yolov8n_int8.tflite)"
+  ]
+}

@@ -1,0 +1,194 @@
+{
+  "schema": "camera-sweep/1",
+  "date": "20261210-112220",
+  "only": null,
+  "stages": [
+    "preflight",
+    "compliance",
+    "capture",
+    "tdm",
+    "dual",
+    "leak"
+  ],
+  "host": "192.168.1.11",
+  "frames": 120,
+  "stage_notes": [],
+  "compliance": [],
+  "captures": [],
+  "tdm": [],
+  "dual": [],
+  "leak": [],
+  "not_yet": [],
+  "cam_check": {
+    "host_path": "/home/tcmichals/projects/cubie/cubie-a5e/logs/camera-sweep-a7z-20261210-112220/raw/cam_check",
+    "board_path": "/tmp/camera-sweep/cam_check"
+  },
+  "preflight": {
+    "board": "a7z",
+    "kernel": "7.1.0",
+    "dt_model": "Radxa Cubie A7Z",
+    "profile_status": "active",
+    "checks": {
+      "kernel_modules_dir": {
+        "ok": true,
+        "value": "/lib/modules/7.1.0",
+        "required": true
+      },
+      "board_profile": {
+        "ok": true,
+        "value": "Radxa Cubie A7Z",
+        "required": true
+      },
+      "media_ctl_tool": {
+        "ok": true,
+        "value": "media-ctl",
+        "required": false
+      },
+      "v4l2_compliance_tool": {
+        "ok": true,
+        "value": "v4l2-compliance",
+        "required": false
+      },
+      "media_devices": {
+        "ok": true,
+        "value": "/dev/media0 /dev/media1",
+        "required": true
+      },
+      "csi_r_media_device": {
+        "ok": true,
+        "value": "/dev/media0",
+        "required": true
+      },
+      "csi_r_sensor": {
+        "ok": true,
+        "value": "imx214 3-0010",
+        "required": true
+      },
+      "csi_r_capture_node": {
+        "ok": true,
+        "value": "/dev/video0",
+        "required": true
+      },
+      "csi_r_linked": {
+        "ok": true,
+        "value": "sensor -> capture over enabled links",
+        "required": true
+      },
+      "csi_r_isp_entity": {
+        "ok": true,
+        "value": "sun60i-isp",
+        "required": true
+      },
+      "csi_l_media_device": {
+        "ok": true,
+        "value": "/dev/media1",
+        "required": true
+      },
+      "csi_l_sensor": {
+        "ok": true,
+        "value": "imx214 4-0010",
+        "required": true
+      },
+      "csi_l_capture_node": {
+        "ok": true,
+        "value": "/dev/video1",
+        "required": true
+      },
+      "csi_l_linked": {
+        "ok": true,
+        "value": "sensor -> capture over enabled links",
+        "required": true
+      },
+      "csi_l_isp_entity": {
+        "ok": true,
+        "value": "sun60i-isp-ch1",
+        "required": true
+      },
+      "isp_version": {
+        "ok": false,
+        "value": "0x00000000 (expect 0x00602100, dmesg)",
+        "required": true
+      },
+      "cam_check": {
+        "ok": true,
+        "value": "/tmp/camera-sweep/cam_check",
+        "required": false
+      },
+      "camera_irqs": {
+        "ok": true,
+        "value": "19:          0          0          0          0          0          0          0          0    GICv3 149 Level     5800800.csi\n 20:          0          0          0          0          0          0          0          0    GICv3 150 Level     5831000.csi\n 21:          0          0          0          0          0          0          0          0    GICv3 166 Level     5900000.isp\n 22:          0          0          0          0          0          0          0          0    GICv3 161 Level     5900000.isp\n 23:          0          0          0          0          0          0          0          0    GICv3 162 Level     5900000.isp\n429:          0          0          0          0          0          0          0          0    GICv3 165 Level     5811000.csi, 5811400.csi",
+        "required": false
+      },
+      "dmesg_clean_at_start": {
+        "ok": true,
+        "value": [],
+        "required": false
+      }
+    },
+    "cameras": {
+      "csi_r": {
+        "media": "/dev/media0",
+        "video": "/dev/video0",
+        "sensor": "imx214 3-0010",
+        "sensor_subdev": "/dev/v4l-subdev7",
+        "linked": true,
+        "isp_present": true,
+        "meta_nodes": {
+          "sun60i-isp-params": "/dev/video2",
+          "sun60i-isp-stats": "/dev/video3"
+        },
+        "missing": []
+      },
+      "csi_l": {
+        "media": "/dev/media1",
+        "video": "/dev/video1",
+        "sensor": "imx214 4-0010",
+        "sensor_subdev": "/dev/v4l-subdev3",
+        "linked": true,
+        "isp_present": true,
+        "meta_nodes": {
+          "sun60i-isp1-params": "/dev/video4",
+          "sun60i-isp1-stats": "/dev/video5"
+        },
+        "missing": []
+      }
+    },
+    "incomplete": [],
+    "graphs": {
+      "/dev/media0": {
+        "bus_info": "platform:5800800.csi",
+        "entities": [
+          "sun6i-csi-bridge",
+          "sun6i-csi-capture",
+          "sun60i-isp",
+          "sun60i-isp-params",
+          "sun60i-isp-stats",
+          "sun6i-mipi-csi2",
+          "imx214 3-0010"
+        ]
+      },
+      "/dev/media1": {
+        "bus_info": "platform:5831000.csi",
+        "entities": [
+          "sun6i-csi-bridge",
+          "sun6i-csi-capture",
+          "sun60i-isp-ch1",
+          "sun60i-isp1-params",
+          "sun60i-isp1-stats",
+          "sun6i-mipi-csi2",
+          "imx214 4-0010"
+        ]
+      }
+    },
+    "tools": [
+      "media-ctl",
+      "v4l2-compliance",
+      "v4l2-ctl"
+    ],
+    "cam_check_ok": true,
+    "ok": false
+  },
+  "kernel_errors": [],
+  "overall": "FAIL",
+  "incomplete": []
+}
