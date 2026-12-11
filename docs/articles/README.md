@@ -40,7 +40,7 @@ A comprehensive 4-part series documenting the architecture, Linux driver develop
 * **[Mainline Flightstack Bring-Up Case Study](../buildroot/Mainline_Flightstack_Bringup_Article.md)**
   * **Topics**: Tri-domain real-time architecture across Linux PREEMPT_RT, XuanTie RISC-V, and FPGA domains.
 
-* **Open-Source NPU migration**: merged into [NPU_ACCELERATION_GUIDE.md](../common/NPU_ACCELERATION_GUIDE.md) §2 ("History: why not the vendor driver") and [NPU_A733_T527_MAPPING.md](../common/NPU_A733_T527_MAPPING.md).
+* **Open-Source NPU migration**: merged into [NPU_ACCELERATION_GUIDE.md](../common/NPU_ACCELERATION_GUIDE.md) §2 ("History: why not the vendor driver").
 
 * **[Mastering Dynamic Device Tree Overlays & UIO](devicetreeOverlay.md)**
   * **Topics**: Multi-overlay boot chains in U-Boot (`boot.cmd`/`uEnv.txt`), converting Allwinner MSGBOX to generic UIO (`uio_pdrv_genirq`), dual MMIO mapping, and 0% CPU event-driven Python IPC with `select.epoll()`.

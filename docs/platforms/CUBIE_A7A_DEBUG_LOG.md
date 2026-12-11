@@ -2158,3 +2158,5 @@ Full disassembly of `vipdrv_hw_trigger` (`0x1bb0`), `mmu_alloc_page_info` (`0xcb
 **Build finding (second pass).** `BR2_PACKAGE_MESA3D_TEFLON` does not exist in this Buildroot tree, so it is dropped from `.config`; Teflon is built only because Mesa `0001` sets the meson `teflon` default to true. The A5E applies no Mesa patch, so its image has **no `libteflon.so`**. Source check of `linux-cubie`: the four `vipcore` differences queued for kernel `#28` (§15) are all in etnaviv now, and on the A733 a submit with another MMU context resets the NPU (model-switch cost).
 
 **Next.** Run `testing/npu_sweep.py --host <a7a>` and save `testing/baselines/a733.json`; same on the A5E after the patch-dir fix; then turn ADD/SUB back on and measure it with the bench.
+
+**2026-12-11, docs.** Owner decision: one NPU guide. `NPU_A733_T527_MAPPING.md` merged into `docs/common/NPU_ACCELERATION_GUIDE.md`; section numbers cited above for the mapping file are now: op map §3 → §4.1, declines §4 → §4.2, kernel/register §5 → §5, Mesa patches §6 → §2.1, vendor §7 → §9, audit §8 → §12, utilization §9 → §10.

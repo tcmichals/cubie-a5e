@@ -302,11 +302,13 @@ faster than the vendor VIPLite/Acuity stack and better tested than any other A73
 - Every speed-up is recorded with numbers (before/after, board, kernel, Mesa commit) in the sweep log
   and the guide. Claims without a bench run are not made.
 - The aim is to put every op the hardware can run on the NPU: NN for conv/add/pool, PPU shaders for the
-  TP-class ops on the A733 (no TP cores). The work list is `NPU_A733_T527_MAPPING.md` §3; it is filled from measured
-  probe results, not from source reading alone.
-- Two NPU documents only: `docs/common/NPU_ACCELERATION_GUIDE.md` (general: hardware, build, examples,
-  bench) and `docs/common/NPU_A733_T527_MAPPING.md` (SSOT for how it works: op → Teflon → Mesa →
-  kernel map, register maps, audit register in its §8).
+  TP-class ops on the A733 (no TP cores). The work list is the op table, `NPU_ACCELERATION_GUIDE.md` §4.1;
+  it is filled from measured probe results, not from source reading alone.
+- "Filling the gaps" means fixing them (owner, 2026-12-11): an op the NPU can run must not stay on the
+  CPU. Each gap is closed in Mesa/kernel and proven by its probe moving CPU → NPU on the bench.
+- One NPU document only (owner, 2026-12-11, replaces the two-file rule of 2026-12-08):
+  `docs/common/NPU_ACCELERATION_GUIDE.md` (hardware, build, op → Teflon → Mesa → kernel map, register
+  maps, gap plan §10, bench §11, audit register §12). `NPU_A733_T527_MAPPING.md` was merged into it.
 
 ## Camera pipeline: the same test standard as the NPU (owner, 2026-12-08)
 

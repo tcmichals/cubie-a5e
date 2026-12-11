@@ -52,8 +52,8 @@ Skills: `kreview` (kernel patch review), `kseries` (review feedback and series a
 ## Project overview
 
 [README.md](README.md) and [repo-layout-and-build](.agents/rules/repo-layout-and-build.md)
-describe the repo layout and build. NPU: `docs/common/NPU_ACCELERATION_GUIDE.md` (general) and
-`docs/common/NPU_A733_T527_MAPPING.md` (op/driver map, audits); top rule "fastest and best
+describe the repo layout and build. NPU: `docs/common/NPU_ACCELERATION_GUIDE.md` (the one NPU guide: build, op/driver map,
+gap plan, test bench, audits); top rule "fastest and best
 tested" in DESIGN_DECISIONS.md.
 
 ## Ground rules

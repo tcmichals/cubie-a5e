@@ -257,7 +257,7 @@ sync
 
 We use the open-source **Etnaviv** kernel DRM driver combined with **Mesa Teflon** userspace delegate (`libteflon.so`) for hardware-accelerated TinyML. 
 
-No proprietary binary blobs or out-of-tree bundle folders are required. See [NPU_ACCELERATION_GUIDE.md](../common/NPU_ACCELERATION_GUIDE.md) (build, examples, test bench) and [NPU_A733_T527_MAPPING.md](../common/NPU_A733_T527_MAPPING.md) (how the stack maps ops to the NPU).
+No proprietary binary blobs or out-of-tree bundle folders are required. See [NPU_ACCELERATION_GUIDE.md](../common/NPU_ACCELERATION_GUIDE.md) (build, examples, test bench).
 
 ## 10) Board references
 

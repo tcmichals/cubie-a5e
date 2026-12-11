@@ -41,7 +41,7 @@ kernel version matches `/lib/modules`, a backup Image is kept.
   when the defconfig sets `BR2_GLOBAL_PATCH_DIR` to that directory.
 - A defconfig change that removes or renames a package selection is documented in the matching guide.
 - `package/timvx-delegate` is the old vendor NPU path (deprecated); the NPU stack is etnaviv + Mesa
-  Teflon (`docs/common/NPU_ACCELERATION_GUIDE.md`, `docs/common/NPU_A733_T527_MAPPING.md`).
+  Teflon (`docs/common/NPU_ACCELERATION_GUIDE.md`, the one NPU guide).
 
 ## Device tree overlays
 

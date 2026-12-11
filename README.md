@@ -73,7 +73,6 @@ A single flexible, **100% open-source mainline Linux 7.1 `etnaviv` DRM + Mesa 26
 
 ### NPU Documentation & Storyline
 - **General NPU Subsystem Guide (T527 & A733 — Architecture, Build/Test & Radxa Forum Fixes)**: [docs/common/NPU_ACCELERATION_GUIDE.md](docs/common/NPU_ACCELERATION_GUIDE.md)
-- **NPU Mapping SSOT (A733 & T527 — op → Teflon → Mesa → kernel map, register maps, audits)**: [docs/common/NPU_A733_T527_MAPPING.md](docs/common/NPU_A733_T527_MAPPING.md)
 - **Hackster.io Flagship (Flexible Linux 7.1 + Mesa Teflon + Zero-Copy Vision Pipeline How-To)**: [docs/articles/hackster_a733_vip9000_npu_etnaviv_teflon.md](docs/articles/hackster_a733_vip9000_npu_etnaviv_teflon.md)
 - **Blog Part 6 (Use Cases — NN Cores vs. PPU Shaders vs. ARM NEON vs. RISC-V E902)**: [docs/articles/part6_a733_npu_nn_vs_shaders_best_uses.md](docs/articles/part6_a733_npu_nn_vs_shaders_best_uses.md)
 - **Blog Part 7 (203 FPS MobileNetV1 & the 10 Driver and Software Bugs We Solved)**: [docs/articles/part7_a733_npu_silicon_debugging_problems_solved.md](docs/articles/part7_a733_npu_silicon_debugging_problems_solved.md)

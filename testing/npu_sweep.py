@@ -3,7 +3,7 @@
 
 Runs on the development PC and drives the board over SSH. Python 3 standard
 library only, on both sides. The matrix is testing/npu_matrix.json; the
-human-readable map it measures is docs/common/NPU_A733_T527_MAPPING.md section 3.
+human-readable map it measures is docs/common/NPU_ACCELERATION_GUIDE.md section 4.1.
 
 Stages (--stages, default all but reload):
   preflight  kernel and stack checks: kernel release has /lib/modules, etnaviv

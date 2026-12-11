@@ -12,7 +12,6 @@ docs/
 │
 ├── common/                                    <-- Shared Subsystem Architectures
 │   ├── NPU_ACCELERATION_GUIDE.md              <-- NPU general guide: hardware, build, examples, test bench
-│   ├── NPU_A733_T527_MAPPING.md               <-- NPU SSOT: op → Teflon → Mesa → kernel map, register maps, audits
 │   ├── A733_VE_ENCODER_GUIDE.md            <-- Hardware VPU Video Encoding (H.264/H.265 4K@30fps / Cedrus)
 │   ├── CAMERA_V4L2_GUIDE.md                   <-- Camera Subsystem, Media Controller & V4L2 Pipelines
 │   ├── WIFI_AIC8800_GUIDE.md                  <-- AIC8800 Wi-Fi 6 / BT (Dual SDIO / USB Architecture)
