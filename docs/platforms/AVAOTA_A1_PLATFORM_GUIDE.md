@@ -38,6 +38,24 @@ sudo dd if=bld.avaota/images/sdcard.img of=/dev/sdX bs=4M status=progress conv=f
 ## 3. XuanTie E906 Real-Time Coprocessor Support
 
 The Avaota A1 shares the identical **XuanTie E906 RISC-V co-processor architecture** as the Radxa Cubie A5E:
-* **Lifecycle Management**: Controlled by Linux via `/sys/class/remoteproc/remoteproc0/state`.
+* **Lifecycle Management**: Controlled by Linux via `/sys/class/remoteproc/remoteproc0/state`:
+  ```bash
+  cp my_firmware.elf /lib/firmware/riscv-firmware.elf
+  echo start > /sys/class/remoteproc/remoteproc0/state
+  echo stop > /sys/class/remoteproc/remoteproc0/state
+  ```
 * **Execution Memory**: Runs bare-metal firmware from SRAM A3 (Space 0 at DA `0x3FFC0000`, Space 1 at DA `0x40000000`, 256 KB each) or DRAM. The E906 has no TCMs.
 * **IPC**: Lock-free SPSC queues and hardware mailbox doorbells (`0x03003000`).
+
+---
+
+## 4. Serial Console & Real-Time Latency Verification
+
+*(Merged from `AvaotaA1HowTo.md`, 2026-12-11.)*
+
+- **UART Debug Console**: 3.3V USB-to-UART at `115200 8N1` (`TX → RXD`, `RX → TXD`, `GND → GND`).
+- **Expected early boot**: `Machine model: Yuzuki Avaota A1`, `SMP: Total of 8 processors activated`, `sunxi-rproc 7102000.remoteproc: Allwinner XuanTie RISC-V remoteproc registered`.
+- **`PREEMPT_RT` Latency Check**:
+  ```bash
+  cyclictest -p 98 -m -t 8 -n -l 100000
+  ```
