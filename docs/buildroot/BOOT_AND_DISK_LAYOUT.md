@@ -1,6 +1,6 @@
-# Allwinner A733 (sun60i) Boot Architecture & Disk Layout Specification
+# Boot Architecture & Disk Layout (Allwinner A527/T527 & A733)
 
-This document details the low-level boot sequence, BootROM (BROM) requirements, memory maps, and disk partition geometry for the **Radxa Cubie A7A** powered by the **Allwinner A733 (`sun60i`)** processor. It highlights the critical architectural differences between the **A733 (`sun60i`)** and legacy Allwinner platforms including the **A527/T527 (`sun55i`)**.
+The **one** boot and SD-card partition layout reference (2026-12-11; merged `bootup.md` and `A733_Boot_Architecture_And_Disk_Layout.md`). Covers both **Radxa Cubie A5E** (Allwinner A527/T527, `sun55i`) and **Radxa Cubie A7A / A7Z** (Allwinner A733, `sun60i`).
 
 ---
 
@@ -191,3 +191,16 @@ hexdump -C -s 131072 -n 32 project-cubie-a5e/board/radxa/cubie_a7a/radxa_a733_bo
 # Expected output:
 # 00020000  be 02 00 ea 65 47 4f 4e  2e 42 54 30 df cb c0 d6  |....eGON.BT0....|
 ```
+
+---
+
+## 7. Allwinner A527 / T527 (`sun55i`, Cubie A5E) Boot Sequence & Layout
+
+1. **BROM → SPL (`8 KB` / Sector 16)**: BROM looks for `eGON.BT0` at 8 KB and loads `u-boot-sunxi-with-spl.bin` into SRAM to initialize DDR.
+2. **TF-A & U-Boot Proper**: SPL loads mainline TF-A (`sun55i_a523`) and U-Boot Proper (`TOC0`), which reads `boot.scr` from the first partition and boots Linux `Image` + `.dtb` + `.dtbo` overlays.
+3. **Why a Separate VFAT `boot` Partition**:
+   - **Host compatibility**: mounts directly on Linux, macOS, and Windows to edit `boot.scr` or swap DTBs/overlays.
+   - **U-Boot reliability & power-loss isolation**: VFAT is U-Boot's simplest read path and stays untouched by `ext4` rootfs writes during sudden power cuts.
+4. **Critical A5E `genimage.cfg` & `boot.cmd` Constraints**:
+   - **4 MB partition 1 offset** (`offset = 4M`, sector 8192) leaves room for the ~772–880 KB `u-boot-sunxi-with-spl.bin` blob without clobbering the partition table.
+   - **64 KB FDT resize** (`fdt resize 65536`) in `boot.cmd` before `fdt apply` (default 8 KB crashes U-Boot when applying overlays).
