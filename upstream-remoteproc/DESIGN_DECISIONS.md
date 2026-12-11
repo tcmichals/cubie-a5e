@@ -449,3 +449,12 @@ for stock BL31 + no SCP. Implementation: `post-image.sh` must build the boot pac
 copy of the vendor blob each time (the cached `radxa_a733_bootloader.bin` in the images directory is
 already patched in place), then apply only `patch_fit_no_scp.py`. Board test: boot, `reboot`, E902
 remoteproc start/stop, RPMsg ping. This is also the central claim of the E902 article (TODO.md).
+
+## A733 USB: `linux-sunxi` lore is the SoC SSOT; one board guide (owner, 2026-12-11)
+
+- `linux-sunxi` lore / mainline is the SSOT for `sun60i-a733` SoC USB drivers, bindings, and `.dtsi`
+  nodes (`phy-sun60i-combophy`, USB2/DWC3). Adopt upstream patches as they land instead of trying to
+  upstream our local `phy-sun60i-usb2.c` / `dwc3/core.c` glue.
+- `docs/platforms/ALLWINNER_A733_USB_DWC3_INTEGRATION_GUIDE.md` is the **one** USB doc: SSOT for
+  Cubie A7A/A7Z board wiring, verified register findings, and our current local delta (`e76f22783782`)
+  so bring-up history stays accessible if a rebase or regression hits.

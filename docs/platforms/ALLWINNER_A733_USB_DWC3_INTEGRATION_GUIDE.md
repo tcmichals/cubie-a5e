@@ -1,9 +1,13 @@
 # Allwinner A733 USB Guide (Radxa Cubie A7A / A7Z): topology, power, PHY, DWC3 and FE1.1S hub
 
-The **one** A733 USB document (2026-12-11). Merged here: `ALLWINNER_A733_USB_TOPOLOGY.md`, `CUBIE_A7A_USB_POWER_SCHEMATIC_REFERENCE.md`; the Gemini audit prompt bundle moved to `logs/a7a-usb-audit-bundle-20261001/`. Hard rules for changing USB code: [.agents/rules/usb-hardware-bringup.md](../../.agents/rules/usb-hardware-bringup.md). Dated history: [CUBIE_A7A_DEBUG_LOG.md](CUBIE_A7A_DEBUG_LOG.md). Tasks: [TODO.md](../../TODO.md) Part II.
+## SSOT & Current Status (2026-12-11)
 
-> [!NOTE]
-> Verified silicon state (`linux-cubie` `a7a_remoteproc_camera_usb`, commit `e76f22783782`, 2026-10-03): 480 Mbps High-Speed enumeration works for the FE1.1S hub (`1a40:0101`), USB mass storage, and AIC8800 Wi-Fi 6 (`a69c:8d80` → `a69c:8d81`), including warm reboots. The earlier Oct 1 hypothesis (bouncing `reg_usb1_vbus` with `off-on-delay-us`) caused FE1.1S brownouts and was reverted. Upstream `linux-sunxi` now has active `sun60i-a733` USB/combophy/DWC3 patch series; check upstream before submitting local glue.
+- **SoC drivers, bindings, and `.dtsi` nodes — `linux-sunxi` lore / mainline is the SSOT**: `sun60i-a733` USB2, DWC3, and USB3.1/PCIe combo PHY (`phy-sun60i-combophy.c`) have active upstream patch series on `linux-sunxi`. Adopt what lands upstream rather than maintaining or upstreaming our local `phy-sun60i-usb2.c` / `dwc3/core.c` glue.
+- **Board hardware & bring-up history — this guide is the SSOT**: Cubie A7A/A7Z schematic wiring (`PM5`/`PL2`/`PM0`/`PM1`, FE1.1S hub, AIC8800 on Port 4, AXP515/AXP8191 rails) and the verified register findings below are kept here so nothing is lost if a regression or rebase issue comes up.
+- **Current local working state** (`linux-cubie` `a7a_remoteproc_camera_usb`, commit `e76f22783782`, verified 2026-10-03): 480 Mbps High-Speed enumeration works for the FE1.1S hub (`1a40:0101`), USB mass storage, and AIC8800 Wi-Fi 6 (`a69c:8d80` → `a69c:8d81`), including warm reboots. `reg_usb1_vbus` stays steady (`regulator-always-on; regulator-boot-on;`); the earlier Oct 1 VBUS-bounce hypothesis caused brownouts and was reverted.
+- **Remaining local delta until upstream rebase**: 4 temporary `ioremap()` calls in `phy-sun60i-usb2.c` (`e76f22783782`) and the Oct 1 `dwc3/core.c` diff (`155a54c4f5f2`).
+
+The **one** A733 USB document (2026-12-11). Merged here: `ALLWINNER_A733_USB_TOPOLOGY.md`, `CUBIE_A7A_USB_POWER_SCHEMATIC_REFERENCE.md`; the Gemini audit prompt bundle moved to `logs/a7a-usb-audit-bundle-20261001/`. Hard rules: [.agents/rules/usb-hardware-bringup.md](../../.agents/rules/usb-hardware-bringup.md). Dated history: [CUBIE_A7A_DEBUG_LOG.md](CUBIE_A7A_DEBUG_LOG.md). Tasks: [TODO.md](../../TODO.md) Part II.
 
 ---
 
