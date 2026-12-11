@@ -855,14 +855,14 @@ Kernel commits on `a7a_remoteproc_camera_usb` (one step each, so that a stall ca
 | `0x13c` | bits 1:0 AE mode (1CH), 6:4 AE tap (1 = `ST_LSC`), 8 AWB tap (0 `ST_LSC`, 1 `ST_LTM`), 12 AF tap, 17:16 HIST0 tap (0 = `ST_LSC`), 21:20 HIST1 tap | AWB tap set to `ST_LSC`; others as the table (`0x00100110`) |
 | `0x650` | AE grid start: h 12:0, v 28:16 | centred |
 | `0x654` | AE window size: width 7:0, height 23:16 (grid fixed 24 × 18) | frame / grid |
-| `0x658` | AE shift 11:8 (and 19:16 for WDR) | table (4: 12-bit means) |
+| `0x658` | AE shift 11:8 (and 19:16 for WDR) | 0 (12-bit tap: 12-bit means; the table's 4 is for a 16-bit tap) |
 | `0x65c` | AE pixels per window, 15:0 | w × h |
 | `0x6e0` | AWB grid start | centred |
 | `0x6e4` | AWB window size (grid fixed 32 × 24), max 132 × 176 (vendor) | frame / grid |
-| `0x6e8` | AWB shift 3:0, B saturation limit 27:16 | table (4, 4095) |
+| `0x6e8` | AWB shift 3:0, B saturation limit 27:16 | 0, 4095 |
 | `0x6ec` | AWB R / G saturation limits 11:0, 27:16 | table (4095) |
 | `0x710` / `0x714` | HIST0 window start / size (13-bit fields) | 0 / whole frame |
-| `0x718` | HIST0 shift 3:0 | 8 (vendor: AE shift + 4 at the same tap) |
+| `0x718` | HIST0 shift 3:0 | 4 (vendor: AE shift + 4 at the same tap) |
 | `0x720`-`0x728` | HIST1 (not enabled) | table |
 
 **Save-buffer layout** (also in the comment of `struct sun60i_isp_stat_buffer`, `include/uapi/linux/sun60i-isp-config.h`; vendor `__isp_handle_ae_stat()`, `__isp_handle_awb_stat()`, `isp_handle_stats()`):
@@ -870,6 +870,11 @@ Kernel commits on `a7a_remoteproc_camera_usb` (one step each, so that a stall ca
 - **AWB** `0x4080`: 32 × 24 windows row-major, 8 bytes each: `u16` R, G, B (bits 11:0, 12-bit means) and one unused `u16`. Taken after the WB gains (the vendor library divides the means by the gains of the frame; the bench reports the measured slope as `awb_tap_slope`).
 - **HIST0** `0x5a80`: 256 `u32` bins over the whole frame, same tap as AE, input shifted 4 bits more than AE (bin n = AE scale 16 n … 16 n + 15).
 - Blocks that are off are not written. A params buffer can switch AE/AWB/HIST0 with `SUN60I_ISP_MOD_STAT_*` in `module_en_update`/`module_ens` (rkisp1 does the same with its measurement blocks); queued before STREAMON it applies to frame 0.
+
+**Board results 2026-12-10, kernel #90 (`082c0528121d`; `logs/camera-sweep-a7z-20261210-233755`, `-233810`, `-233822`, `-233841`).** No stall with AE, AE+AWB, AE+AWB+HIST0 (`module_bypass1` `0x010200c0` / `0x050200c0` / `0x150200c0`, `stats_saves` +151 per run): the AWB grid was the stall. Three findings:
+1. **Statistics shifts** (fixed in `2fe3030ec820`): the tap is 12 bits wide, not 16. On a PN9 pattern (RAW10 mean 512.5 → 12-bit 2050, 1986 after BLC −64) AE read 123.8 = 1986 >> 4 and HIST0 mean bin 7.77 = 1986 >> 8; a black frame read AE 12 = 192 >> 4. AE/AWB now use shift 0 (12-bit means), HIST0 shift 4 (256 bins). A black frame also shows the IMX214 pedestal ≈ 256 at 12 bits (64 at 10 bits): BLC −64 leaves ≈ 192 (frame Y ≈ 61 on a black scene) — owner to confirm the black-level value of decision 6.
+2. **v4l2-compliance leaves the sensor controls changed** (`v4l2-test-controls.cpp` sets every menu control to its last item): IMX214 `test_pattern` = PN9 (a static pattern) on both sensors, and on CSI-R the rate dropped to 30.01 fps (another control left changed, probably `link_frequency`). Every capture after a compliance stage, including the kernel #85 sweep `-112237`, streamed PN9: identical means on both sensors (RAW10 512.497, NV12 178.901/135.573), frame difference 0, statistics identical in every frame. Not a kernel fault. The bench now sets every writable sensor control back to its default before each entry (`sensor_ctrl_resets` in report.json) and fails a 3a run whose last two frames are identical.
+3. **Black scene** (staged runs: AE at the black level for exposure ×128 and gain ×8, frames live with noise): now INCOMPLETE ("scene too dark … not checked"), not FAIL.
 
 **Debug.** `<debugfs>/5900000.isp/ch<n>/stats_saves` (frames whose statistics were written) stops rising when a statistics block holds the ISP in `WRITE_SDRAM`; `ch<n>/module_bypass1` shows the enables in use (expected `0x15020080` = WB, gamma, AE, AWB, HIST0 at HEAD; `0x01020080` with `--stats ae`; bit 6 `0x40` more once a params buffer enables BLC, as a733-isp-3a does). `echo 'file sun60i_isp.c +p' > /sys/kernel/debug/dynamic_debug/control` prints `ch<n> stats: AE 80x60 windows, AWB 60x45 windows, HIST0 1920x1080` at stream start.
 
