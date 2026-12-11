@@ -1,0 +1,8 @@
+digraph board {
+	rankdir=TB
+	n00000001 [label="cedrus-enc-source\n/dev/video6", shape=box, style=filled, fillcolor=yellow]
+	n00000001 -> n00000003 [style=bold]
+	n00000003 [label="cedrus-enc-proc\n", shape=box, style=filled, fillcolor=yellow]
+	n00000003 -> n00000006 [style=bold]
+	n00000006 [label="cedrus-enc-sink\n/dev/video6", shape=box, style=filled, fillcolor=yellow]
+}
