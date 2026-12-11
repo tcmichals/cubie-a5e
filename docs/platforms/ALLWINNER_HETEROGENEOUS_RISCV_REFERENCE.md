@@ -1,9 +1,11 @@
 # Allwinner XuanTie RISC-V Co-Processor Reference Guide (T527 E906 / A733 E902)
 
-> **Target Co-Processors**: 
+> **The one E906/E902 coprocessor reference (2026-12-11).** Merged here: `A733_E902_REMOTEPROC_CLOCKS_RESETS.md`, `CUBIE_A7A_E902_REBUILD_GUIDE.md`, and `docs/A733_E902_BOOT_AND_COPROCESSOR_ARCHITECTURE.md`. For silicon-verified A733 E902 clocks, resets, memory map, stock BL31 (no patch needed), rebuild steps, and the DRAM concurrent-read glitch, see **§13** below (which supersedes older BL31-patch notes in earlier sections).
+>
+> **Target Co-Processors**:
 > - **Allwinner T527 / A527**: T-Head / XuanTie **E906** (RV32IMAFCX, with Cadence Tensilica HiFi4 Audio DSP; no TCMs)
-> - **Allwinner A733**: T-Head / XuanTie **E902** (up to 200 MHz per Linux-Sunxi, No DSP, Shared SRAM A2 @ 0x00040000)
-> **Host Kernel**: Linux 7.1 PREEMPT_RT (`drivers/remoteproc/sunxi_rproc.c`)  
+> - **Allwinner A733**: T-Head / XuanTie **E902** (RV32EMC, 200 MHz, No DSP, Shared SRAM A2 `0x00044000–0x00073FFF`)
+> **Host Kernel**: Linux 7.1 PREEMPT_RT (`drivers/remoteproc/sunxi_rproc.c`)
 
 ---
 
@@ -507,5 +509,86 @@ Enabling seamless RemoteProc lifecycle management without security aborts or bus
   In earlier driver drafts, requesting both `cfg` and `core` exclusively against `<&r_ccu 12>` triggered `-EBUSY` (`error -16`). `sunxi_rproc.c` was patched to make `priv->rst_cfg` optional exclusive (`devm_reset_control_get_optional_exclusive`), enabling clean initialization with a single `core` reset line in the devicetree overlay.
 * **Hardware Watchdog Soft Reset**:
   `drivers/watchdog/sunxi_wdt.c` implements soft reset via `WDT_SRST_REG` (`0x02050008` = `0x16aa0001`), ensuring deterministic software reboots directly from the Linux prompt.
+
+---
+
+## 13. A733 XuanTie E902 Silicon-Verified Bring-Up, Clocks, Resets, Rebuild & DRAM Glitch
+
+Everything Linux touches to run the XuanTie E902 on the Allwinner A733 (Cubie A7A / A7Z). Sources: A733 User Manual, vendor BL31 disassembly, `linux-cubie` branch `a7a_remoteproc_camera_usb`, overlay [`cubie-a7a-rproc.dtso`](../../project-cubie-a5e/dts-overlay/allwinner/cubie-a7a-rproc.dtso), and silicon readbacks (2026-11-10 to 2026-11-15). **Verified on stock vendor BL31 with no SCP and no BL31 binary patch** (RPMsg ping: 1000 round trips, 120.5 µs average).
+
+### 13.1 Dual-Mode Architecture & Stock BL31 Finding (2026-11-10 / 2026-11-14)
+- **Mode 1 (Vendor Default — Suspend/Resume)**: Boot-package FIT loads `scp.fex` into SRAM A2 (`0x00044000`) / DRAM (`0x40014000`); E902 runs Allwinner's `arisc` power-management firmware; Linux `remoteproc` is disabled.
+- **Mode 2 (Mainline Real-Time Coprocessor)**: `patch_fit_no_scp.py` removes `"scp"` from the boot-package FIT `loadables` so BL31 never starts `arisc`. Linux `sunxi_rproc` owns the E902.
+- **No BL31 binary patch needed (owner decision, 2026-11-14)**: Silicon testing proved that stock BL31 leaves `R_SPC` Port 3 (`0x07002034`) open at its power-on default — `E902_STA_ADD_REG` (`0x07032204`) is readable and writable from non-secure Linux EL1 once `RST_BUS_RISCV_CFG` is released. The older `patch_bl31_security.py` trampoline is dropped; use stock vendor BL31 with only `patch_fit_no_scp.py`.
+
+### 13.2 Clocks, Resets & Registers
+
+| Kind | DT name | Provider / id | Register (bit) | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Clock | `core` | `r_ccu` `CLK_RISCV` (27) | R-CCU `0x0701021c` bit 0 | E902 core clock gate (required) |
+| Clock | `bus` | `r_ccu` `CLK_RISCV_CFG` (26) | R-CCU `0x0701021c` bit 1 | `E902_CFG` block bus gate (required) |
+| Clock | — | `r_ccu` `CLK_RISCV_24M` (25) | R-CCU `0x07010210` bit 31 | Vendor BL31 enables it; **not needed** (E902 and its timer run with it off) |
+| Clock | — | `r_ccu` `CLK_R_CPUCFG` | R-CCU `0x0701022c` bit 0 | `CLK_IS_CRITICAL`, always on |
+| Clock | `msgbox` | `ccu` `CLK_MSGBOX0` (35) | CCU `0x02001744` bit 0 | Host message box bank (`0x03004000`) |
+| Clock | `msgbox` | `r_ccu` `CLK_R_MBOX` (13) | R-CCU `0x0701017c` bit 0 | E902-side bank (`S_MBOX` `0x07094000`); **off by default — required** |
+| Reset | `cfg` | `r_ccu` `RST_BUS_RISCV_CFG` (12) | R-CCU `0x0701021c` bit 16 | 1 = released. **While held, `E902_CFG` ignores all writes** |
+| Reset | `core` | `e902_core_rst` 0 (`reset-simple`) | R_CPUCFG `0x07050008` bit 0 | 1 = core runs, 0 = core halted |
+| Reset | `msgbox` | `ccu` `RST_BUS_MSGBOX0` (7) | CCU `0x02001744` bit 16 | Host msgbox bank reset |
+| Reset | `msgbox` | `r_ccu` `RST_BUS_R_MBOX` (3) | R-CCU `0x0701017c` bit 16 | E902 msgbox bank reset |
+| Reg | `cfg` | `E902_CFG` | `0x07032000` (size `0x400`) | Configuration block |
+| Reg | — | `E902_STA_ADD_REG` | `0x07032204` | Start vector (E902 view, POR `0x40014000`). Write only **after** `cfg` reset is released |
+
+### 13.3 Start and Stop Sequence (`sunxi_rproc.c`, matching vendor BL31)
+1. `prepare()`: enable `core` + `bus` clocks and release `cfg` reset (`0x0701021c = 0x00010003`).
+2. Load ELF into SRAM A2 at host `0x00044000` (E902 `0x40004000`).
+3. `start()`: write entry address to `E902_STA_ADD_REG` (`0x07032204 = 0x40004000`), then release `core` reset (`0x07050008` bit 0 = 1).
+4. `stop()`: assert `core` reset (`0x07050008` bit 0 = 0); core halts immediately.
+
+*(Writing `0x07032204` while `cfg` is held silently drops the write and the E902 fetches from POR `0x40014000`.)*
+
+### 13.4 E902 Memory Map (A733 User Manual & Silicon Verified)
+
+| E902 Address | Host Address | Size | Use |
+| :--- | :--- | :--- | :--- |
+| `0x40000000`–`0x40003FFF` | `0x00040000`–`0x00043FFF` | 16 KB | CPUS-only SRAM A2: **E902 cannot execute code here** (tested 2026-11-10) |
+| `0x40004000`–`0x40033FFF` | `0x00044000`–`0x00073FFF` | 192 KB | General SRAM A2: firmware (`e902_sram.ld`), driver ATT, `rproc@54000` carveout |
+| `0x40034000`–`0x7FFFFFFF` | same | ~1 GB | DRAM: **N/A** (concurrent Linux+E902 reads glitch and DDR execution hangs; see §13.7) |
+| `0x80000000`–`0xBFFFFFFF` | — | 1 GB | `e902_remap` DRAM window (**N/A**, unused) |
+| `0x00080000`–`0x0709FFFF` | same | — | Peripherals: msgbox banks `0x03004000` (host) and `0x07094000` (E902) |
+
+### 13.5 Message Box (`allwinner,sun60i-a733-msgbox`)
+- Host bank `0x03004000` (GIC SPI 0 → Linux GIC IRQ 32), E902 bank `S_MBOX` `0x07094000` (SPI 211).
+- Must use `allwinner,sun60i-a733-msgbox` (never `sun6i-a31-msgbox` fallback, which binds first and leaves channel directions unset).
+- Firmware (`firmware/common/hal/msgbox.cpp`, `CORE_E902`) rings host channel 1 (`0x03004000 + 0x70 + 1*4`); overlay must set `mboxes = <&msgbox 1>` (A5E uses `<&msgbox 9>`).
+- Debug registers: host `IRQ_EN` `0x03004020`, `IRQ_STA` `0x03004024` (bit `2*n` = channel `n` RX), `MSG_STA(n)` `0x03004060 + 4*n`.
+
+### 13.6 Rebuild & Target Verification Steps (Cubie A7A)
+```bash
+# 1. Build RV32EMC firmware (-march=rv32emc_zicsr -mabi=ilp32e, linked at 0x40004000)
+cd ~/projects/cubie/cubie-a5e/firmware/riscv-firmware/apps/exampleRiscv
+make clean && make BOARD=a7a
+cp -f exampleRiscv.elf ../../../project-cubie-a5e/board/radxa/cubie_a7a/rootfs-overlay/lib/firmware/
+
+# 2. Verify kernel branch and rebuild A7A image
+git -C ~/projects/cubie/linux-cubie checkout a7a_remoteproc_camera_usb
+make -C ~/projects/cubie/bld.a7a linux-rebuild
+
+# 3. On target: check remoteproc state and cycle firmware
+dmesg | grep -i remoteproc
+cat /sys/class/remoteproc/remoteproc0/state
+echo stop > /sys/class/remoteproc/remoteproc0/state
+echo exampleRiscv.elf > /sys/class/remoteproc/remoteproc0/firmware
+echo start > /sys/class/remoteproc/remoteproc0/state
+```
+
+### 13.7 E902 DRAM (`0x4E00xxxx`) Concurrent Read Glitch (2026-11-15)
+Live silicon tests on Cubie A7A with `rproc@4e000000` (`no-map` `shared-dma-pool`) proved that concurrent Linux + E902 DDR access suffers intermittent stale/out-of-order reads that do **not** occur in SRAM A2:
+- **E902 CSRs**: `misa = 0x40101014` (`RV32EMC`), `mvendorid = 0x000005B7`, `mhcr (0x7C1) = 0x0` (no D-cache; `mxstatus 0x7C0` and `mhint 0x7C5` trap with `mcause = 2`).
+- **SRAM A2 (`0x40030000` / host `0x00070000`)**: lockstep Linux (`O_SYNC` + `dsb sy`) + E902 passed **100,000 / 100,000** iterations (0 mismatches, 0 backwards reads).
+- **E902-only DRAM (`0x4E008000`)**: 100,000 self-write/read iterations passed (`self_err = 0`).
+- **Concurrent Linux + E902 DRAM (`0x4E008000`)**: E902 observed monotonic `req` values **go backwards** (`backwards_cnt=7`, `mismatch_cnt=16` in ~100k iterations, even across separate 4 KB pages), reproducing the ~1 Hz `ping_rpmsg` timeout.
+- **DDR code execution (`0x4E010000`)**: E902 hung after 52,737 iterations.
+- **Checks ruled out**: `CLK_R_RISCV` (`0x07010210 = 0x80000000`) and `ahbs-auto-clk` (`0x0701033c = 0x01000000`) did not fix it; `E902_CFG +0x200` is RO `0`; E902 is NSI Port 11 (`0x02021600`, bypass `IAG_MODE=0`).
+- **Conclusion**: keep E902 firmware (`0x40004000`) and shared VirtIO/SPSC rings (`rproc@54000`, 128 KB) in **System SRAM A2**; do not place them in DDR DRAM.
 
 
