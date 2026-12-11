@@ -177,9 +177,9 @@ Tick steps here as they are done. This checklist is the source; the TODO.md entr
   - [ ] 2.5 Board test: changing white-balance gains changes the image within 2 frames.
   - [ ] 2.6 `v4l2-compliance`: no failures. Logged. **Exit Phase 2.**
 - [ ] **Phase 3 — Statistics to userspace**.
-  - [ ] 3.1 uAPI statistics struct from the 0.4 layout (AE, AWB first; AF optional).
+  - [x] 3.1 uAPI statistics struct from the 0.4 layout (AE, AWB first; AF optional). Per-block layout of AE, AWB and HIST0 in the uAPI header (2026-12-10, §9.5); board test pending.
   - [ ] 3.2 Metadata capture node (`V4L2_BUF_TYPE_META_CAPTURE`), one buffer per frame from the statistics DMA.
-  - [ ] 3.3 Board test: covering the lens lowers the AE statistics; a coloured light shifts the AWB sums.
+  - [ ] 3.3 Board test: covering the lens lowers the AE statistics; a coloured light shifts the AWB sums. The bench stage `3a` (§9.5) checks that AE/AWB/HIST0 are non-zero, not stuck and follow the exposure.
   - [ ] 3.4 Board test: 30 statistics buffers/s at 1080p30, none dropped.
   - [ ] 3.5 `v4l2-compliance`: no failures. Logged. **Exit Phase 3.**
 - [x] **Phase 4 — libcamera auto exposure and white balance; Software ISP removed**.
@@ -319,7 +319,7 @@ The save buffer (`ISP_SAVE_DRAM_SIZE` = `ISP_STAT_TOTAL_SIZE` = `0x6a00`) is the
 | `0x5e80` | `0x400` | HIST1 |
 | `0x6280` | `0x780` | PLTM luminance |
 
-Save-load buffer (`0x3400`): `0x100` registers + `0x3300` (PLTM PKX `0x3000`, D3D K `0x300`) (`isp600_reg_cfg.h:55-57,92-93`). Per-window format inside each block (AE windows, AWB zones, histogram bins): **not found** in the kernel; needs `libisp.so` (`__isp_handle_awb_stat` @ `0x4c1e0`, `__isp_handle_af_stat` @ `0x4d0b4`, `isp_handle_stats` @ `0x4f2a0`) in Phase 3. Statistics config windows in the load image: AE `0x650` (8 B), AF `0x670` (12 B), AWB `0x6e0` (8 B), HIST `0x710` (32 B) (`isp600_reg_cfg.h:105-112`). Buffer pipeline: the address is set at PARA_LOAD (`LOAD_SET`), the block is filled during the frame (`SAVE_SET` at the next PARA_SAVE) and is complete one PARA_SAVE later (`READY`) (`vin-stat/vin_h3a.c:386-478`).
+Save-load buffer (`0x3400`): `0x100` registers + `0x3300` (PLTM PKX `0x3000`, D3D K `0x300`) (`isp600_reg_cfg.h:55-57,92-93`). Per-window format inside each block (AE windows, AWB zones, histogram bins): not in the kernel; read from the vendor library in Phase 3 (2026-12-10), see §9.5. Statistics config windows in the load image: AE `0x650` (8 B), AF `0x670` (12 B), AWB `0x6e0` (8 B), HIST `0x710` (32 B) (`isp600_reg_cfg.h:105-112`). Buffer pipeline: the address is set at PARA_LOAD (`LOAD_SET`), the block is filled during the frame (`SAVE_SET` at the next PARA_SAVE) and is complete one PARA_SAVE later (`READY`) (`vin-stat/vin_h3a.c:386-478`).
 
 #### 0.5 Frame routing and VIPP (P1)
 
@@ -839,8 +839,48 @@ Verified live on **Radxa Cubie A7Z v2** (`Linux 7.1.0 #46 SMP PREEMPT_RT`) with 
   - **ISP 602 Virtual Channels**: Per-channel AHB register banks (`ISP_AHB_BASE(ch) = 0x0020 + ch * 0x0030`) with independent GIC IRQs (`GIC_SPI 129` ch0, `GIC_SPI 130` ch1) and DT child-node binding (`isp_ch1: channel@1`), exposing `sun60i-isp` (`/dev/video2` params, `/dev/video3` stats) on `/dev/media0` and `sun60i-isp-ch1` (`/dev/video4` params, `/dev/video5` stats) on `/dev/media1`.
   - **VIPP & BK Virtual-Channel Demux (`sun55i_a523_csi.c`)**: In NV12 mode, `VIPP_TOP_EN` sets `VIPP_WORK_MODE_OFFLINE (BIT(4))` with `VIPP_CH_CTRL(ch) = 0x040 + ch * 0x40`, and `CSIC_DMA_MUL_CH_CFG (+0x004)` sets `MUL_CH_EN (BIT(0))` with `BK` channel bank stride `0x200` (`DMA_CH0 = +0x200`, `DMA_CH1 = +0x400`). RAW10 bypass uses `ISP[dma_id + 1]` with `ch = 0`.
   - **Async Bridge Bypass**: When `CLK_ISP == CLK_CSI == 600 MHz`, bypass `ISP_BRIDGE_EN` and clock parser/post from `CLK_ISP` (`CCU_MODE` switched only on idle `0 -> 1` refcount transition).
-- **Closed-Loop Userspace 3A (`/usr/bin/a733-isp-3a`)**: Reads 432 × `u16` hardware AE zones per frame from `sun60i-isp-stats`, drives sensor `V4L2_CID_EXPOSURE` + `V4L2_CID_ANALOGUE_GAIN` via V4L2 subdev ioctls, and queues Q8 WB gain updates to `sun60i-isp-params` (`--ch 0` or `--ch 1`).
+- **Closed-Loop Userspace 3A (`/usr/bin/a733-isp-3a`)** (rewritten 2026-12-10 for the save-area stats buffer, §9.5): Reads 432 × `u16` hardware AE zones per frame from `sun60i-isp-stats`, drives sensor `V4L2_CID_EXPOSURE` + `V4L2_CID_ANALOGUE_GAIN` via V4L2 subdev ioctls, and queues Q8 WB gain updates to `sun60i-isp-params` (`--ch 0` or `--ch 1`).
 - **Silicon Proof (`#46`)**: Concurrent **CSI-R (`/dev/video0`) + CSI-L (`/dev/video1`)** both streaming **1080p NV12 @ 48.65 FPS each (97.30 FPS combined)**, 0 drops, `rx_fe=0`, `ist=0`, exact `262`/`262` ISP IRQs, running alongside dual `/usr/bin/a733-isp-3a` loops (`120/120` stats frames each) and **3.0 TOPS NPU MobileNetV1 INT8 @ 170.0 FPS** at **13.9% total 8-core CPU**.
+
+#### 9.5 Statistics configuration, buffer layout and the test 3A loop (2026-12-10)
+
+Kernel commits on `a7a_remoteproc_camera_usb` (one step each, so that a stall can be bisected): debugfs `stats_saves` / `module_bypass1`; statistics windows fitted to the frame; `SUN60I_ISP_MOD_STAT_AE/AWB/HIST0` in the params buffer; AWB on by default; HIST0 on by default. **Board test pending** (steps below).
+
+**Why AWB + HIST0 stalled the ISP (2026-12-10, commit `0b22da626d44`).** The driver loaded the vendor default table and set only the frame size, so the statistics windows kept the table values: AE 24 × 18 windows of 80×60 (= 1920×1080, fits), HIST0 one window of 1920×1080 (fits), **AWB 32 × 24 windows of 80×60 = 2560×1440** (does not fit a 1920×1080 frame: 640 columns and 360 rows never filled), and AWB taken after PLTM (`ST_LTM`), a block the driver does not enable. Symptom: frame 1 never finished, TDM RX buffer full, `INTER_STATUS1` = `WRITE_SDRAM` (the state that writes the statistics out). The same family as the AFS stall of 2026-12-06 (a statistics block enabled without its configuration). This is the most likely cause, not yet proven: the board test with AWB alone decides.
+
+**What must be configured before a statistics block runs** (vendor library `libisp_algo.so` isp602 `bsp_isp_set_*_win()`, `bsp_isp_set_*_src()`, `__isp_set_awb_win()`, `isp_manage.c`; offsets `isp600_reg_cfg.h:105-112`; taps from the Allwinner Linux ISP guide §3.8.2). All of it is in the load image (`0x0000`-`0x0fff`), loaded every frame: no table-update bit (`ISP_AHB_*_UPDATE` is only for the LUT tables) and no special order with `PARA_READY` (the image is complete before the first `PARA_READY`, and a params buffer rebuilds the whole image).
+
+| Load offset | Field | Driver value |
+| :--- | :--- | :--- |
+| `0x13c` | bits 1:0 AE mode (1CH), 6:4 AE tap (1 = `ST_LSC`), 8 AWB tap (0 `ST_LSC`, 1 `ST_LTM`), 12 AF tap, 17:16 HIST0 tap (0 = `ST_LSC`), 21:20 HIST1 tap | AWB tap set to `ST_LSC`; others as the table (`0x00100110`) |
+| `0x650` | AE grid start: h 12:0, v 28:16 | centred |
+| `0x654` | AE window size: width 7:0, height 23:16 (grid fixed 24 × 18) | frame / grid |
+| `0x658` | AE shift 11:8 (and 19:16 for WDR) | table (4: 12-bit means) |
+| `0x65c` | AE pixels per window, 15:0 | w × h |
+| `0x6e0` | AWB grid start | centred |
+| `0x6e4` | AWB window size (grid fixed 32 × 24), max 132 × 176 (vendor) | frame / grid |
+| `0x6e8` | AWB shift 3:0, B saturation limit 27:16 | table (4, 4095) |
+| `0x6ec` | AWB R / G saturation limits 11:0, 27:16 | table (4095) |
+| `0x710` / `0x714` | HIST0 window start / size (13-bit fields) | 0 / whole frame |
+| `0x718` | HIST0 shift 3:0 | 8 (vendor: AE shift + 4 at the same tap) |
+| `0x720`-`0x728` | HIST1 (not enabled) | table |
+
+**Save-buffer layout** (also in the comment of `struct sun60i_isp_stat_buffer`, `include/uapi/linux/sun60i-isp-config.h`; vendor `__isp_handle_ae_stat()`, `__isp_handle_awb_stat()`, `isp_handle_stats()`):
+- **AE** `0x0100`: 24 × 18 windows row-major, one `u16` each, bits 11:0 = 12-bit mean of the window, raw domain after lens shading (`ST_LSC`), before gamma. The vendor library uses `value >> 4` (8-bit).
+- **AWB** `0x4080`: 32 × 24 windows row-major, 8 bytes each: `u16` R, G, B (bits 11:0, 12-bit means) and one unused `u16`. Taken after the WB gains (the vendor library divides the means by the gains of the frame; the bench reports the measured slope as `awb_tap_slope`).
+- **HIST0** `0x5a80`: 256 `u32` bins over the whole frame, same tap as AE, input shifted 4 bits more than AE (bin n = AE scale 16 n … 16 n + 15).
+- Blocks that are off are not written. A params buffer can switch AE/AWB/HIST0 with `SUN60I_ISP_MOD_STAT_*` in `module_en_update`/`module_ens` (rkisp1 does the same with its measurement blocks); queued before STREAMON it applies to frame 0.
+
+**Debug.** `<debugfs>/5900000.isp/ch<n>/stats_saves` (frames whose statistics were written) stops rising when a statistics block holds the ISP in `WRITE_SDRAM`; `ch<n>/module_bypass1` shows the enables in use (expected `0x15020080` = WB, gamma, AE, AWB, HIST0 at HEAD; `0x01020080` with `--stats ae`; bit 6 `0x40` more once a params buffer enables BLC, as a733-isp-3a does). `echo 'file sun60i_isp.c +p' > /sys/kernel/debug/dynamic_debug/control` prints `ch<n> stats: AE 80x60 windows, AWB 60x45 windows, HIST0 1920x1080` at stream start.
+
+**Test 3A loop `/usr/bin/a733-isp-3a`** (Python, board; a test tool, not the libcamera IPA): AE = AE-window mean (8-bit scale) to `--target` (default 50) via `V4L2_CID_EXPOSURE` / `V4L2_CID_ANALOGUE_GAIN` (IMX214 gain = 512 / (512 − code)), exposure first, 3-frame sensor latency; AWB = grey world on the AWB windows (windows with G < 64 or any channel ≥ 4000 skipped), R/B gains updated multiplicatively (`gain *= (G/R)^0.7`) once the last params buffer is in use; BLC −64 in the params buffer (decision 6). It does not stream video: start it, wait for `ready`, then stream the capture node.
+```sh
+a733-isp-3a --ch 0 --frames 300 &            # then: cam_check / v4l2-ctl on /dev/video0
+a733-isp-3a --ch 0 --stats ae --json ...     # AE only from frame 0 (AWB, HIST0 off)
+```
+Exit code 3: no statistics buffer for `--timeout` s (ISP stalled or the stream ended).
+
+**Bench stage `3a`** (`testing/camera_sweep.py`, matrix `isp3a`, no colour chart): a733-isp-3a (pushed from the repo) starts AE at 1/16 of the maximum exposure while `cam_check --quality` streams 150 NV12 frames. Hard FAIL only for: tool or capture failure (incl. statistics timeout), an expected block (`--isp-stats`, default `ae,awb,hist0`) all zero or stuck, AE statistics not following a ≥ 2× exposure change, AE not within ±10 % of the target for 3 frames unless it ended at a range limit (scene too dark/bright: reported as `limited`). Measurements (report.json `isp3a[].measurements`, compared with `--baseline` as information): frames to converge and overshoot; R/G, B/G of the AWB statistics and of the last frame (BT.601 inverse of the NV12 Y/U/V means; `within_tol` only means something on a neutral scene); temporal noise σ per Y/U/V = std(last − previous)/√2 at the final exposure and gain (`static_scene` false when the mean difference exceeds 1 LSB); `awb_tap_slope`; `stats_saves` and `module_bypass1`.
 
 ---
 
