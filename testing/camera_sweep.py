@@ -22,7 +22,10 @@ Stages (--stages, default all):
   compliance  v4l2-compliance on each capture node and ISP meta node, and -m on
               each camera media device; full output saved; totals parsed. Any
               failed test = FAIL; tool missing (or -m unsupported) = INCOMPLETE.
-  capture     per matrix entry: media-ctl -V commands from the matrix (any error
+  capture     per matrix entry: every writable sensor control set back to its
+              default (v4l2-compliance leaves IMX214 test_pattern at PN9 and
+              other controls changed; the resets are in sensor_ctrl_resets),
+              media-ctl -V commands from the matrix (any error
               fails the entry), then cam_check for N frames. FAIL on missing
               frames, sequence gap, duplicate/out-of-order sequence, short
               bytesused, error-flagged or constant frames, frame interval outside
@@ -45,7 +48,10 @@ Stages (--stages, default all):
               failure, an expected statistics block (--isp-stats, default
               ae,awb,hist0) all zero or stuck, AE statistics not following a 2x
               exposure change, AE not within +-ae_tol_pct of the target for 3
-              frames (unless it ended at a range limit: scene too dark/bright).
+              frames (unless it ended at a range limit: scene too dark/bright),
+              last two frames identical (test pattern or frozen input). A black
+              scene (AE at the black level at maximum exposure and gain, frames
+              live) is INCOMPLETE.
               Measurements only (scene dependent): frames to converge, overshoot,
               R/G and B/G of the AWB statistics and of the last frame (BT.601
               inverse of the Y/U/V means), temporal noise sigma per Y/U/V from the
@@ -578,7 +584,7 @@ def evaluate_3a(cfg, start, frames, summary, rc, cc, expect_blocks):
     capture failed, a statistics block that should run is all zero or stuck, the
     AE statistics do not follow a large exposure change, or AE did not converge
     without reaching a range limit. Grey-world error and noise are measurements."""
-    p, m = [], {}
+    p, inc, m = [], [], {}
     target = cfg.get("target", 50.0)
     tol = cfg.get("ae_tol_pct", 10.0) / 100.0
     if rc != 0:
@@ -622,17 +628,29 @@ def evaluate_3a(cfg, start, frames, summary, rc, cc, expect_blocks):
     m["ae_raw_mean_first_last"] = [a0, a1]
     m["awb_g_first_last"] = [first["awb"]["g"], last["awb"]["g"]]
     m["hist0_mean_bin_first_last"] = [first["hist0"]["mean_bin"], last["hist0"]["mean_bin"]]
-    if len(frames) > 2 and len({f["ae"]["raw_mean"] for f in frames}) == 1 and ae_nz:
+    q = (cc or {}).get("quality")
+    frozen = bool(q) and all(x == 0 for x in q["diff_std"])
+    live = bool(q) and q["diff_std"][0] > 0
+    if frozen:
+        p.append("the last two frames are identical: sensor test pattern or frozen input "
+                 "(v4l2-compliance leaves IMX214 test_pattern at PN9)")
+    limit = ae_limit(start, last, target, tol)
+    black = limit == "dark" and live      # live frames, AE at the black level: scene, not stats
+    if len(frames) > 2 and len({f["ae"]["raw_mean"] for f in frames}) == 1 and ae_nz and not black:
         p.append(f"AE statistics constant over {len(frames)} frames (stuck)")
     if big and ae_nz:
         sat = max(a0, a1) >= 4000
         moved = a0 > 0 and a1 > 0 and (math.log(a1 / a0) / math.log(t1 / t0) > 0.3)
-        if not moved and not sat:
+        if not moved and not sat and black:
+            inc.append(f"scene too dark at the maximum exposure and gain (black or covered lens: AE mean "
+                       f"{a0:.1f} -> {a1:.1f}): stats-follow-exposure not checked")
+        elif not moved and not sat:
             p.append(f"AE statistics do not follow the exposure (exposure x{t1 / t0:.2f}, "
                      f"AE mean {a0:.1f} -> {a1:.1f})")
-        if "awb" in expect_blocks and awb_nz and first["awb"]["g"] == last["awb"]["g"] and first["awb"]["g"]:
+        if "awb" in expect_blocks and awb_nz and first["awb"]["g"] == last["awb"]["g"] and first["awb"]["g"] \
+                and not black:
             p.append("AWB statistics unchanged after the exposure change (stuck)")
-        if ("hist0" in expect_blocks and hist_nz and first["hist0"]["mean_bin"] is not None
+        if ("hist0" in expect_blocks and hist_nz and not black and first["hist0"]["mean_bin"] is not None
                 and first["hist0"]["mean_bin"] == last["hist0"]["mean_bin"]):
             p.append("HIST0 unchanged after the exposure change (stuck)")
     elif not big:
@@ -640,7 +658,6 @@ def evaluate_3a(cfg, start, frames, summary, rc, cc, expect_blocks):
 
     # AE convergence
     conv, over = ae_convergence(frames, target, tol)
-    limit = ae_limit(start, last, target, tol)
     m["ae"] = {"target": target, "tol_pct": tol * 100, "converged_frame": conv,
                "overshoot_pct": round(over, 1) if over is not None else None,
                "final_mean8": last["ae"]["mean8"], "final_exp": last["exp"], "final_gain": last["gain"],
@@ -655,7 +672,6 @@ def evaluate_3a(cfg, start, frames, summary, rc, cc, expect_blocks):
     m["awb_stats"] = {"r_g": last["awb"].get("r_g"), "b_g": last["awb"].get("b_g"),
                       "used_windows": last["awb"].get("used"), "wb_gains": last["wb"]}
     m["awb_tap_slope"] = awb_tap_slope(frames)
-    q = (cc or {}).get("quality")
     if q:
         y, u, v = q["yuv_mean_last"]
         r, g, b = yuv_to_rgb(y, u, v)
@@ -677,7 +693,7 @@ def evaluate_3a(cfg, start, frames, summary, rc, cc, expect_blocks):
         m["awb_frame"] = None
         m["noise"] = None
         p.append("no cam_check --quality data (frame colour and noise not measured)")
-    return ("FAIL" if p else "PASS"), p, m
+    return ("FAIL" if p else "INCOMPLETE" if inc else "PASS"), p + inc, m
 
 
 def measurement_deltas(report, baseline):
@@ -698,6 +714,46 @@ def measurement_deltas(report, baseline):
         for label, old, new in pairs:
             if old != new:
                 out.append(f"{e['name']}: {label} {old} -> {new}")
+    return out
+
+
+CTRL_LINE_RX = re.compile(r"^\s*(\w+) 0x[0-9a-fA-F]+ \((\w+)\)\s*:(.*)$")
+CTRL_RESET_TYPES = ("int", "bool", "menu", "intmenu", "int64")
+
+
+def parse_ctrl_list(text):
+    """Controls of `v4l2-ctl -l`: [{name, type, min, max, default, value, flags}]."""
+    out = []
+    for ln in (text or "").splitlines():
+        m = CTRL_LINE_RX.match(ln)
+        if not m:
+            continue
+        kv = dict(re.findall(r"(\w+)=(\S+)", m.group(3)))
+        c = {"name": m.group(1), "type": m.group(2), "flags": kv.get("flags", "")}
+        for k in ("min", "max", "default", "value"):
+            if k in kv:
+                try:
+                    c[k] = int(kv[k], 0)
+                except ValueError:
+                    pass
+        out.append(c)
+    return out
+
+
+def ctrl_resets(ctrls):
+    """[(name, value, default)] of the writable controls that are not at their default.
+
+    v4l2-compliance leaves controls changed: every menu control at its last item
+    (IMX214 test_pattern = PN9, a static pattern; link_frequency) and integer
+    controls through their range (v4l2-test-controls.cpp testSimpleControls)."""
+    out = []
+    for c in ctrls:
+        if c["type"] not in CTRL_RESET_TYPES or "default" not in c or "value" not in c:
+            continue
+        if any(f in c["flags"] for f in ("read-only", "write-only", "volatile", "inactive")):
+            continue
+        if c["value"] != c["default"]:
+            out.append((c["name"], c["value"], c["default"]))
     return out
 
 
@@ -810,6 +866,7 @@ class Bench:
         self.raw_dir = raw_dir
         self.cam_check = cam_check          # path on the board
         self.tool_3a = None                  # a733-isp-3a path on the board
+        self.last_ctrl_resets = []           # sensor controls the last configure() reset
         self.defaults = matrix.get("defaults", {})
         self.dmesg_mark = None
         self.kernel_errors = []
@@ -1028,10 +1085,30 @@ class Bench:
                 cmd += f" --dump-every {self.args.dump_every}"
         return cmd
 
+    def reset_sensor_ctrls(self, subdev):
+        """Set every writable sensor control back to its default; [(name, old, default)].
+
+        Two passes: the exposure range (and default) follows vertical_blanking."""
+        changed = []
+        for _ in range(2):
+            _, txt, _ = self.t.run(f"v4l2-ctl -d {shlex.quote(subdev)} -l")
+            todo = ctrl_resets(parse_ctrl_list(txt))
+            if not todo:
+                break
+            changed += [x for x in todo if x[0] not in {c[0] for c in changed}]
+            self.t.run(f"v4l2-ctl -d {shlex.quote(subdev)} -c " + ",".join(f"{n}={d}" for n, _, d in todo))
+        return changed
+
     def configure(self, entry, cam, info):
-        """Run the entry's media-ctl commands; returns a list of problems."""
+        """Reset the sensor controls, run the entry's media-ctl commands; returns (problems, log)."""
         problems = []
         log = []
+        self.last_ctrl_resets = []
+        if info.get("sensor_subdev"):
+            self.last_ctrl_resets = self.reset_sensor_ctrls(info["sensor_subdev"])
+            if self.last_ctrl_resets:
+                log.append("sensor controls reset to default: " + ", ".join(
+                    f"{n} {v} -> {d}" for n, v, d in self.last_ctrl_resets))
         for spec in entry.get("media_ctl", []):
             argv = media_ctl_args(spec, cam, info)
             cmd = f"media-ctl -d {info['media']} " + " ".join(shlex.quote(a) for a in argv)
@@ -1106,6 +1183,7 @@ class Bench:
                        plane_mean_first=(cc or {}).get("plane_mean_first"),
                        plane_mean_last=(cc or {}).get("plane_mean_last"),
                        user_hold=(cc or {}).get("user_hold"), debugfs=dbg,
+                       sensor_ctrl_resets=self.last_ctrl_resets,
                        exit_code=rc, tdm_lines=[x["line"] for x in parse_tdm_lines(new)],
                        irq_delta={k: irq1.get(k, 0) - irq0.get(k, 0) for k in irq1})
             fps = rec["fps"]
@@ -1319,6 +1397,7 @@ class Bench:
             rec.update(camera=entry.get("camera"), isp_channel=cam.get("isp_channel"), frames=frames,
                        stats_requested=stats, expect_stats=expect)
             problems, log = self.configure(entry, cam, info)
+            rec["sensor_ctrl_resets"] = self.last_ctrl_resets
             subdev = shlex.quote(info["sensor_subdev"])
             _, ctl0, _ = self.t.run(f"v4l2-ctl -d {subdev} -C exposure -C analogue_gain")
             ctrls = parse_ctrls(ctl0)
@@ -1365,9 +1444,11 @@ class Bench:
             start, recs, summary = parse_3a_output(text3)
             meas = {}
             if rc3 is not None or recs:
-                v, p3, meas = evaluate_3a(it, start, recs, summary, rc3, cc, expect)
+                v3, p3, meas = evaluate_3a(it, start, recs, summary, rc3, cc, expect)
+                verdict = "FAIL" if problems else v3
                 problems += p3
-            elif not problems:
+            else:
+                verdict = "FAIL"
                 problems.append("no a733-isp-3a output")
             ch = cam.get("isp_channel")
             st = dbg.get("state") or {}
@@ -1376,7 +1457,7 @@ class Bench:
             self.save(f"3a-{name}.log", log + "\n--- debugfs ---\n" + json.dumps(dbg, indent=1)
                       + "\n--- new dmesg ---\n" + "\n".join(new))
             self.save(f"3a-{name}.jsonl", text3)
-            rec.update(verdict="FAIL" if problems else "PASS", problems=problems, measurements=meas,
+            rec.update(verdict=verdict, problems=problems, measurements=meas,
                        tool_exit_code=rc3, cam_check_exit_code=ccrc, restored_ctrls=ctrls,
                        frames_received=(cc or {}).get("frames_received"), debugfs=dbg)
             ae = meas.get("ae") or {}

@@ -178,6 +178,26 @@ def fake_3a_lines(n, ch=0, start_exp=199, zero=(), ae_stuck=False, dark=False, r
     return "".join(json.dumps(x) + "\n" for x in out)
 
 
+CTRL_LIST = """
+User Controls
+
+                       exposure 0x00980911 (int)    : min=1 max=3184 step=1 default=3184 value={exposure}
+                horizontal_flip 0x00980914 (bool)   : default=0 value=0 flags=modify-layout
+
+Image Source Controls
+
+              vertical_blanking 0x009e0901 (int)    : min=2 max=64455 step=2 default=1194 value={vertical_blanking}
+            horizontal_blanking 0x009e0902 (int)    : min=3448 max=3448 step=1 default=3448 value=3448 flags=read-only
+                  analogue_gain 0x009e0903 (int)    : min=0 max=448 step=1 default=0 value={analogue_gain}
+
+Image Processing Controls
+
+                 link_frequency 0x009f0901 (intmenu): min=0 max=1 default=0 value={link_frequency} (600000000 0x23c34600)
+                     pixel_rate 0x009f0902 (int64)  : min=1 max=2147483647 step=1 default=480000000 value=480000000 flags=read-only
+                   test_pattern 0x009f0903 (menu)   : min=0 max=4 default=0 value={test_pattern} (PN9)
+"""
+
+
 class FakeBoard:
     """Stands in for Target: answers the commands camera_sweep sends."""
 
@@ -222,6 +242,9 @@ class FakeBoard:
             self.media = {}
             self.fps = 30.0
         self.isp_frames = {0: 0, 1: 0}
+        # sensor controls as v4l2-compliance leaves them (last menu items, ranges walked)
+        self.ctrls = {}
+        self.ctrl_sets = []
 
     def push(self, local, remote):
         self.pushed[remote] = local
@@ -274,6 +297,19 @@ class FakeBoard:
                                  rc=c["tool_rc"])
             return 0, (f"=== CC ===\n{ccout}=== CCRC {rc} ===\n=== 3A ===\n{text}"
                        f"=== 3ARC {c['tool_rc']} ===\n=== 3AERR ===\n"), ""
+        m = re.match(r"v4l2-ctl -d (\S+) -l$", cmd)
+        if m:
+            cur = self.ctrls.setdefault(m.group(1), dict(exposure=1960, vertical_blanking=2,
+                                                          analogue_gain=0, link_frequency=1, test_pattern=4))
+            return 0, CTRL_LIST.format(**cur), ""
+        m = re.match(r"v4l2-ctl -d (\S+) -c (\S+)$", cmd)
+        if m:
+            self.ctrl_sets.append(cmd)
+            cur = self.ctrls.setdefault(m.group(1), {})
+            for kv in m.group(2).split(","):
+                k, v = kv.split("=")
+                cur[k] = int(v)
+            return 0, "", ""
         if re.match(r"v4l2-ctl -d \S+ -C exposure", cmd):
             return 0, "exposure: 3184\nanalogue_gain: 0\n", ""
         if cmd.startswith("v4l2-ctl --list-devices"):
@@ -351,6 +387,11 @@ class EndToEnd(unittest.TestCase):
         self.assertIsNotNone(m["awb_frame"]["error"])
         self.assertAlmostEqual(m["noise"]["sigma_yuv"][0], 2.1 / 2 ** 0.5, places=3)
         self.assertEqual(rep["isp3a"][0]["restored_ctrls"], {"exposure": 3184, "analogue_gain": 0})
+        # v4l2-compliance left test_pattern at PN9: reset before the first capture of each sensor
+        cap = rep["captures"][0]
+        self.assertIn(["test_pattern", 4, 0], [list(x) for x in cap["sensor_ctrl_resets"]])
+        self.assertIn(["link_frequency", 1, 0], [list(x) for x in cap["sensor_ctrl_resets"]])
+        self.assertEqual(rep["captures"][1]["sensor_ctrl_resets"], [])
         self.assertTrue(rep["not_yet"])                        # later phases listed, not counted
         self.assertTrue(os.path.exists(os.path.join(self.out, "raw", "media-ctl-media1.txt")))
         self.assertTrue(os.path.exists(os.path.join(self.out, "raw", "media1.dot")))
@@ -673,6 +714,30 @@ class Parsers(unittest.TestCase):
         self.assertEqual(run(rc=3)[0], "FAIL")
         self.assertIn("no cam_check --quality data (frame colour and noise not measured)", run(q=None)[1])
         self.assertEqual(ev(cfg, None, [], None, 1, cc, all3)[0], "FAIL")
+
+    def test_ctrl_resets(self):
+        ctrls = camera_sweep.parse_ctrl_list(CTRL_LIST.format(exposure=1960, vertical_blanking=2, analogue_gain=0,
+                                                              link_frequency=1, test_pattern=4))
+        self.assertEqual(len(ctrls), 8)
+        self.assertEqual(camera_sweep.ctrl_resets(ctrls),
+                         [("exposure", 1960, 3184), ("vertical_blanking", 2, 1194),
+                          ("link_frequency", 1, 0), ("test_pattern", 4, 0)])
+
+    def test_evaluate_3a_frozen_and_black(self):
+        cfg = {"target": 50, "ae_tol_pct": 10}
+        cc = fake_cc("v", "NV12", 150, 48.65)
+        st, fr, su = camera_sweep.parse_3a_output(fake_3a_lines(130, dark=True))
+        for f in fr:                                     # black scene: AE stays at the black level
+            f["ae"]["raw_mean"] = 12.0
+        cc["quality"] = {"yuv_mean_last": [61, 128, 128], "noise_seq": [148, 149],
+                         "diff_mean": [0, 0, 0], "diff_std": [1.6, 0.7, 0.5]}
+        v, p, m = camera_sweep.evaluate_3a(cfg, st, fr, su, 0, cc, ["ae", "awb", "hist0"])
+        self.assertEqual(v, "INCOMPLETE", p)
+        self.assertIn("scene too dark", p[0])
+        cc["quality"]["diff_std"] = [0.0, 0.0, 0.0]      # test pattern / frozen input
+        v, p, m = camera_sweep.evaluate_3a(cfg, st, fr, su, 0, cc, ["ae", "awb", "hist0"])
+        self.assertEqual(v, "FAIL")
+        self.assertTrue(any("identical" in x for x in p), p)
 
     def test_measurement_deltas(self):
         b = {"isp3a": [{"name": "x", "measurements": {"ae": {"converged_frame": 12}, "noise": {"sigma_yuv": [1.5]}}}]}
