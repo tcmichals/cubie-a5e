@@ -4,9 +4,6 @@ Send after v4 is posted, as replies to the original v3 emails (reply-all, plain 
 quoting). Replace `<v4 lore link>` with the v4 cover letter's lore URL. Sashiko (bot) reviews
 get no reply; their points are answered in each patch's "Changes in v4".
 
-`TBD` paragraphs depend on the owner's answers to Q1/Q2 in
-[V3_TO_V4_RECONCILIATION_CHECKLIST.md](V3_TO_V4_RECONCILIATION_CHECKLIST.md).
-
 ---
 
 No reply to Krzysztof's v3 1/7 comment ("Sashiko comment looks valid"): it is accepted and
