@@ -77,6 +77,23 @@ v4l2-ctl -d /dev/video0 \
 ```
 - Observe console output for steady 30 FPS / 60 FPS delivery without DMA buffer underruns.
 
+### 5. Buildroot Packages, Python 3 `mmap` Capture & GStreamer Dual-Branch Recording
+*(Merged from `CameraTesting.md`, 2026-12-11.)*
+
+Required Buildroot packages: `BR2_PACKAGE_LIBV4L=y` and `BR2_PACKAGE_V4L_UTILS=y` (`v4l2-ctl`, `media-ctl`).
+
+Because `vb2_dma_contig` capture nodes require `V4L2_MEMORY_MMAP` (a plain `read()` fails), minimal Python capture uses `VIDIOC_REQBUFS` → `VIDIOC_QUERYBUF` → `mmap.mmap()` → `VIDIOC_QBUF` → `VIDIOC_STREAMON` → `select.select()` → `VIDIOC_DQBUF`.
+
+Dual-branch GStreamer pipeline (simultaneous hardware H.264 recording + tracking `appsink` via zero-copy `tee`):
+```bash
+gst-launch-1.0 -v v4l2src device=/dev/video0 ! \
+    "video/x-raw,format=NV12,width=1920,height=1080,framerate=60/1" ! \
+    tee name=t \
+    t. ! queue ! v4l2h264enc extra-controls="controls,video_bitrate=10000000;" ! \
+         h264parse ! mp4mux ! filesink location=/mnt/sdcard/flight_recordings/flight_$(date +%Y%m%d_%H%M%S).mp4 \
+    t. ! queue ! appsink name=tracking_sink
+```
+
 ---
 
 ## 5. A733 Hardware ISP Plan (Strict)
