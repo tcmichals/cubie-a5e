@@ -207,9 +207,7 @@ banks reads 0 (MCU CCU `0x128` = 0; clock summary: `bus-riscv-msgbox` enable cou
     (`RST_BUS_MSGBOX1` / `CLK_BUS_MSGBOX1` on the sun8iw20 DSP), then requests that bank's
     interrupt. Linux only ever enables the ARM bank. Our E906 firmware is bare metal and never
     did this, so the RV bank stayed off. **[vendor: Allwinner `sunxi-hal`
-    `msgbox_amp/msgbox_amp.c`, as carried in RT-Thread; sun8iw20 (D1) copy, the T527 Tina
-    FreeRTOS source has not been obtained]** See
-    [ALLWINNER_TINA_RTOS_MSGBOX.md](ALLWINNER_TINA_RTOS_MSGBOX.md).
+    `msgbox_amp/msgbox_amp.c`, checked against the T527 Tina RTOS HAL]** See §11 below.
   - The vendor T527 DT (`allwinner-bsp` `configs/linux-5.15/sun55iw3p1.dtsi`) also gives the
     message box only the ARM bank's clock and reset (`CLK_MSGBOX0`, `RST_BUS_MSGBOX0`), and its
     `e906_rproc` node only the SRAM, core and config clocks. **[vendor]**
@@ -369,3 +367,19 @@ For our tree:
   `reg-names`, only SPI 211 (missing SPI 0, the ARM bank line where Linux receives), no
   `clock-names`/`reset-names`, and a `sun6i-a31-msgbox` fallback. It must be redone from the
   vendor dtsi before use.
+
+---
+
+## 11. Allwinner Tina RTOS: how the remote core drives the message box
+
+*(Merged from `ALLWINNER_TINA_RTOS_MSGBOX.md`, 2026-12-11.)*
+
+Checked against the T527 (`sun55iw3`) Tina RTOS HAL (`rtos-hal.git` `cc63790c369b`, `hal/source/msgbox/msgbox_amp/msgbox_amp.c`, `platform/msgbox-sun55iw3.h`, read 2026-10-17) and RT-Thread's `sunxi-hal` (`msgbox-sun8iw20.h`):
+
+- **T527 platform data (`msgbox-sun55iw3.h`)**: banks ARM `0x03003000` (0), DSP `0x07120000` (1), CPUS `0x07094000` (2), RISCV `0x07136000` (3).
+  - E906 (`CONFIG_ARCH_RISCV`): own bank `MSGBOX_RISCV`, `IRQ_MSGBOX = MAKE_IRQn(17, 0)` (T-Head CLIC line 17, `mcause` id 17, verified on silicon by `testFreeRTOS` and T527 manual Table 2-16), `RST_BUS_MCU_RV_MSG` / `CLK_BUS_MCU_RISCV_MSG`.
+  - DSP: own bank `MSGBOX_DSP`, `IRQ_MSGBOX = 3`, `RST_BUS_DSP_MSG` / `CLK_BUS_DSP_MSG`.
+  - Driver variant: `msgbox_amp` (`CONFIG_DRIVERS_MSGBOX_AMP`); `msgbox_sx` is an older IP.
+- **Clocks and resets**: `hal_msgbox_init()` on each remote core deasserts reset and enables the bus clock of **its own bank**, then requests its read IRQ. Vendor Linux only enables the ARM bank (`CLK_MSGBOX0`). Because our bare-metal E906 firmware never enabled the RV bank, Linux on 7.1 enables all four banks (`arm`, `dsp`, `cpus`, `rv`).
+- **Write (TX FIFO) interrupt**: `msgbox_amp.c` defines `MSGBOX_WR_IRQ_EN_REG` / `STA_REG` (`0x30` / `0x34`) but never uses them. Send (`msgbox_channel_send_data()`) busy-waits while the remote's `MSG_STATUS == 8` (bounded at `MAX_MSGBOX_TRY_SEND_CNT = 10,000,000`, returning `-1` if still full).
+- **Receive interrupt — drain, then clear**: `irq_msgbox_channel_handler()` drains `MSG_FIFO` while `MSG_STATUS != 0`, and only then writes `1 << (read_ch * 2)` to `RD_IRQ_STA` (matching vendor Linux and `sun6i-msgbox`). Port index `n = remote < local ? remote : remote - 1`.
