@@ -23,7 +23,6 @@ docs/
 │   ├── CUBIE_A7A_PLATFORM_GUIDE.md            <-- Radxa Cubie A7A (Allwinner A733, LPDDR5 boot0, GICv3, Dual GMAC)
 │   ├── CUBIE_A7Z_PLATFORM_GUIDE.md            <-- Radxa Cubie A7Z (Allwinner A733 Zero Form Factor, Micro-HDMI)
 │   ├── CUBIE_A7A_ETHERNET_SCHEMATIC_REFERENCE.md <-- Decoded Cubie A7A V1.10 Ethernet sheet (PHY, RJ45, clock, reset, straps)
-│   ├── CUBIE_A7A_USB_POWER_SCHEMATIC_REFERENCE.md <-- Decoded USB and power sheets (VBUS switches, hub rails, enable GPIOs)
 │   └── CUBIE_A7A_DEBUG_LOG.md                 <-- Radxa Cubie A7A Forensic Bring-Up Log & Silicon Realignment
 │
 ├── extracted_vendor/                           <-- Searchable text conversions of vendor artifacts

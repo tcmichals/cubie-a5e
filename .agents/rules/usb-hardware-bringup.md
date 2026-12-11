@@ -60,5 +60,5 @@ Any proposal, patch, or commit that violates these invariants is **automatically
 3. **Verify State Before Modifying**:
    - Before proposing code changes, cross-reference against:
      - `cubie-a5e/docs/platforms/CUBIE_A7A_DEBUG_LOG.md`
-     - `cubie-a5e/docs/reviews/GEMINI_PRO_A7A_USB_AUDIT_BUNDLE.md`
+     - `cubie-a5e/docs/platforms/ALLWINNER_A733_USB_DWC3_INTEGRATION_GUIDE.md` (the one USB guide; old audit bundle: `logs/a7a-usb-audit-bundle-20261001/`)
      - Vendor reference: `A7A_kernel/linux-a733/bsp/drivers/usb/dwc3/phy-sunxi-plat.c`
