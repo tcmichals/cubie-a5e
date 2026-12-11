@@ -75,3 +75,25 @@ Communication between the Linux ARM host and the XuanTie RISC-V co-processor use
    - The UIO interrupt unblocks the `SCHED_FIFO` thread instantly with deterministic sub-microsecond latency.
 2. **Zero-Copy Memory Access**:
    - Circular Single-Producer Single-Consumer (SPSC) ring buffers are mapped via `mmap()` on the host and direct pointers on the RISC-V core, eliminating buffer copies.
+
+---
+
+## 3. Tri-Domain Flight Stack Overview
+
+*(Merged from `Mainline_Flightstack_Bringup_Article.md`, 2026-12-11.)*
+
+```text
+ ┌────────────────────────┐       ┌────────────────────────┐       ┌────────────────────────┐
+ │     Linux OS Domain    │       │   Real-Time Co-Core    │       │     Hardware Domain    │
+ │ (ARM Cortex-A55/A76)   │       │ (XuanTie E906/E902 RV) │       │      (FPGA Fabric)     │
+ ├────────────────────────┤       ├────────────────────────┤       ├────────────────────────┤
+ │ High-level logic, ML,  │◄─────►│ Low-latency flight     │◄─────►│ Fast physical I/O,     │
+ │ camera, video, Wi-Fi   │  IPC  │ loops (iNAV/Betaflight)│  SPI  │ IMU timestamps, DSHOT  │
+ └────────────────────────┘       └────────────────────────┘       └────────────────────────┘
+```
+
+All host-side subsystems use mainline Linux interfaces with zero proprietary blobs:
+- **Camera & Video**: V4L2 Media Controller + `vb2_dma_contig` (`dma-buf` zero-copy) and stateless `cedrus` V4L2 M2M encoder ([CAMERA_V4L2_GUIDE.md](CAMERA_V4L2_GUIDE.md), [A733_VE_ENCODER_GUIDE.md](A733_VE_ENCODER_GUIDE.md)).
+- **NPU**: Mainline `etnaviv` DRM + Mesa Teflon delegate ([NPU_ACCELERATION_GUIDE.md](NPU_ACCELERATION_GUIDE.md)).
+- **Co-Processor & IPC**: `sunxi_rproc` + `sun55i-msgbox` + `trace0` / `S_UART0` ([ALLWINNER_HETEROGENEOUS_RISCV_REFERENCE.md](../platforms/ALLWINNER_HETEROGENEOUS_RISCV_REFERENCE.md)).
+- **Wi-Fi Telemetry**: Mainline `cfg80211`/`mac80211` AIC8800 driver ([WIFI_AIC8800_GUIDE.md](WIFI_AIC8800_GUIDE.md)).

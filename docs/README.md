@@ -45,7 +45,6 @@ docs/
 │
 └── articles/                                  <-- Long-Form Engineering Whitepapers & Deep Dives
     ├── README.md                              <-- 4-Part XuanTie Heterogeneous RISC-V Series
-    └── Mainline_Flightstack_Bringup_Article.md<-- Master 6-Blueprint Avionics Architecture Case Study
 ```
 
 ---
