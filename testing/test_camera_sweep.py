@@ -136,6 +136,48 @@ def fake_cc(dev, fourcc, n, fps, gap=False, constant=False):
         "dumps": [], "errors": [], "result": "pass" if ok else "fail"}
 
 
+def fake_3a_lines(n, ch=0, start_exp=199, zero=(), ae_stuck=False, dark=False, rc=0, target=50.0):
+    """a733-isp-3a --json output: AE ramps from start_exp to the target, AWB grey world settles."""
+    exp_max, gain_max = 3184, 448
+    out = [{"tool": "a733-isp-3a", "event": "start", "ch": ch, "sensor": "/dev/v4l-subdev2", "target": target,
+            "exp": start_exp, "exp_range": [1, exp_max], "gain": 0, "gain_range": [0, gain_max],
+            "wb": [256, 256, 256], "blc": -64, "stats_mask": None},
+           {"tool": "a733-isp-3a", "event": "ready"}]
+    exp, gain, wb = start_exp, 0, [256, 256, 256]
+    k = 0.0005 if dark else 0.03125                  # mean8 per exposure line
+    for i in range(n):
+        mean8 = min(255.0, exp * k * (512.0 / (512.0 - gain)))
+        if ae_stuck:
+            mean8 = 7.0
+        r_g = 1.25 * wb[0] / 256          # AWB means after the WB gains
+        b_g = 0.8 * wb[2] / 256
+        rec = {"seq": i, "err": False, "exp": exp, "gain": gain, "wb": list(wb),
+               "ae": {"mean8": round(mean8, 3), "raw_mean": round(mean8 * 16, 2), "raw_min": 1,
+                      "raw_max": 4000, "nonzero": 0 if "ae" in zero else 432},
+               "awb": {"r": 0 if "awb" in zero else int(1000 * r_g * mean8),
+                       "g": 0 if "awb" in zero else int(1000 * mean8),
+                       "b": 0 if "awb" in zero else int(1000 * b_g * mean8),
+                       "used": 0 if "awb" in zero else 700, "nonzero": 0 if "awb" in zero else 768,
+                       "r_g": None if "awb" in zero else round(r_g, 4),
+                       "b_g": None if "awb" in zero else round(b_g, 4), "wb_settled": True},
+               "hist0": {"total": 0 if "hist0" in zero else 2073600, "nonzero_bins": 0 if "hist0" in zero else 120,
+                         "mean_bin": None if "hist0" in zero else round(mean8, 3)}}
+        if not ae_stuck and i % 4 == 0 and abs(mean8 / target - 1) > 0.05:
+            tot = exp * (512.0 / (512.0 - gain)) * (target / max(mean8, 0.25)) ** 0.8
+            exp = int(max(1, min(exp_max, round(tot))))
+            g = tot / exp
+            gain = int(max(0, min(gain_max, round(512 - 512 / max(g, 1.0)))))
+            rec["ae_set"] = [exp, gain]
+        if "awb" not in zero and i % 3 == 0 and i < 12:
+            wb = [int(round(wb[0] / r_g ** 0.7)), 256, int(round(wb[2] / b_g ** 0.7))]
+            rec["wb_set"] = list(wb)
+        out.append(rec)
+    out.append({"tool": "a733-isp-3a", "event": "summary", "frames": n, "error_frames": 0,
+                "stats_timeout": rc == 3, "identical_buffers": 0, "params_applied": 4,
+                "exp": exp, "gain": gain, "wb": wb})
+    return "".join(json.dumps(x) + "\n" for x in out)
+
+
 class FakeBoard:
     """Stands in for Target: answers the commands camera_sweep sends."""
 
@@ -143,9 +185,10 @@ class FakeBoard:
     cfg = {}
 
     def __init__(self, *a, **k):
-        c = dict(board="a7z", tools=("media-ctl", "v4l2-ctl", "v4l2-compliance"), missing_sensor=None,
+        c = dict(board="a7z", tools=("media-ctl", "v4l2-ctl", "v4l2-compliance", "python3"), missing_sensor=None,
                  gap_node=None, rx_fe_ch=None, compliance_failed=0, cma_leak=0, cma_sysfs=True,
-                 isp_version=0x00602100, isp_version_dmesg=False)
+                 isp_version=0x00602100, isp_version_dmesg=False, stats_zero=(), ae_stuck=False,
+                 ae_dark=False, tool_rc=0)
         c.update(FakeBoard.cfg)
         self.c = c
         self.files = {}
@@ -188,6 +231,9 @@ class FakeBoard:
         opt = {argv[i]: argv[i + 1] for i in range(1, len(argv) - 1) if argv[i].startswith("-")}
         dev, fourcc, n = opt["-d"], opt["-f"], int(opt["-n"])
         cc = fake_cc(dev, fourcc, n, self.fps, gap=(dev == self.c["gap_node"]))
+        if "--quality" in cmd:
+            cc["quality"] = {"yuv_mean_last": [110.0, 127.0, 129.5], "noise_seq": [n - 2, n - 1],
+                             "diff_mean": [0.02, -0.01, 0.0], "diff_std": [2.1, 0.9, 0.95]}
         if fourcc == "NV12":
             self.isp_ver = self.c["isp_version"]
             ch = 0 if dev == "/dev/video0" else 1
@@ -218,6 +264,18 @@ class FakeBoard:
             if m.group(2) == "--print-dot":
                 return 0, "digraph board {}\n", ""
             return 0, "", ""
+        if "3a.ready" in cmd:
+            inner = re.search(r"echo '=== CC ==='; (.+?); echo \"=== CCRC", cmd).group(1)
+            rc, ccout, _ = self._cam_check(inner)
+            n = int(re.search(r"--frames (\d+)", cmd).group(1))
+            ch = int(re.search(r"--ch (\d+)", cmd).group(1))
+            self.last_3a_cmd = cmd
+            text = fake_3a_lines(n, ch=ch, zero=c["stats_zero"], ae_stuck=c["ae_stuck"], dark=c["ae_dark"],
+                                 rc=c["tool_rc"])
+            return 0, (f"=== CC ===\n{ccout}=== CCRC {rc} ===\n=== 3A ===\n{text}"
+                       f"=== 3ARC {c['tool_rc']} ===\n=== 3AERR ===\n"), ""
+        if re.match(r"v4l2-ctl -d \S+ -C exposure", cmd):
+            return 0, "exposure: 3184\nanalogue_gain: 0\n", ""
         if cmd.startswith("v4l2-ctl --list-devices"):
             return 0, "sun6i-csi-capture (platform:5800800.csi):\n\t/dev/video0\n\t/dev/media0\n", ""
         if cmd.startswith("dmesg | grep -iE 'ISP version"):
@@ -286,6 +344,13 @@ class EndToEnd(unittest.TestCase):
         self.assertTrue(all(x["verdict"] == "PASS" for x in rep["tdm"]))
         self.assertEqual([d["verdict"] for d in rep["dual"]], ["PASS", "PASS"])
         self.assertEqual(len(rep["leak"]), 2)
+        self.assertEqual([x["name"] for x in rep["isp3a"]], ["a7z_csi_r_3a", "a7z_csi_l_3a"])
+        self.assertTrue(all(x["verdict"] == "PASS" for x in rep["isp3a"]), rep["isp3a"])
+        m = rep["isp3a"][0]["measurements"]
+        self.assertIsNotNone(m["ae"]["converged_frame"])
+        self.assertIsNotNone(m["awb_frame"]["error"])
+        self.assertAlmostEqual(m["noise"]["sigma_yuv"][0], 2.1 / 2 ** 0.5, places=3)
+        self.assertEqual(rep["isp3a"][0]["restored_ctrls"], {"exposure": 3184, "analogue_gain": 0})
         self.assertTrue(rep["not_yet"])                        # later phases listed, not counted
         self.assertTrue(os.path.exists(os.path.join(self.out, "raw", "media-ctl-media1.txt")))
         self.assertTrue(os.path.exists(os.path.join(self.out, "raw", "media1.dot")))
@@ -293,6 +358,27 @@ class EndToEnd(unittest.TestCase):
         md = open(os.path.join(self.out, "report.md")).read()
         self.assertIn("Not covered by this run", md)
         self.assertIn("**Overall: PASS**", md)
+        self.assertIn("Statistics and 3A loop", md)
+
+    def test_3a_awb_zero_fails(self):
+        rc, rep = self.run_sweep(["--stages", "3a"], stats_zero=("awb",))
+        self.assertEqual(rep["overall"], "FAIL")
+        self.assertTrue(any("AWB statistics all zero" in p for p in rep["isp3a"][0]["problems"]))
+
+    def test_3a_ae_only_passes_without_awb(self):
+        rc, rep = self.run_sweep(["--stages", "3a", "--isp-stats", "ae"], stats_zero=("awb", "hist0"))
+        self.assertEqual(rep["overall"], "PASS", rep["isp3a"])
+        self.assertEqual(rep["isp3a"][0]["expect_stats"], ["ae"])
+
+    def test_3a_tool_timeout_fails(self):
+        rc, rep = self.run_sweep(["--stages", "3a"], tool_rc=3)
+        self.assertEqual(rep["overall"], "FAIL")
+        self.assertIn("exit code 3", rep["isp3a"][0]["problems"][0])
+
+    def test_3a_dark_scene_is_not_a_failure(self):
+        rc, rep = self.run_sweep(["--stages", "3a"], ae_dark=True)
+        self.assertEqual(rep["overall"], "PASS", rep["isp3a"])
+        self.assertEqual(rep["isp3a"][0]["measurements"]["ae"]["limited"], "dark")
 
     def test_a7a_good_run_passes(self):
         rc, rep = self.run_sweep(board="a7a")
@@ -533,7 +619,67 @@ class Parsers(unittest.TestCase):
                 self.assertIn(n, names)
         for lk in m["leak"]:
             self.assertIn(lk["entry"], names)
+        for it in m["isp3a"]:
+            self.assertIn(it["entry"], names)
+            e = next(x for x in m["captures"] if x["name"] == it["entry"])
+            self.assertEqual(e["fourcc"], "NV12", it["name"])
+            for b in it["boards"]:
+                self.assertIn(b, e["boards"])
         self.assertEqual(m["boards"]["a5e"]["status"], "blocked")
+
+    def test_3a_helpers(self):
+        start, frames, summary = camera_sweep.parse_3a_output("junk\n" + fake_3a_lines(60))
+        self.assertEqual(start["exp"], 199)
+        self.assertEqual(len(frames), 60)
+        self.assertEqual(summary["frames"], 60)
+        conv, over = camera_sweep.ae_convergence(frames, 50.0, 0.10)
+        self.assertIsNotNone(conv)
+        self.assertLess(conv, 40)
+        self.assertIsNone(camera_sweep.ae_limit(start, frames[-1], 50.0, 0.10))
+        r, g, b = camera_sweep.yuv_to_rgb(100.0, 128.0, 128.0)
+        self.assertEqual((r, g, b), (100.0, 100.0, 100.0))
+        rg, bg, err = camera_sweep.grey_world_error(120.0, 100.0, 90.0)
+        self.assertAlmostEqual(err, 0.2)
+        self.assertIsNone(camera_sweep.grey_world_error(1.0, 0.0, 1.0))
+        # the statistics are taken after the WB gains: R/G follows the R gain with slope ~1
+        self.assertAlmostEqual(camera_sweep.awb_tap_slope(frames), 1.0, delta=0.05)
+        self.assertIsNone(camera_sweep.awb_tap_slope(frames[:1]))
+
+    def test_evaluate_3a(self):
+        cfg = {"target": 50, "ae_tol_pct": 10}
+        cc = fake_cc("v", "NV12", 150, 48.65)
+        cc["quality"] = {"yuv_mean_last": [110, 128, 128], "noise_seq": [148, 149],
+                         "diff_mean": [0, 0, 0], "diff_std": [2.0, 1.0, 1.0]}
+        all3 = ["ae", "awb", "hist0"]
+        ev = camera_sweep.evaluate_3a
+
+        def run(expect=all3, rc=0, q=cc, **kw):
+            st, fr, su = camera_sweep.parse_3a_output(fake_3a_lines(130, rc=rc, **kw))
+            return ev(cfg, st, fr, su, rc, q, expect)
+
+        v, p, m = run()
+        self.assertEqual((v, p), ("PASS", []))
+        self.assertEqual(m["awb_frame"]["error"], 0.0)
+        self.assertTrue(m["awb_frame"]["within_tol"])
+        self.assertEqual(run(zero=("hist0",))[0], "FAIL")
+        self.assertEqual(run(expect=["ae", "awb"], zero=("hist0",))[0], "PASS")
+        self.assertIn("AE statistics all zero", run(zero=("ae",))[1])
+        v, p, _ = run(ae_stuck=True)
+        self.assertEqual(v, "FAIL")
+        self.assertTrue(any("stuck" in x or "did not converge" in x for x in p), p)
+        v, p, m = run(dark=True)                         # scene too dark: limited, not a failure
+        self.assertEqual(v, "PASS", p)
+        self.assertEqual(m["ae"]["limited"], "dark")
+        self.assertEqual(run(rc=3)[0], "FAIL")
+        self.assertIn("no cam_check --quality data (frame colour and noise not measured)", run(q=None)[1])
+        self.assertEqual(ev(cfg, None, [], None, 1, cc, all3)[0], "FAIL")
+
+    def test_measurement_deltas(self):
+        b = {"isp3a": [{"name": "x", "measurements": {"ae": {"converged_frame": 12}, "noise": {"sigma_yuv": [1.5]}}}]}
+        c = {"isp3a": [{"name": "x", "measurements": {"ae": {"converged_frame": 15}, "noise": {"sigma_yuv": [1.5]}}}]}
+        self.assertEqual(camera_sweep.measurement_deltas(c, b), ["x: AE frames to converge 12 -> 15"])
+        self.assertEqual(camera_sweep.parse_ctrls("exposure: 10\nanalogue_gain: 2\nfoo: 3\n"),
+                         {"exposure": 10, "analogue_gain": 2})
 
     def test_baseline(self):
         base = {"captures": [{"name": "a", "verdict": "PASS", "fps": 48.6}, {"name": "b", "verdict": "PASS"}],

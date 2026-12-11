@@ -9,7 +9,8 @@
     "Bayer order: OV5647 SGBRG10 (GB10) as captured in Milestone 19; IMX214 SRGGB10 (RG10), the imx214.c default code with no flip.",
     "ISP version: 0x00602100 read on silicon 2026-11-15 (CAMERA_V4L2_GUIDE.md section 5.4 ISP_VER_CFG row); the driver prints 'Allwinner Hardware ISP version: 0x%08x' at probe.",
     "status: 'active' entries run; 'not-yet' entries are placeholders for later phases (phase 2 sensor test patterns, phase 3 ISP per-block and statistics) and are listed in the report, never counted as PASS.",
-    "a5e: blocked by the owner 2026-12-09 (T527 camera/ISP waits for the v4 remoteproc release); the sweep reports INCOMPLETE with that reason."
+    "a5e: blocked by the owner 2026-12-09 (T527 camera/ISP waits for the v4 remoteproc release); the sweep reports INCOMPLETE with that reason.",
+    "isp3a (stage 3a): test 3A loop without a colour chart. target is the AE mean on the 8-bit scale (12-bit AE windows >> 4, raw domain after lens shading, before gamma); ae_tol_pct the convergence band; start_exp_frac the start exposure as a fraction of the maximum; awb_neutral_tol the grey-world tolerance reported for the last frame (a measurement); expect_stats the statistics blocks that must be non-zero (--isp-stats overrides). IMX214 only: a733-isp-3a uses the Sony gain model 512 / (512 - code)."
   ],
   "defaults": {
     "frames": 300,
@@ -190,9 +191,9 @@
       "note": "sun60i-isp-stats (V4L2_META_FMT_SUN60I_ISP_STAT) frame_id continuity over 300 frames; AE zone mean vs measured Y mean"
     },
     {
-      "name": "isp_ae_convergence",
+      "name": "isp_ae_from_max_exposure",
       "boards": ["a7a", "a7z"], "camera": "csi_r", "status": "not-yet", "phase": 3,
-      "note": "AE from min and max exposure on both channels: frames to +-10 %, overshoot, final error. AWB stays out until an AWB algorithm exists (owner decision)"
+      "note": "AE from the maximum exposure (the 3a stage starts from start_exp_frac of the maximum); OV5647 needs its own gain model in a733-isp-3a"
     }
   ],
   "dual": [
@@ -208,6 +209,24 @@
       "boards": ["a7z"], "status": "active", "phase": 1,
       "entries": ["a7z_csi_r_raw10_1080p", "a7z_csi_l_raw10_1080p"],
       "frames": 300
+    }
+  ],
+  "isp3a": [
+    {
+      "name": "a7z_csi_r_3a", "entry": "a7z_csi_r_isp_nv12_1080p", "boards": ["a7z"], "status": "active",
+      "frames": 150, "target": 50, "ae_tol_pct": 10, "start_exp_frac": 0.0625, "awb_neutral_tol": 0.10,
+      "expect_stats": "ae,awb,hist0",
+      "note": "a733-isp-3a on ISP ch0 + cam_check --quality: stats sanity, AE convergence from 1/16 of the maximum exposure, grey-world R/G B/G, temporal noise"
+    },
+    {
+      "name": "a7z_csi_l_3a", "entry": "a7z_csi_l_isp_nv12_1080p", "boards": ["a7z"], "status": "active",
+      "frames": 150, "target": 50, "ae_tol_pct": 10, "start_exp_frac": 0.0625, "awb_neutral_tol": 0.10,
+      "expect_stats": "ae,awb,hist0",
+      "note": "same on ISP ch1 (second IMX214)"
+    },
+    {
+      "name": "a7a_ov5647_3a", "entry": "a7a_ov5647_isp_nv12_1080p", "boards": ["a7a"], "status": "not-yet", "phase": 3,
+      "note": "OV5647 needs its own analogue gain model in a733-isp-3a (the tool uses the Sony 512 / (512 - code))"
     }
   ],
   "leak": [

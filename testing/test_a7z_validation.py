@@ -181,9 +181,9 @@ def test_dual_tdm_isp(r):
 
 def test_dual_3a(r):
     cmd = r"""
-    /usr/bin/a733-isp-3a --ch 0 --target 120 --frames 30 >/tmp/val_3a0.log 2>&1 &
+    /usr/bin/a733-isp-3a --ch 0 --frames 30 >/tmp/val_3a0.log 2>&1 &
     P3A0=$!
-    /usr/bin/a733-isp-3a --ch 1 --target 120 --frames 30 >/tmp/val_3a1.log 2>&1 &
+    /usr/bin/a733-isp-3a --ch 1 --frames 30 >/tmp/val_3a1.log 2>&1 &
     P3A1=$!
     sleep 0.8
     v4l2-ctl -d /dev/video0 --stream-mmap=4 --stream-count=60 >/dev/null 2>&1 &
@@ -198,7 +198,8 @@ def test_dual_3a(r):
     echo "L1=$(tail -n 1 /tmp/val_3a1.log)"
     """
     rc, out, err = r.run(cmd, timeout=20)
-    ok = "R0=0 R1=0" in out and "ae_mean=" in out
+    # the last log line is the summary: 30 stats buffers, no timeout
+    ok = "R0=0 R1=0" in out and out.count("'frames': 30") == 2 and "'stats_timeout': True" not in out
     lines = [l for l in out.splitlines() if l.startswith(("L0=", "L1="))]
     return ok, " | ".join(lines) if lines else f"{out} {err}"
 

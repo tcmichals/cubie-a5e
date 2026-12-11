@@ -38,6 +38,20 @@ Stages (--stages, default all):
               each cycle must deliver its frames; CMA the drivers hold before/after
               from /sys/kernel/mm/cma/*/available_pages (CONFIG_CMA_SYSFS). Without
               it the stage is INCOMPLETE: CmaFree also counts movable pages.
+  3a          per matrix 'isp3a' item (no colour chart): a733-isp-3a (pushed from
+              the repo) runs the test AE + grey-world AWB loop on the ISP channel,
+              starting from start_exp_frac of the maximum exposure, while
+              cam_check --quality streams the NV12 node. Hard FAIL: tool or capture
+              failure, an expected statistics block (--isp-stats, default
+              ae,awb,hist0) all zero or stuck, AE statistics not following a 2x
+              exposure change, AE not within +-ae_tol_pct of the target for 3
+              frames (unless it ended at a range limit: scene too dark/bright).
+              Measurements only (scene dependent): frames to converge, overshoot,
+              R/G and B/G of the AWB statistics and of the last frame (BT.601
+              inverse of the Y/U/V means), temporal noise sigma per Y/U/V from the
+              last two frames at the final gain, the AWB tap slope (how the AWB
+              R/G follows a WB gain change: ~1 after the gains). The sensor
+              exposure and gain are restored afterwards.
 
 After every capture the new kernel log lines are scanned for CSI/MIPI/ISP/TDM
 errors and kernel warnings; any such line fails the run. The debugfs counters
@@ -52,8 +66,8 @@ not run or could not be measured: missing hardware, missing tool, missing TDM
 line, blocked board). A missing check is never a PASS.
 
 Not covered yet (later phases, listed as NOT-YET in the report): sensor test
-patterns with bit-exact compare (phase 2), ISP per-block function and
-statistics, AE convergence (phase 3), DMA-BUF zero-copy proof (phase 4),
+patterns with bit-exact compare (phase 2), ISP per-block function checks
+(phase 3; statistics and AE are the 3a stage), DMA-BUF zero-copy proof (phase 4),
 encoder PSNR/SSIM (phase 5), soak and stress (phase 6). cam_check checks frame
 delivery and that frames are not constant; it does not judge image content,
 colour or quality.
@@ -74,11 +88,13 @@ Examples:
   testing/camera_sweep.py --host 192.168.1.12 --save-baseline testing/baselines/camera-a7z.json
   testing/camera_sweep.py --host 192.168.1.12 --baseline testing/baselines/camera-a7z.json
   testing/camera_sweep.py --host 192.168.1.12 --dry-run
+  testing/camera_sweep.py --host 192.168.1.11 --stages 3a --only csi_r --isp-stats ae   # AE only from frame 0
 """
 
 import argparse
 import datetime
 import json
+import math
 import os
 import re
 import shlex
@@ -93,9 +109,11 @@ from npu_sweep import SerialTarget, Target, lines_after  # noqa: E402,F401  (sha
 
 DEFAULT_MATRIX = os.path.join(HERE, "camera_matrix.json")
 CAM_CHECK_SRC = os.path.join(REPO, "project-cubie-a5e", "board", "radxa", "cubie_a7a", "src", "cam_check.c")
+ISP_3A_SRC = os.path.join(REPO, "project-cubie-a5e", "board", "radxa", "cubie_a7a", "rootfs-overlay", "usr", "bin",
+                          "a733-isp-3a")
 DEFAULT_CROSS_CC = os.path.join(os.path.dirname(REPO), "bld.a7a", "host", "bin", "aarch64-buildroot-linux-gnu-gcc")
 REMOTE_DIR = "/tmp/camera-sweep"
-ALL_STAGES = ["preflight", "compliance", "capture", "tdm", "dual", "leak"]
+ALL_STAGES = ["preflight", "compliance", "capture", "tdm", "dual", "leak", "3a"]
 DEFAULT_STAGES = list(ALL_STAGES)
 
 # Kernel log lines that mean the camera path or the kernel misbehaved. The
@@ -119,7 +137,7 @@ DEBUGFS_CMD = ("mountpoint -q /sys/kernel/debug || mount -t debugfs debugfs /sys
                "cd /sys/kernel/debug 2>/dev/null && for d in *.csi *.isp; do "
                "[ -d \"$d\" ] && grep -r . \"$d\" 2>/dev/null; done; true")
 # Values that are not event counters (reset at stream start or constant): kept as read after the run.
-DEBUGFS_STATE_RX = re.compile(r"/(isp_version|frame_sequence|tdm_rx_frames|tx_frames)$")
+DEBUGFS_STATE_RX = re.compile(r"/(isp_version|frame_sequence|tdm_rx_frames|tx_frames|stats_saves|module_bypass1)$")
 # Counted but not a hardware error: frames the DMA wrote over a buffer because none was queued.
 DEBUGFS_INFO_RX = re.compile(r"/frames_no_buffer$")
 COMPLIANCE_TOTAL_RX = re.compile(
@@ -378,14 +396,15 @@ def debugfs_problems(dbg, cc):
     return p
 
 
-def isp_version_from_runs(captures, duals):
+def isp_version_from_runs(captures, duals, isp3a=None):
     """(ISP streamed?, isp_version from the debugfs after an ISP capture or None).
 
     An ISP capture is an entry with expect_tdm (NV12 through TDM200 and the ISP)
-    that ran (verdict PASS or FAIL, debugfs read)."""
+    that ran (verdict PASS or FAIL, debugfs read), or a 3a run (NV12)."""
     runs = [c for c in captures or [] if c.get("expect_tdm") and c.get("verdict") in ("PASS", "FAIL")]
     runs += [s for d in duals or [] if d.get("verdict") in ("PASS", "FAIL")
              for s in d.get("streams", []) if s.get("expect_tdm")]
+    runs += [x for x in isp3a or [] if x.get("verdict") in ("PASS", "FAIL")]
     streamed, value = False, None
     for r in runs:
         st = (r.get("debugfs") or {}).get("state") or {}
@@ -458,6 +477,235 @@ def parse_cma_free_kb(meminfo):
     return int(m.group(1)) if m else None
 
 
+# ---------------------------------------------------------------------------
+# Stage 3a: statistics and a test 3A loop (a733-isp-3a), no colour chart
+# ---------------------------------------------------------------------------
+
+def parse_3a_output(text):
+    """(start event, per-frame records, summary) from `a733-isp-3a --json` output."""
+    start, frames, summary = None, [], None
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        ev = obj.get("event")
+        if ev == "start":
+            start = obj
+        elif ev == "summary":
+            summary = obj
+        elif "seq" in obj and "ae" in obj:
+            frames.append(obj)
+    return start, frames, summary
+
+
+def yuv_to_rgb(y, u, v):
+    """BT.601 full range (the ISP output, sun60i_isp_set_fmt) Y'CbCr means -> R'G'B' means."""
+    return (y + 1.402 * (v - 128.0),
+            y - 0.344136 * (u - 128.0) - 0.714136 * (v - 128.0),
+            y + 1.772 * (u - 128.0))
+
+
+def grey_world_error(r, g, b):
+    """(R/G, B/G, max deviation from 1) of channel means; None without green."""
+    if not g or g <= 0:
+        return None
+    rg, bg = r / g, b / g
+    return rg, bg, max(abs(rg - 1.0), abs(bg - 1.0))
+
+
+def ae_convergence(frames, target, tol, hold=3):
+    """Index of the first statistics frame (0 = first after start) from which the AE mean
+    (8-bit scale) stays within target +-tol for `hold` frames (or to the end), or None;
+    plus the largest overshoot after it, in percent of the target."""
+    lo, hi = target * (1 - tol), target * (1 + tol)
+    vals = [f["ae"]["mean8"] for f in frames]
+    for i in range(len(vals)):
+        win = vals[i:i + hold]
+        if win and all(lo <= v <= hi for v in win):
+            over = max(abs(v - target) for v in vals[i:]) / target * 100.0
+            return i, over
+    return None, None
+
+
+def ae_limit(start, last, target, tol):
+    """'dark' / 'bright' when AE ended at its range limit short of the target, else None."""
+    if not start or not last:
+        return None
+    emin, emax = start.get("exp_range", [None, None])
+    gmin, gmax = start.get("gain_range", [None, None])
+    m = last["ae"]["mean8"]
+    if m < target * (1 - tol) and last["exp"] >= emax and last["gain"] >= gmax:
+        return "dark"
+    if m > target * (1 + tol) and last["exp"] <= emin + 1 and last["gain"] <= gmin:
+        return "bright"
+    return None
+
+
+def awb_tap_slope(frames):
+    """How the AWB R/G of the statistics follows a WB R gain change: d log(R/G) / d log(gain).
+    About 1: the AWB means are taken after the WB gains; about 0: before. Median over the
+    gain changes, None without one."""
+    slopes = []
+    for i, f in enumerate(frames):
+        new = f.get("wb_set")
+        if not new:
+            continue
+        old = f["wb"]
+        if not old[0] or abs(math.log(new[0] / old[0])) < 0.02:
+            continue
+        before = next((x for x in reversed(frames[:i + 1]) if x["wb"] == old and x["awb"].get("wb_settled")
+                       and x["awb"].get("r_g")), None)
+        after = next((x for x in frames[i + 1:] if x["wb"] == new and x["awb"].get("wb_settled")
+                      and x["awb"].get("r_g")), None)
+        if before and after:
+            slopes.append(math.log(after["awb"]["r_g"] / before["awb"]["r_g"]) / math.log(new[0] / old[0]))
+    if not slopes:
+        return None
+    slopes.sort()
+    return round(slopes[len(slopes) // 2], 3)
+
+
+def evaluate_3a(cfg, start, frames, summary, rc, cc, expect_blocks):
+    """(verdict, problems, measurements) of one 3A run.
+
+    Hard failures only for what scene content cannot explain: the tool or the
+    capture failed, a statistics block that should run is all zero or stuck, the
+    AE statistics do not follow a large exposure change, or AE did not converge
+    without reaching a range limit. Grey-world error and noise are measurements."""
+    p, m = [], {}
+    target = cfg.get("target", 50.0)
+    tol = cfg.get("ae_tol_pct", 10.0) / 100.0
+    if rc != 0:
+        p.append(f"a733-isp-3a exit code {rc}" + (" (no statistics buffer for the timeout: ISP stalled or "
+                                                    "the stream ended early)" if rc == 3 else ""))
+    if not frames:
+        p.append("no statistics frames from a733-isp-3a")
+        return "FAIL", p, m
+    summary = summary or {}
+    last = frames[-1]
+    first = frames[0]
+    m["stats_frames"] = len(frames)
+    m["stats_error_frames"] = summary.get("error_frames", sum(1 for f in frames if f.get("err")))
+    seqs = [f["seq"] for f in frames]
+    m["stats_seq_gaps"] = sum(1 for a, b in zip(seqs, seqs[1:]) if b != a + 1)
+    if m["stats_error_frames"] == len(frames):
+        p.append("every statistics buffer flagged V4L2_BUF_FLAG_ERROR")
+
+    # stats sanity: non-zero, not stuck, follow the exposure
+    ae_nz = sum(1 for f in frames if f["ae"]["nonzero"])
+    awb_nz = sum(1 for f in frames if f["awb"]["nonzero"])
+    hist_nz = sum(1 for f in frames if f["hist0"]["total"])
+    m["nonzero_frames"] = {"ae": ae_nz, "awb": awb_nz, "hist0": hist_nz}
+    if "ae" in expect_blocks and not ae_nz:
+        p.append("AE statistics all zero")
+    if "awb" in expect_blocks and not awb_nz:
+        p.append("AWB statistics all zero")
+    if "hist0" in expect_blocks and not hist_nz:
+        p.append("HIST0 statistics all zero")
+    if len(frames) > 2 and summary.get("identical_buffers", 0) >= len(frames) - 1:
+        p.append("statistics buffers identical in every frame (stuck)")
+
+    def total(f):
+        g = f["gain"]
+        return f["exp"] * (512.0 / (512.0 - g)) if g < 512 else float(f["exp"])
+
+    t0, t1 = total(first), total(last)
+    m["exposure_ratio"] = round(t1 / t0, 3) if t0 else None
+    big = t0 and (t1 / t0 >= 2.0 or t1 / t0 <= 0.5)
+    a0, a1 = first["ae"]["raw_mean"], last["ae"]["raw_mean"]
+    m["ae_raw_mean_first_last"] = [a0, a1]
+    m["awb_g_first_last"] = [first["awb"]["g"], last["awb"]["g"]]
+    m["hist0_mean_bin_first_last"] = [first["hist0"]["mean_bin"], last["hist0"]["mean_bin"]]
+    if len(frames) > 2 and len({f["ae"]["raw_mean"] for f in frames}) == 1 and ae_nz:
+        p.append(f"AE statistics constant over {len(frames)} frames (stuck)")
+    if big and ae_nz:
+        sat = max(a0, a1) >= 4000
+        moved = a0 > 0 and a1 > 0 and (math.log(a1 / a0) / math.log(t1 / t0) > 0.3)
+        if not moved and not sat:
+            p.append(f"AE statistics do not follow the exposure (exposure x{t1 / t0:.2f}, "
+                     f"AE mean {a0:.1f} -> {a1:.1f})")
+        if "awb" in expect_blocks and awb_nz and first["awb"]["g"] == last["awb"]["g"] and first["awb"]["g"]:
+            p.append("AWB statistics unchanged after the exposure change (stuck)")
+        if ("hist0" in expect_blocks and hist_nz and first["hist0"]["mean_bin"] is not None
+                and first["hist0"]["mean_bin"] == last["hist0"]["mean_bin"]):
+            p.append("HIST0 unchanged after the exposure change (stuck)")
+    elif not big:
+        m["exposure_note"] = "exposure changed less than 2x: stats-follow-exposure check not run"
+
+    # AE convergence
+    conv, over = ae_convergence(frames, target, tol)
+    limit = ae_limit(start, last, target, tol)
+    m["ae"] = {"target": target, "tol_pct": tol * 100, "converged_frame": conv,
+               "overshoot_pct": round(over, 1) if over is not None else None,
+               "final_mean8": last["ae"]["mean8"], "final_exp": last["exp"], "final_gain": last["gain"],
+               "start_exp": first["exp"], "start_gain": first["gain"], "limited": limit}
+    if conv is None and limit is None and len(frames) >= 30:
+        p.append(f"AE did not converge to {target} +-{tol * 100:.0f} % in {len(frames)} frames "
+                 f"(final {last['ae']['mean8']:.1f}, exp {last['exp']}, gain {last['gain']})")
+    elif conv is None and limit is None:
+        m["ae"]["note"] = f"only {len(frames)} frames: convergence not judged (needs 30)"
+
+    # AWB: grey world on the statistics and on the frame
+    m["awb_stats"] = {"r_g": last["awb"].get("r_g"), "b_g": last["awb"].get("b_g"),
+                      "used_windows": last["awb"].get("used"), "wb_gains": last["wb"]}
+    m["awb_tap_slope"] = awb_tap_slope(frames)
+    q = (cc or {}).get("quality")
+    if q:
+        y, u, v = q["yuv_mean_last"]
+        r, g, b = yuv_to_rgb(y, u, v)
+        ge = grey_world_error(r, g, b)
+        ntol = cfg.get("awb_neutral_tol", 0.10)
+        m["awb_frame"] = {"yuv_mean": [round(x, 2) for x in (y, u, v)],
+                          "rgb_mean": [round(x, 2) for x in (r, g, b)],
+                          "r_g": round(ge[0], 4) if ge else None, "b_g": round(ge[1], 4) if ge else None,
+                          "error": round(ge[2], 4) if ge else None, "tolerance": ntol,
+                          "within_tol": bool(ge and ge[2] <= ntol),
+                          "note": "measurement: holds only for a neutral (grey) scene"}
+        ds = q["diff_std"]
+        m["noise"] = {"diff_std_yuv": ds, "sigma_yuv": [round(x / math.sqrt(2), 3) for x in ds],
+                      "diff_mean_yuv": q["diff_mean"], "seq": q.get("noise_seq"),
+                      "static_scene": all(abs(x) < 1.0 for x in q["diff_mean"]),
+                      "exp": last["exp"], "gain": last["gain"],
+                      "again_x": round(512.0 / (512.0 - last["gain"]), 3) if last["gain"] < 512 else None}
+    else:
+        m["awb_frame"] = None
+        m["noise"] = None
+        p.append("no cam_check --quality data (frame colour and noise not measured)")
+    return ("FAIL" if p else "PASS"), p, m
+
+
+def measurement_deltas(report, baseline):
+    """Informational changes of the 3a measurements against a baseline (not regressions)."""
+    out = []
+    base = {e["name"]: e for e in baseline.get("isp3a", [])}
+    for e in report.get("isp3a", []):
+        b = base.get(e["name"])
+        if not b:
+            continue
+        cm, bm = e.get("measurements") or {}, b.get("measurements") or {}
+        pairs = [("AE frames to converge", (bm.get("ae") or {}).get("converged_frame"),
+                  (cm.get("ae") or {}).get("converged_frame")),
+                 ("frame grey-world error", (bm.get("awb_frame") or {}).get("error"),
+                  (cm.get("awb_frame") or {}).get("error")),
+                 ("noise sigma Y", ((bm.get("noise") or {}).get("sigma_yuv") or [None])[0],
+                  ((cm.get("noise") or {}).get("sigma_yuv") or [None])[0])]
+        for label, old, new in pairs:
+            if old != new:
+                out.append(f"{e['name']}: {label} {old} -> {new}")
+    return out
+
+
+def parse_ctrls(text):
+    """{'exposure': n, 'analogue_gain': n} from `v4l2-ctl -C exposure -C analogue_gain`."""
+    return {k: int(v) for k, v in re.findall(r"^(exposure|analogue_gain): (-?\d+)", text or "", re.MULTILINE)}
+
+
 def parse_interrupts(text, rx=r"isp|tdm|csi"):
     """{irq description: total count} for /proc/interrupts lines matching rx."""
     out = {}
@@ -505,7 +753,7 @@ def compare_baseline(report, baseline, fps_slack_pct):
                 reg.append(f"{section} {e[key]}: in the baseline but missing from this run")
 
     for section, stage in (("captures", "capture"), ("dual", "dual"), ("compliance", "compliance"),
-                           ("tdm", "tdm"), ("leak", "leak")):
+                           ("tdm", "tdm"), ("leak", "leak"), ("isp3a", "3a")):
         missing(section, stage)
 
     base = {e["name"]: e for e in baseline.get("captures", [])}
@@ -519,7 +767,7 @@ def compare_baseline(report, baseline, fps_slack_pct):
         bf, cf = b.get("fps"), c.get("fps")
         if bf and cf and cf < bf * (1 - fps_slack_pct / 100.0):
             reg.append(f"capture {c['name']}: fps {bf:.3f} -> {cf:.3f}")
-    for section in ("dual", "tdm", "leak"):
+    for section in ("dual", "tdm", "leak", "isp3a"):
         base = {e["name"]: e for e in baseline.get(section, [])}
         for c in report.get(section, []):
             b = base.get(c["name"])
@@ -561,6 +809,7 @@ class Bench:
         self.args = args
         self.raw_dir = raw_dir
         self.cam_check = cam_check          # path on the board
+        self.tool_3a = None                  # a733-isp-3a path on the board
         self.defaults = matrix.get("defaults", {})
         self.dmesg_mark = None
         self.kernel_errors = []
@@ -631,7 +880,7 @@ class Bench:
             res["ok"] = True
             return res
 
-        _, tools, _ = t.run("for x in media-ctl v4l2-ctl v4l2-compliance; do "
+        _, tools, _ = t.run("for x in media-ctl v4l2-ctl v4l2-compliance python3; do "
                             "command -v $x >/dev/null 2>&1 && echo $x; done")
         tools = set(tools.split())
         res["tools"] = sorted(tools)
@@ -703,12 +952,12 @@ class Bench:
         return res
 
     @staticmethod
-    def finish_isp_version(pf, captures, duals):
+    def finish_isp_version(pf, captures, duals, isp3a=None):
         """The deferred ISP version check, once an ISP capture ran: a hard check."""
         want = pf.pop("isp_version_deferred", None)
         if not want:
             return
-        streamed, value = isp_version_from_runs(captures, duals)
+        streamed, value = isp_version_from_runs(captures, duals, isp3a)
         c = pf["checks"]
         if not streamed:
             c["isp_version"] = {"ok": False, "required": False,
@@ -765,12 +1014,14 @@ class Bench:
         return (pf.get("graphs", {}).get(media) or {}).get("bus_info") or media
 
     # capture ----------------------------------------------------------------
-    def cam_check_cmd(self, info, entry, frames, dump=None):
+    def cam_check_cmd(self, info, entry, frames, dump=None, quality=False):
         b = entry.get("buffers", self.d("buffers") or 4)
         tmo = entry.get("timeout_ms", self.d("timeout_ms") or 2000)
         skip = entry.get("skip_intervals", self.d("skip_intervals") or 0)
         cmd = (f"{shlex.quote(self.cam_check)} -d {info['video']} -f {shlex.quote(entry['fourcc'])} "
                f"-w {entry['width']} -h {entry['height']} -n {frames} -b {b} -t {tmo} --skip {skip}")
+        if quality:
+            cmd += " --quality"
         if dump:
             cmd += f" -o {shlex.quote(dump)}"
             if self.args.dump_every:
@@ -1033,6 +1284,111 @@ class Bench:
         return out
 
 
+    # 3a ---------------------------------------------------------------------
+    def isp3a(self, items, by_name, pf):
+        """Statistics sanity, AE convergence, grey-world error and temporal noise per item.
+
+        a733-isp-3a runs on the board (pushed from the repo) on the ISP channel of the
+        capture entry; once its queues stream, cam_check --quality streams the capture
+        node. The sensor exposure and gain are restored afterwards."""
+        out = []
+        for it in items:
+            name = it["name"]
+            entry = by_name.get(it["entry"])
+            rec = {"name": name, "entry": it["entry"]}
+            if entry is None:
+                rec.update(verdict="INCOMPLETE", problems=["entry not in the matrix"])
+                out.append(rec)
+                continue
+            cam, info, why = self.entry_setup(entry, pf)
+            if not why and "python3" not in pf.get("tools", []):
+                why = "python3 not on the board (a733-isp-3a)"
+            if not why and not self.tool_3a:
+                why = "a733-isp-3a not available on the board"
+            if not why and not info.get("sensor_subdev"):
+                why = "sensor subdev node not resolved"
+            if why:
+                rec.update(verdict="INCOMPLETE", problems=[why])
+                out.append(rec)
+                print(f"  {name:36s} INCOMPLETE {why}")
+                continue
+            frames = self.args.frames_3a or it.get("frames", 150)
+            tool_frames = max(10, frames - 20)
+            stats = self.args.isp_stats
+            expect = [x for x in (stats or it.get("expect_stats", "ae,awb,hist0")).split(",") if x]
+            rec.update(camera=entry.get("camera"), isp_channel=cam.get("isp_channel"), frames=frames,
+                       stats_requested=stats, expect_stats=expect)
+            problems, log = self.configure(entry, cam, info)
+            subdev = shlex.quote(info["sensor_subdev"])
+            _, ctl0, _ = self.t.run(f"v4l2-ctl -d {subdev} -C exposure -C analogue_gain")
+            ctrls = parse_ctrls(ctl0)
+            dbg0 = self.debugfs_snapshot()
+            rc3, cc, ccrc = None, None, None
+            text3 = ""
+            if not problems:
+                R = REMOTE_DIR
+                tool = (f"python3 {shlex.quote(self.tool_3a)} --ch {cam.get('isp_channel', 0)} --json "
+                        f"--frames {tool_frames} --ready-file {R}/3a.ready --target {it.get('target', 50)} "
+                        f"--start-exp-frac {it.get('start_exp_frac', 0.0625)} --start-gain 0")
+                if stats:
+                    tool += f" --stats {shlex.quote(stats)}"
+                cmd = (f"rm -f {R}/3a.ready {R}/3a.json {R}/3a.err {R}/3a.rc; "
+                       f"( {tool} > {R}/3a.json 2> {R}/3a.err; echo $? > {R}/3a.rc ) & "
+                       f"i=0; while [ ! -e {R}/3a.ready ] && [ ! -e {R}/3a.rc ] && [ $i -lt 15 ]; do "
+                       f"sleep 1; i=$((i+1)); done; "
+                       f"if [ -e {R}/3a.ready ]; then echo '=== CC ==='; "
+                       f"{self.cam_check_cmd(info, entry, frames, quality=True)}; echo \"=== CCRC $? ===\"; "
+                       f"else echo '=== NOREADY ==='; fi; wait; "
+                       f"echo '=== 3A ==='; cat {R}/3a.json; echo \"=== 3ARC $(cat {R}/3a.rc 2>/dev/null) ===\"; "
+                       f"echo '=== 3AERR ==='; tail -n 30 {R}/3a.err")
+                rc, so, se = self.t.run(cmd, timeout=max(90, int(frames * 0.2) + 60))
+                log += f"\n$ {cmd}\nrc={rc}\n--- stdout ---\n{so}\n--- stderr ---\n{se}"
+                if "=== NOREADY ===" in so:
+                    problems.append("a733-isp-3a did not get ready (see the 3AERR part of the log)")
+                cc_part = so.split("=== CC ===", 1)[1].split("=== CCRC", 1)[0] if "=== CC ===" in so else ""
+                cc = parse_cam_check(cc_part)
+                m = re.search(r"=== CCRC (\d+) ===", so)
+                ccrc = int(m.group(1)) if m else None
+                text3 = so.split("=== 3A ===", 1)[1].split("=== 3ARC", 1)[0] if "=== 3A ===" in so else ""
+                m = re.search(r"=== 3ARC (\d+) ===", so)
+                rc3 = int(m.group(1)) if m else None
+                if "=== CC ===" in so:
+                    _, p2 = evaluate_capture(entry, cc, ccrc, self.defaults, check_fps=False)
+                    problems += [f"capture: {x}" for x in p2]
+            if ctrls:
+                self.t.run(f"v4l2-ctl -d {subdev} -c " + ",".join(f"{k}={v}" for k, v in ctrls.items()))
+            dbg = debugfs_delta(dbg0, self.debugfs_snapshot())
+            problems += debugfs_problems(dbg, cc)
+            new, errs = self.check_dmesg(f"3a {name}")
+            if errs:
+                problems.append(f"kernel: {errs[0]}")
+            start, recs, summary = parse_3a_output(text3)
+            meas = {}
+            if rc3 is not None or recs:
+                v, p3, meas = evaluate_3a(it, start, recs, summary, rc3, cc, expect)
+                problems += p3
+            elif not problems:
+                problems.append("no a733-isp-3a output")
+            ch = cam.get("isp_channel")
+            st = dbg.get("state") or {}
+            meas["debugfs"] = {k.rsplit("/", 1)[-1]: v for k, v in st.items()
+                               if k.endswith((f"/ch{ch}/stats_saves", f"/ch{ch}/module_bypass1"))}
+            self.save(f"3a-{name}.log", log + "\n--- debugfs ---\n" + json.dumps(dbg, indent=1)
+                      + "\n--- new dmesg ---\n" + "\n".join(new))
+            self.save(f"3a-{name}.jsonl", text3)
+            rec.update(verdict="FAIL" if problems else "PASS", problems=problems, measurements=meas,
+                       tool_exit_code=rc3, cam_check_exit_code=ccrc, restored_ctrls=ctrls,
+                       frames_received=(cc or {}).get("frames_received"), debugfs=dbg)
+            ae = meas.get("ae") or {}
+            awbf = meas.get("awb_frame") or {}
+            nz = meas.get("noise") or {}
+            print(f"  {name:36s} {rec['verdict']:5s} AE conv {ae.get('converged_frame')} "
+                  f"(final {ae.get('final_mean8')}, limit {ae.get('limited')}) grey-world err {awbf.get('error')} "
+                  f"noise Y {(nz.get('sigma_yuv') or [None])[0]} {'; '.join(problems)}")
+            out.append(rec)
+        return out
+
+
 # ---------------------------------------------------------------------------
 # Report
 # ---------------------------------------------------------------------------
@@ -1044,7 +1400,7 @@ def incomplete_reasons(report):
     if pf.get("blocked"):
         r.append(f"board {pf.get('board')}: blocked ({pf['blocked']})")
     r += pf.get("incomplete", [])
-    for section in ("compliance", "captures", "tdm", "dual", "leak"):
+    for section in ("compliance", "captures", "tdm", "dual", "leak", "isp3a"):
         for e in report.get(section, []):
             if e.get("verdict") == "INCOMPLETE":
                 det = e.get("details", e.get("problems", ""))
@@ -1058,7 +1414,7 @@ def overall(report):
     """PASS, FAIL, or INCOMPLETE (nothing failed, but something required did not run)."""
     pf = report.get("preflight") or {}
     failed = not pf.get("ok", False)
-    for section in ("compliance", "captures", "tdm", "dual", "leak"):
+    for section in ("compliance", "captures", "tdm", "dual", "leak", "isp3a"):
         failed |= any(e.get("verdict") == "FAIL" for e in report.get(section, []))
     failed |= bool(report.get("kernel_errors"))
     failed |= bool(report.get("regressions"))
@@ -1136,6 +1492,28 @@ def write_markdown(report, path):
                      f"{x.get('cma_available_before_kb')} -> {x.get('cma_available_after_kb')} kB, CmaFree "
                      f"{x.get('cma_free_before_kb')} -> {x.get('cma_free_after_kb')} kB {'; '.join(x.get('details', []))}")
         L.append("")
+    if report.get("isp3a"):
+        L += ["## Statistics and 3A loop (a733-isp-3a, no colour chart)", "",
+              "| Item | Stats | AE frames to +-tol (final, limit) | Stats R/G B/G | Frame R/G B/G (err) | "
+              "Noise sigma Y/U/V (gain x) | AWB tap slope | Verdict | Problems |",
+              "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+        for x in report["isp3a"]:
+            mm = x.get("measurements") or {}
+            ae, sa, fa, nz = (mm.get("ae") or {}), (mm.get("awb_stats") or {}), (mm.get("awb_frame") or {}), \
+                (mm.get("noise") or {})
+            L.append(f"| {x['name']} | {','.join(x.get('expect_stats') or [])} | {ae.get('converged_frame', '-')} "
+                     f"({ae.get('final_mean8', '-')}, {ae.get('limited')}) | {sa.get('r_g', '-')} {sa.get('b_g', '-')} | "
+                     f"{fa.get('r_g', '-')} {fa.get('b_g', '-')} ({fa.get('error', '-')}) | "
+                     f"{'/'.join(str(v) for v in (nz.get('sigma_yuv') or ['-']))} ({nz.get('again_x', '-')}) | "
+                     f"{mm.get('awb_tap_slope', '-')} | {x['verdict']} | {'; '.join(x.get('problems', []))} |")
+        L.append("")
+        L.append("Grey-world error and noise are measurements, not checks: they depend on the scene "
+                 "(neutral, static). Hard failures: tool or capture failure, statistics zero or stuck, "
+                 "AE statistics not following the exposure, AE not converging short of a range limit.")
+        L.append("")
+    if report.get("measurement_deltas"):
+        L += ["## Measurement changes against the baseline (information)", ""]
+        L += [f"- {x}" for x in report["measurement_deltas"]] + [""]
     if report.get("not_yet"):
         L += ["## Not covered by this run (later phases)", ""]
         L += [f"- phase {n.get('phase')}: {n['name']}: {n.get('note', '')}" for n in report["not_yet"]]
@@ -1187,6 +1565,12 @@ def main(argv=None):
                     help="cam_check -o: dump frame 0 and the last frame on the board (perturbs timing)")
     ap.add_argument("--dump-every", type=int, default=0)
     ap.add_argument("--leak-cycles", type=int, default=None)
+    ap.add_argument("--isp-stats", default=None, metavar="BLOCKS",
+                    help="3a stage: statistics blocks on from frame 0 (a733-isp-3a --stats), e.g. ae or "
+                         "ae,awb or ae,awb,hist0; default: the kernel defaults, expected ae,awb,hist0")
+    ap.add_argument("--frames-3a", type=int, default=None, help="frames per 3a run (default: matrix, 150)")
+    ap.add_argument("--board-3a", default=None,
+                    help="use this a733-isp-3a already on the board; nothing is pushed")
     ap.add_argument("--leak-slack-kb", type=int, default=1024)
     ap.add_argument("--baseline", default=None)
     ap.add_argument("--fps-slack", type=float, default=2.0, help="baseline fps drop allowed, percent")
@@ -1217,7 +1601,8 @@ def main(argv=None):
 
     report = {"schema": "camera-sweep/1", "date": stamp, "only": args.only, "stages": stages,
               "host": args.host or f"serial:{args.serial}", "frames": args.frames, "stage_notes": [],
-              "compliance": [], "captures": [], "tdm": [], "dual": [], "leak": [], "not_yet": []}
+              "isp_stats": args.isp_stats,
+              "compliance": [], "captures": [], "tdm": [], "dual": [], "leak": [], "isp3a": [], "not_yet": []}
 
     t.run(f"mkdir -p {REMOTE_DIR}")
     # cam_check: build + push, or use the board's own copy
@@ -1243,7 +1628,21 @@ def main(argv=None):
             except RuntimeError as e:
                 report["stage_notes"].append(f"cam_check push failed: {e}")
 
+    tool_3a = None
+    if "3a" in stages:
+        if args.board_3a:
+            tool_3a = args.board_3a
+        else:
+            tool_3a = f"{REMOTE_DIR}/a733-isp-3a"
+            try:
+                t.push(ISP_3A_SRC, tool_3a)
+            except RuntimeError as e:
+                report["stage_notes"].append(f"a733-isp-3a push failed: {e}")
+                tool_3a = None
+        report["isp_3a_tool"] = tool_3a
+
     bench = Bench(t, matrix, args, raw_dir, cam_check)
+    bench.tool_3a = tool_3a
     print("[preflight]")
     pf = bench.preflight()
     for k, v in pf["checks"].items():
@@ -1259,8 +1658,9 @@ def main(argv=None):
         caps, nyet = board_entries(matrix, board, "captures", args.only)
         duals, nyet_d = board_entries(matrix, board, "dual", args.only)
         leaks, _ = board_entries(matrix, board, "leak", args.only)
+        items3a, nyet_3a = board_entries(matrix, board, "isp3a", args.only)
         report["not_yet"] = [{"name": e["name"], "phase": e.get("phase"), "note": e.get("note", "")}
-                             for e in nyet + nyet_d]
+                             for e in nyet + nyet_d + nyet_3a]
         by_name = {e["name"]: e for e in matrix.get("captures", [])}
         if "compliance" in stages:
             print("[compliance]")
@@ -1278,10 +1678,15 @@ def main(argv=None):
             if "capture" not in stages and "dual" not in stages:
                 report["stage_notes"].append("tdm: needs the capture or dual stage")
             report["tdm"] = bench.tdm(report["captures"], report["dual"])
-        bench.finish_isp_version(pf, report["captures"], report["dual"])
         if "leak" in stages and leaks:
             print("[leak]")
             report["leak"] = bench.leak(leaks, by_name, pf)
+        if "3a" in stages:
+            print("[3a]")
+            if not items3a and not nyet_3a:
+                report["stage_notes"].append(f"3a: no active entries for {board}")
+            report["isp3a"] = bench.isp3a(items3a, by_name, pf)
+        bench.finish_isp_version(pf, report["captures"], report["dual"], report["isp3a"])
         bench.check_dmesg("end")
     report["kernel_errors"] = bench.kernel_errors
     bench.flush_raw()
@@ -1290,9 +1695,12 @@ def main(argv=None):
 
     if args.baseline:
         with open(args.baseline) as f:
-            report["regressions"] = compare_baseline(report, json.load(f), args.fps_slack)
+            base = json.load(f)
+        report["regressions"] = compare_baseline(report, base, args.fps_slack)
+        report["measurement_deltas"] = measurement_deltas(report, base)
     if report.get("preflight"):
-        Bench.finish_isp_version(report["preflight"], report["captures"], report["dual"])   # stages skipped
+        Bench.finish_isp_version(report["preflight"], report["captures"], report["dual"],
+                                 report["isp3a"])   # stages skipped
     report["overall"] = overall(report)
     report["incomplete"] = incomplete_reasons(report)
 
