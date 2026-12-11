@@ -230,7 +230,7 @@ class FakeBoard:
                                           "sun60i-isp1-params", "sun60i-isp1-stats", "/dev/video4", "/dev/video5",
                                           4, with_sensor=c["missing_sensor"] != "/dev/media1"),
             }
-            self.fps = 48.65
+            self.fps = 30.0   # IMX214 driver defaults (vertical_blanking 2114)
         elif b == "a7a":
             self.model = "Radxa Cubie A7A"
             self.media = {"/dev/media0": media_text("5800800.csi", "/dev/video0", "ov5647 3-0036", "sun60i-isp",
@@ -688,7 +688,7 @@ class Parsers(unittest.TestCase):
 
     def test_evaluate_3a(self):
         cfg = {"target": 50, "ae_tol_pct": 10}
-        cc = fake_cc("v", "NV12", 150, 48.65)
+        cc = fake_cc("v", "NV12", 150, 30.0)
         cc["quality"] = {"yuv_mean_last": [110, 128, 128], "noise_seq": [148, 149],
                          "diff_mean": [0, 0, 0], "diff_std": [2.0, 1.0, 1.0]}
         all3 = ["ae", "awb", "hist0"]
@@ -725,7 +725,7 @@ class Parsers(unittest.TestCase):
 
     def test_evaluate_3a_frozen_and_black(self):
         cfg = {"target": 50, "ae_tol_pct": 10}
-        cc = fake_cc("v", "NV12", 150, 48.65)
+        cc = fake_cc("v", "NV12", 150, 30.0)
         st, fr, su = camera_sweep.parse_3a_output(fake_3a_lines(130, dark=True))
         for f in fr:                                     # black scene: AE stays at the black level
             f["ae"]["raw_mean"] = 12.0
