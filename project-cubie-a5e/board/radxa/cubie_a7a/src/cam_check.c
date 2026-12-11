@@ -5,6 +5,7 @@
  * Usage:
  *   cam_check -d /dev/videoN -f FOURCC -w W -h H -n FRAMES [-b BUFS]
  *             [-t TIMEOUT_MS] [-o dump_prefix] [--dump-every K] [--skip S]
+ *             [--quality]
  *
  * MMAP streaming (single- or multi-planar, VIDIOC_QUERYCAP decides). Every
  * wait for a frame goes through poll() with TIMEOUT_MS, so the tool never
@@ -40,6 +41,13 @@
  * analysis. Dumping reads uncached DMA memory and writes a file inside the
  * capture loop: it can perturb timing, so runs that measure timing should
  * not dump.
+ *
+ * --quality (NV12/NV21/NV12M/NV21M only) adds measurements, no checks: the
+ * Y, U and V means of the last frame (BT.601 full range is the ISP output;
+ * the host turns them into R/G and B/G), and the temporal noise of the last
+ * two frames: mean and standard deviation of (last - previous) per channel
+ * Y, U, V. On a static scene the noise of one frame is diff_std / sqrt(2).
+ * The previous frame is copied (memcpy) when it is dequeued, as frame 0.
  *
  * What it does not check: pixel content beyond "constant" (no test-pattern
  * compare, no colour or image quality), and it uses MMAP only (no DMABUF).
@@ -93,6 +101,7 @@ struct opts {
 	const char *dump_prefix;
 	unsigned int dump_every;
 	unsigned int skip;
+	int quality;
 };
 
 static struct cam_err errs[MAX_ERRS];
@@ -311,6 +320,93 @@ static void dump_frame(const struct opts *o, unsigned int idx,
 		snprintf(dumps[n_dumps++], sizeof(dumps[0]), "%s", path);
 }
 
+/* ---- --quality: NV12 colour means and temporal noise --------------------- */
+
+static int fourcc_is_nv12(uint32_t f)
+{
+	return f == V4L2_PIX_FMT_NV12 || f == V4L2_PIX_FMT_NV21 ||
+	       f == V4L2_PIX_FMT_NV12M || f == V4L2_PIX_FMT_NV21M;
+}
+
+static int fourcc_is_nv21(uint32_t f)
+{
+	return f == V4L2_PIX_FMT_NV21 || f == V4L2_PIX_FMT_NV21M;
+}
+
+/* Square root without libm (the bench builds with plain gcc, no -lm) */
+static double sqrt_d(double v)
+{
+	double x = v > 1.0 ? v : 1.0;
+
+	if (v <= 0.0)
+		return 0.0;
+	for (int i = 0; i < 64; i++)
+		x = 0.5 * (x + v / x);
+	return x;
+}
+
+/* Rows that fit in a region of len bytes with this stride, at most h */
+static unsigned int fit_rows(const struct region *r, uint32_t stride, unsigned int h)
+{
+	size_t n = stride ? r->len / stride : 0;
+
+	return n < h ? (unsigned int)n : h;
+}
+
+/*
+ * Per channel Y, U, V of an NV12/NV21 frame (Y region, interleaved CbCr
+ * region): the mean of 'a' when b is NULL, else the mean and standard
+ * deviation of a - b. Only the visible width is counted, not the padding.
+ */
+static void nv12_stats(const struct region *a, const struct region *b,
+		       unsigned int w, unsigned int h, uint32_t sy, uint32_t suv,
+		       int nv21, double mean[3], double sd[3])
+{
+	int64_t sum[3] = { 0 }, sq[3] = { 0 }, n[3] = { 0 };
+	unsigned int ry = fit_rows(&a[0], sy, h), ruv = fit_rows(&a[1], suv, h / 2);
+
+	if (b) {
+		unsigned int ry2 = fit_rows(&b[0], sy, h), ruv2 = fit_rows(&b[1], suv, h / 2);
+
+		ry = ry < ry2 ? ry : ry2;
+		ruv = ruv < ruv2 ? ruv : ruv2;
+	}
+	for (unsigned int y = 0; y < ry; y++) {
+		const unsigned char *pa = a[0].p + (size_t)y * sy;
+		const unsigned char *pb = b ? b[0].p + (size_t)y * sy : NULL;
+
+		for (unsigned int x = 0; x < w; x++) {
+			int v = pb ? (int)pa[x] - (int)pb[x] : pa[x];
+
+			sum[0] += v;
+			sq[0] += (int64_t)v * v;
+		}
+		n[0] += w;
+	}
+	for (unsigned int y = 0; y < ruv; y++) {
+		const unsigned char *pa = a[1].p + (size_t)y * suv;
+		const unsigned char *pb = b ? b[1].p + (size_t)y * suv : NULL;
+
+		for (unsigned int x = 0; x + 1 < w; x += 2) {
+			for (int c = 0; c < 2; c++) {
+				int ch = 1 + (nv21 ? 1 - c : c);
+				int v = pb ? (int)pa[x + c] - (int)pb[x + c] : pa[x + c];
+
+				sum[ch] += v;
+				sq[ch] += (int64_t)v * v;
+				n[ch]++;
+			}
+		}
+	}
+	for (int c = 0; c < 3; c++) {
+		double m = n[c] ? (double)sum[c] / (double)n[c] : 0.0;
+		double var = n[c] ? (double)sq[c] / (double)n[c] - m * m : 0.0;
+
+		mean[c] = m;
+		sd[c] = sqrt_d(var);
+	}
+}
+
 /* ---- options ----------------------------------------------------------- */
 
 static void usage(FILE *f)
@@ -323,6 +419,7 @@ static void usage(FILE *f)
 		"  -t   poll timeout per frame in ms (default 2000)\n"
 		"  -o   dump frame 0, the last frame and every K-th frame to PREFIX-<n>.raw\n"
 		"  --skip S  leave the first S frame intervals out of the timing statistics\n"
+		"  --quality NV12: Y/U/V means of the last frame, temporal noise of the last two\n"
 		"exit: 0 all checks pass, 1 a check failed, 2 setup error/timeout\n");
 }
 
@@ -344,6 +441,7 @@ static int parse_opts(int argc, char **argv, struct opts *o)
 	static const struct option lo[] = {
 		{ "dump-every", required_argument, NULL, 'E' },
 		{ "skip", required_argument, NULL, 'S' },
+		{ "quality", no_argument, NULL, 'Q' },
 		{ "help", no_argument, NULL, 'H' },
 		{ NULL, 0, NULL, 0 },
 	};
@@ -367,6 +465,7 @@ static int parse_opts(int argc, char **argv, struct opts *o)
 		case 'o': o->dump_prefix = optarg; break;
 		case 'E': bad = parse_uint(optarg, &o->dump_every); break;
 		case 'S': bad = parse_uint(optarg, &o->skip); break;
+		case 'Q': o->quality = 1; break;
 		case 'H': usage(stdout); exit(0);
 		default: return -1;
 		}
@@ -416,6 +515,10 @@ struct results {
 	/* DQBUF return to QBUF, per frame that was queued again */
 	int64_t hold_max_us;
 	int hold_max_index;
+	/* --quality */
+	int have_quality;
+	int64_t q_prev_seq, q_last_seq;
+	double q_mean[3], q_diff_mean[3], q_diff_std[3];
 };
 
 /* Prints the JSON report; returns 1 when every check passed. */
@@ -551,6 +654,17 @@ static int print_json(const struct opts *o, const struct frame_layout *L,
 		printf("%s%.3f", i ? "," : "", R->mean_last[i]);
 	printf("]");
 
+	if (R->have_quality)
+		printf(",\"quality\":{\"yuv_mean_last\":[%.3f,%.3f,%.3f],"
+		       "\"noise_seq\":[%lld,%lld],\"diff_mean\":[%.4f,%.4f,%.4f],"
+		       "\"diff_std\":[%.4f,%.4f,%.4f]}",
+		       R->q_mean[0], R->q_mean[1], R->q_mean[2],
+		       (long long)R->q_prev_seq, (long long)R->q_last_seq,
+		       R->q_diff_mean[0], R->q_diff_mean[1], R->q_diff_mean[2],
+		       R->q_diff_std[0], R->q_diff_std[1], R->q_diff_std[2]);
+	else
+		printf(",\"quality\":null");
+
 	printf(",\"user_hold\":{\"max_us\":%lld,\"max_index\":",
 	       (long long)R->hold_max_us);
 	if (R->hold_max_index >= 0)
@@ -597,6 +711,9 @@ int main(int argc, char **argv)
 	unsigned int n_first_rg = 0;
 	struct region last_rg[MAX_REGIONS];
 	unsigned int n_last_rg = 0;
+	unsigned char *prev_copy = NULL;	/* --quality: frame n - 2 */
+	struct region prev_rg[MAX_REGIONS];
+	unsigned int n_prev_rg = 0;
 	unsigned int nbufs = 0;
 	uint32_t caps;
 
@@ -712,6 +829,10 @@ int main(int argc, char **argv)
 
 		fourcc_to_str(L.fourcc, got);
 		add_err(1, "s_fmt", "driver chose fourcc %s, asked %s", got, o.fourcc_str);
+	}
+	if (o.quality && (!fourcc_is_nv12(L.fourcc) || o.frames < 2)) {
+		add_err(0, "quality", "--quality needs NV12/NV21 and at least 2 frames");
+		o.quality = 0;
 	}
 	if (fatal)
 		goto out;
@@ -902,6 +1023,24 @@ int main(int argc, char **argv)
 				add_err(0, "mean", "no memory to copy frame 0");
 			}
 		}
+		if (o.quality && idx == o.frames - 2 && nr >= 2) {
+			/* copied like frame 0; compared with the last after the stream */
+			size_t tot = rg[0].len + rg[1].len;
+
+			prev_copy = malloc(tot ? tot : 1);
+			if (prev_copy) {
+				memcpy(prev_copy, rg[0].p, rg[0].len);
+				memcpy(prev_copy + rg[0].len, rg[1].p, rg[1].len);
+				prev_rg[0].p = prev_copy;
+				prev_rg[0].len = rg[0].len;
+				prev_rg[1].p = prev_copy + rg[0].len;
+				prev_rg[1].len = rg[1].len;
+				n_prev_rg = 2;
+				R.q_prev_seq = seq;
+			} else {
+				add_err(0, "quality", "no memory to copy frame %u", idx);
+			}
+		}
 		if (idx == o.frames - 1) {
 			/* averaged after STREAMOFF: the buffer stays dequeued */
 			for (unsigned int k = 0; k < nr; k++)
@@ -936,6 +1075,17 @@ stop:
 	R.n_means_last = n_last_rg;
 	for (unsigned int k = 0; k < n_last_rg; k++)
 		R.mean_last[k] = region_mean(&last_rg[k], fourcc_is_u16(L.fourcc));
+	if (o.quality && n_last_rg >= 2 && n_prev_rg == 2) {
+		uint32_t suv = L.mplane ? L.bpl[1] : L.bpl[0];
+		double unused[3];
+
+		nv12_stats(last_rg, NULL, o.width, L.height, L.bpl[0], suv,
+			   fourcc_is_nv21(L.fourcc), R.q_mean, unused);
+		nv12_stats(last_rg, prev_rg, o.width, L.height, L.bpl[0], suv,
+			   fourcc_is_nv21(L.fourcc), R.q_diff_mean, R.q_diff_std);
+		R.q_last_seq = R.last_seq;
+		R.have_quality = 1;
+	}
 out:
 	for (unsigned int i = 0; i < nbufs; i++)
 		for (unsigned int p = 0; p < VIDEO_MAX_PLANES; p++)
@@ -958,6 +1108,7 @@ out:
 			R.mean_first[k] = region_mean(&first_rg[k], fourcc_is_u16(L.fourcc));
 		free(first_copy);
 	}
+	free(prev_copy);
 	ok = print_json(&o, &L, &R);
 	free(R.ts_us);
 	if (fatal)

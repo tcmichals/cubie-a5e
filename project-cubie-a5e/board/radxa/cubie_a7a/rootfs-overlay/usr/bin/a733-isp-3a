@@ -1,32 +1,58 @@
 #!/usr/bin/env python3
 """
-a733-isp-3a — Userspace closed-loop AE + White Balance controller for
-Allwinner A733 Hardware ISP 602 (sun60i-isp).
+a733-isp-3a - test 3A loop for the Allwinner A733 ISP 602 (sun60i-isp).
 
-Reads per-frame hardware AE zone statistics (432 x u16) from sun60i-isp-stats
-(META_CAPTURE), drives the IMX214/OV5647 sensor exposure & analogue_gain via
-V4L2 subdev ioctls, and queues per-frame BLC / WB / Gamma configs to
-sun60i-isp-params (META_OUTPUT).
+A test tool, not the libcamera IPA. Per frame it reads the statistics buffer
+of the ISP channel (sun60i-isp[1]-stats, struct sun60i_isp_stat_buffer in
+include/uapi/linux/sun60i-isp-config.h), runs
 
-Works with both ISP virtual channels:
+  AE   mean of the 24 x 18 AE windows (12-bit, shown on an 8-bit scale as the
+       vendor library does: value >> 4) towards --target, through the sensor
+       subdev controls V4L2_CID_EXPOSURE and V4L2_CID_ANALOGUE_GAIN
+       (IMX214/Sony: gain = 512 / (512 - code));
+  AWB  grey world on the 32 x 24 AWB windows: R and B WB gains (Q8, 256 = 1.0)
+       so that the sums of R, G and B are equal. The AWB means are taken after
+       the WB gains (uAPI header), so the gains are updated multiplicatively;
+       --awb-tap pre uses absolute gains instead;
+
+and writes the WB gains (and the black level) in a params buffer
+(sun60i-isp[1]-params). It does not stream video: start it, wait for the
+'ready' line (or --ready-file), then stream the capture node with another
+program (cam_check, v4l2-ctl). It stops after --frames statistics buffers, or
+with exit code 3 when no statistics buffer arrives for --timeout seconds
+(the ISP stalled, or the video stream ended).
+
+--stats ae,awb,hist0 sends SUN60I_ISP_MOD_STAT_* in the first params buffer,
+queued before STREAMON, so the listed statistics blocks are on from frame 0
+and the others off (kernel 'let a params buffer switch the AE, AWB and HIST0
+statistics' or later). Without --stats the kernel defaults stay.
+
+--json prints one JSON object per statistics buffer and a final summary
+object; testing/camera_sweep.py (stage 3a) parses them.
+
+Channels:
   --ch 0 : /dev/media0 (CSI-R, sun60i-isp-params / sun60i-isp-stats)
   --ch 1 : /dev/media1 (CSI-L, sun60i-isp1-params / sun60i-isp1-stats)
 """
 
 import argparse
 import fcntl
+import json
+import math
 import mmap
 import os
 import re
+import select
 import signal
 import struct
 import subprocess
 import sys
 import time
 
-# V4L2 ioctl numbers (arm64 Linux 7.1)
+# V4L2 ioctls (arm64)
 VIDIOC_S_CTRL = 0xC008561C
 VIDIOC_G_CTRL = 0xC008561B
+VIDIOC_QUERYCTRL = 0xC0445624
 VIDIOC_REQBUFS = 0xC0145608
 VIDIOC_QUERYBUF = 0xC0585609
 VIDIOC_QBUF = 0xC058560F
@@ -37,18 +63,24 @@ VIDIOC_STREAMOFF = 0x40045613
 V4L2_BUF_TYPE_META_CAPTURE = 13
 V4L2_BUF_TYPE_META_OUTPUT = 14
 V4L2_MEMORY_MMAP = 1
+V4L2_BUF_FLAG_ERROR = 0x40
 
-# V4L2 sensor control IDs
 V4L2_CID_EXPOSURE = 0x00980911
 V4L2_CID_ANALOGUE_GAIN = 0x009E0903
 
-# sun60i-isp-config.h constants
+# include/uapi/linux/sun60i-isp-config.h
 SUN60I_ISP_PARAM_API_V1 = 1
-SUN60I_ISP_MOD_BLC = 1 << 0
-SUN60I_ISP_MOD_WB = 1 << 1
-SUN60I_ISP_MOD_CCM = 1 << 2
-SUN60I_ISP_MOD_GAMMA = 1 << 3
-SUN60I_ISP_STAT_AE_SIZE = 0x0360  # 864 bytes = 432 x u16
+MOD_BLC = 1 << 0
+MOD_WB = 1 << 1
+MOD_STAT_AE = 1 << 4
+MOD_STAT_AWB = 1 << 5
+MOD_STAT_HIST0 = 1 << 6
+STAT_BITS = {"ae": MOD_STAT_AE, "awb": MOD_STAT_AWB, "hist0": MOD_STAT_HIST0}
+STAT_AE_OFS, AE_WINDOWS = 0x0100, 24 * 18
+STAT_AWB_OFS, AWB_WINDOWS = 0x4080, 32 * 24
+STAT_HIST0_OFS, HIST_BINS = 0x5a80, 256
+STAT_SIZE = 0x6a00
+WB_MIN, WB_MAX = 64, 4095          # Q8 gains, 0.25x .. 16x
 
 running = True
 
@@ -59,31 +91,27 @@ def _handle_sig(_sig, _frame):
 
 
 def discover_media_nodes(media_dev):
-    """Parse media-ctl -p output to locate sensor subdev, params, and stats nodes."""
+    """(sensor subdev, params node, stats node) from media-ctl -p."""
     out = subprocess.check_output(["media-ctl", "-d", media_dev, "-p"], text=True)
-    sensor_dev = None
-    params_dev = None
-    stats_dev = None
-    cur_name = ""
+    sensor = params = stats = None
+    cur = ""
     for line in out.splitlines():
         m = re.match(r"^- entity \d+: ([^\(]+)", line)
         if m:
-            cur_name = m.group(1).strip()
-        m2 = re.search(r"device node name (/dev/\S+)", line)
-        if m2:
-            node = m2.group(1)
-            if "imx214" in cur_name or "ov5647" in cur_name:
-                sensor_dev = node
-            elif "params" in cur_name:
-                params_dev = node
-            elif "stats" in cur_name:
-                stats_dev = node
-    return sensor_dev, params_dev, stats_dev
+            cur = m.group(1).strip()
+        m = re.search(r"device node name (/dev/\S+)", line)
+        if m:
+            if "imx214" in cur or "ov5647" in cur:
+                sensor = m.group(1)
+            elif cur.endswith("params"):
+                params = m.group(1)
+            elif cur.endswith("stats"):
+                stats = m.group(1)
+    return sensor, params, stats
 
 
 def set_ctrl(fd, cid, value):
-    buf = bytearray(struct.pack("<Ii", cid, int(value)))
-    fcntl.ioctl(fd, VIDIOC_S_CTRL, buf)
+    fcntl.ioctl(fd, VIDIOC_S_CTRL, bytearray(struct.pack("<Ii", cid, int(value))))
 
 
 def get_ctrl(fd, cid):
@@ -92,48 +120,59 @@ def get_ctrl(fd, cid):
     return struct.unpack("<Ii", buf)[1]
 
 
+def query_ctrl(fd, cid):
+    """(minimum, maximum) of a control."""
+    buf = bytearray(68)
+    struct.pack_into("<I", buf, 0, cid)
+    fcntl.ioctl(fd, VIDIOC_QUERYCTRL, buf)
+    return struct.unpack_from("<ii", buf, 40)
+
+
+def again_x(code):
+    """Sony analogue gain code -> gain factor."""
+    return 512.0 / (512.0 - code)
+
+
+def again_code(x, lo, hi):
+    return int(max(lo, min(hi, round(512.0 - 512.0 / max(x, 1.0)))))
+
+
 class MetaQueue:
-    def __init__(self, dev, buf_type, count=3):
-        self.dev = dev
+    def __init__(self, dev, buf_type, count):
         self.buf_type = buf_type
-        self.fd = os.open(dev, os.O_RDWR)
+        self.fd = os.open(dev, os.O_RDWR | os.O_NONBLOCK)
         self.bufs = []
         self.streaming = False
-
         req = bytearray(struct.pack("<III8x", count, buf_type, V4L2_MEMORY_MMAP))
         fcntl.ioctl(self.fd, VIDIOC_REQBUFS, req)
-        actual = struct.unpack_from("<I", req, 0)[0]
-
-        for i in range(actual):
-            b = bytearray(88)
-            struct.pack_into("<II", b, 0, i, buf_type)
-            struct.pack_into("<I", b, 60, V4L2_MEMORY_MMAP)
+        for i in range(struct.unpack_from("<I", req, 0)[0]):
+            b = self._buf(i)
             fcntl.ioctl(self.fd, VIDIOC_QUERYBUF, b)
             length = struct.unpack_from("<I", b, 72)[0]
             offset = struct.unpack_from("<I", b, 64)[0]
-            mm = mmap.mmap(
-                self.fd,
-                length,
-                mmap.MAP_SHARED,
-                mmap.PROT_READ | mmap.PROT_WRITE,
-                offset=offset,
-            )
-            self.bufs.append((i, mm, length))
+            mm = mmap.mmap(self.fd, length, mmap.MAP_SHARED,
+                           mmap.PROT_READ | mmap.PROT_WRITE, offset=offset)
+            self.bufs.append(mm)
+        self.free = list(range(len(self.bufs)))
+
+    def _buf(self, idx, bytesused=0):
+        b = bytearray(88)
+        struct.pack_into("<IIII", b, 0, idx, self.buf_type, bytesused, 0)
+        struct.pack_into("<I", b, 60, V4L2_MEMORY_MMAP)
+        return b
 
     def qbuf(self, idx, bytesused=0):
-        b = bytearray(88)
-        struct.pack_into("<II", b, 0, idx, self.buf_type)
-        if bytesused:
-            struct.pack_into("<I", b, 8, bytesused)
-        struct.pack_into("<I", b, 60, V4L2_MEMORY_MMAP)
-        fcntl.ioctl(self.fd, VIDIOC_QBUF, b)
+        fcntl.ioctl(self.fd, VIDIOC_QBUF, self._buf(idx, bytesused))
 
     def dqbuf(self):
-        b = bytearray(88)
-        struct.pack_into("<II", b, 0, 0, self.buf_type)
-        struct.pack_into("<I", b, 60, V4L2_MEMORY_MMAP)
-        fcntl.ioctl(self.fd, VIDIOC_DQBUF, b)
-        return struct.unpack_from("<I", b, 0)[0]
+        """(index, sequence, flags), or None when no buffer is done."""
+        b = self._buf(0)
+        try:
+            fcntl.ioctl(self.fd, VIDIOC_DQBUF, b)
+        except BlockingIOError:
+            return None
+        idx, _, _, flags = struct.unpack_from("<IIII", b, 0)
+        return idx, struct.unpack_from("<I", b, 56)[0], flags
 
     def streamon(self):
         fcntl.ioctl(self.fd, VIDIOC_STREAMON, struct.pack("<I", self.buf_type))
@@ -145,128 +184,246 @@ class MetaQueue:
                 fcntl.ioctl(self.fd, VIDIOC_STREAMOFF, struct.pack("<I", self.buf_type))
             except OSError:
                 pass
-            self.streaming = False
-        for _, mm, _ in self.bufs:
+        for mm in self.bufs:
             mm.close()
-        self.bufs.clear()
         os.close(self.fd)
 
 
-def build_wb_params(plen, r, g, b, blc=0):
-    buf = bytearray(plen)
-    mod_mask = SUN60I_ISP_MOD_WB | (SUN60I_ISP_MOD_BLC if blc else 0)
-    struct.pack_into(
-        "<IIIIhhhhHHHH",
-        buf,
-        0,
-        SUN60I_ISP_PARAM_API_V1,
-        mod_mask,
-        mod_mask,
-        mod_mask,
-        blc,
-        blc,
-        blc,
-        blc,
-        int(r),
-        int(g),
-        int(g),
-        int(b),
-    )
+def build_params(size, wb, blc, stat_mask):
+    """A params buffer: WB gains (R, G, B), black level (0 = BLC off), stats enables."""
+    buf = bytearray(size)
+    en_update = MOD_WB | MOD_BLC
+    ens = MOD_WB | (MOD_BLC if blc else 0)
+    cfg = MOD_WB | (MOD_BLC if blc else 0)
+    if stat_mask is not None:
+        en_update |= MOD_STAT_AE | MOD_STAT_AWB | MOD_STAT_HIST0
+        ens |= stat_mask
+    r, g, b = (int(x) for x in wb)
+    struct.pack_into("<IIIIhhhhHHHH", buf, 0, SUN60I_ISP_PARAM_API_V1, en_update, ens, cfg,
+                     blc, blc, blc, blc, r, g, g, b)
     return buf
 
 
+def parse_stats(mm):
+    """AE, AWB and HIST0 values of one statistics buffer."""
+    raw = bytes(mm[:STAT_SIZE])
+    ae = [v & 0xfff for v in struct.unpack_from(f"<{AE_WINDOWS}H", raw, STAT_AE_OFS)]
+    awb = struct.unpack_from(f"<{AWB_WINDOWS * 4}H", raw, STAT_AWB_OFS)
+    hist = struct.unpack_from(f"<{HIST_BINS}I", raw, STAT_HIST0_OFS)
+    return ae, awb, hist, hash(raw)
+
+
+def awb_sums(awb, lo, hi):
+    """(R, G, B sums over the usable windows, usable count, non-zero windows)."""
+    sr = sg = sb = 0
+    n = nz = 0
+    for i in range(0, len(awb), 4):
+        r, g, b = awb[i] & 0xfff, awb[i + 1] & 0xfff, awb[i + 2] & 0xfff
+        if r or g or b:
+            nz += 1
+        if lo <= g and max(r, g, b) < hi and r and b:
+            sr += r
+            sg += g
+            sb += b
+            n += 1
+    return sr, sg, sb, n, nz
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Allwinner A733 Hardware ISP 602 3A loop")
-    ap.add_argument("--ch", type=int, default=0, choices=(0, 1), help="ISP channel (0=CSI-R, 1=CSI-L)")
-    ap.add_argument("--target", type=float, default=140.0, help="Target AE mean luma (u16, default 140)")
-    ap.add_argument("--wb", default="300,256,340", help="Q8 WB gains R,G,B (256=1.0x, default 300,256,340)")
-    ap.add_argument("--min-exp", type=int, default=16)
-    ap.add_argument("--max-exp", type=int, default=1960)
-    ap.add_argument("--max-gain", type=int, default=448)
-    ap.add_argument("--frames", type=int, default=0, help="Stop after N stats frames (0=continuous)")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--ch", type=int, default=0, choices=(0, 1))
+    ap.add_argument("--frames", type=int, default=0, help="stop after N statistics buffers (0 = until signal)")
+    ap.add_argument("--target", type=float, default=50.0,
+                    help="AE target: mean of the AE windows on the 8-bit scale (12-bit >> 4), default 50")
+    ap.add_argument("--ae-tol", type=float, default=0.05, help="AE dead band, fraction of the target")
+    ap.add_argument("--no-ae", action="store_true", help="do not change exposure or gain")
+    ap.add_argument("--no-awb", action="store_true", help="keep the WB gains of --wb")
+    ap.add_argument("--awb-tap", choices=("post", "pre"), default="post",
+                    help="AWB means after (default, uAPI header) or before the WB gains")
+    ap.add_argument("--wb", default="256,256,256", help="initial Q8 WB gains R,G,B (256 = 1.0)")
+    ap.add_argument("--blc", type=int, default=-64,
+                    help="black level for the params buffer, 13-bit signed (IMX214 -64 at 12 bit; 0 = BLC off)")
+    ap.add_argument("--stats", default=None,
+                    help="statistics blocks on from frame 0, e.g. 'ae' or 'ae,awb,hist0' (default: kernel)")
+    ap.add_argument("--start-exp", type=int, default=None, help="exposure set before the stream")
+    ap.add_argument("--start-exp-frac", type=float, default=None,
+                    help="exposure set before the stream, as a fraction of the maximum (e.g. 0.0625)")
+    ap.add_argument("--start-gain", type=int, default=None, help="analogue gain code set before the stream")
+    ap.add_argument("--latency", type=int, default=3,
+                    help="statistics buffers to skip after an exposure/gain change (sensor latency)")
+    ap.add_argument("--timeout", type=float, default=3.0, help="seconds without a statistics buffer -> exit 3")
+    ap.add_argument("--json", action="store_true", help="one JSON object per statistics buffer")
+    ap.add_argument("--ready-file", default=None, help="created once the queues stream")
     args = ap.parse_args()
 
     signal.signal(signal.SIGINT, _handle_sig)
     signal.signal(signal.SIGTERM, _handle_sig)
 
-    media_dev = f"/dev/media{args.ch}"
-    sensor_dev, params_dev, stats_dev = discover_media_nodes(media_dev)
-    if not (sensor_dev and params_dev and stats_dev):
-        sys.exit(f"Failed to discover nodes on {media_dev}: sensor={sensor_dev} params={params_dev} stats={stats_dev}")
+    stat_mask = None
+    if args.stats is not None:
+        stat_mask = 0
+        for s in filter(None, (x.strip() for x in args.stats.split(","))):
+            if s not in STAT_BITS:
+                sys.exit(f"--stats: unknown block {s} (ae, awb, hist0)")
+            stat_mask |= STAT_BITS[s]
 
-    wb_r, wb_g, wb_b = (int(x) for x in args.wb.split(","))
-    print(f"[a733-isp-3a] ch={args.ch} sensor={sensor_dev} params={params_dev} stats={stats_dev} target={args.target:.1f} wb=({wb_r},{wb_g},{wb_b})")
+    media = f"/dev/media{args.ch}"
+    sensor_dev, params_dev, stats_dev = discover_media_nodes(media)
+    if not (sensor_dev and params_dev and stats_dev):
+        sys.exit(f"nodes not found on {media}: sensor={sensor_dev} params={params_dev} stats={stats_dev}")
 
     sfd = os.open(sensor_dev, os.O_RDWR)
+    exp_min, exp_max = query_ctrl(sfd, V4L2_CID_EXPOSURE)
+    gain_min, gain_max = query_ctrl(sfd, V4L2_CID_ANALOGUE_GAIN)
+    if args.start_exp_frac is not None:
+        args.start_exp = int(round(exp_max * args.start_exp_frac))
+    if args.start_exp is not None:
+        set_ctrl(sfd, V4L2_CID_EXPOSURE, max(exp_min, min(exp_max, args.start_exp)))
+    if args.start_gain is not None:
+        set_ctrl(sfd, V4L2_CID_ANALOGUE_GAIN, max(gain_min, min(gain_max, args.start_gain)))
     exp = get_ctrl(sfd, V4L2_CID_EXPOSURE)
     gain = get_ctrl(sfd, V4L2_CID_ANALOGUE_GAIN)
+    wb = [int(x) for x in args.wb.split(",")]
 
-    stats_q = MetaQueue(stats_dev, V4L2_BUF_TYPE_META_CAPTURE, count=3)
-    params_q = MetaQueue(params_dev, V4L2_BUF_TYPE_META_OUTPUT, count=2)
+    head = {"tool": "a733-isp-3a", "event": "start", "ch": args.ch, "sensor": sensor_dev,
+            "params": params_dev, "stats": stats_dev, "target": args.target,
+            "exp": exp, "exp_range": [exp_min, exp_max], "gain": gain, "gain_range": [gain_min, gain_max],
+            "wb": wb, "blc": args.blc, "stats_mask": stat_mask}
+    print(json.dumps(head) if args.json else f"[a733-isp-3a] {head}", flush=True)
+
+    stats_q = MetaQueue(stats_dev, V4L2_BUF_TYPE_META_CAPTURE, 4)
+    params_q = MetaQueue(params_dev, V4L2_BUF_TYPE_META_OUTPUT, 3)
+    psize = 16 + 8 + 8 + 24 + 3 * 1024 * 2   # sizeof(struct sun60i_isp_params_cfg)
+    summary = {"tool": "a733-isp-3a", "event": "summary", "frames": 0, "error_frames": 0,
+               "stats_timeout": False, "identical_buffers": 0, "params_applied": 0}
+    rc = 0
+
+    def send_params(first=False):
+        idx = params_q.free.pop(0)
+        mm = params_q.bufs[idx]
+        mm.seek(0)
+        mm.write(build_params(len(mm), wb, args.blc, stat_mask if first else None))
+        try:
+            params_q.qbuf(idx, psize)
+        except OSError as e:
+            params_q.free.append(idx)
+            hint = " (kernel without SUN60I_ISP_MOD_STAT_*?)" if first and stat_mask is not None else ""
+            raise SystemExit(f"params QBUF failed: {e}{hint}")
 
     try:
-        for i, _, _ in stats_q.bufs:
+        for i in range(len(stats_q.bufs)):
             stats_q.qbuf(i)
-
-        # Queue initial WB params before streaming
-        pidx, pmm, plen = params_q.bufs[0]
-        pmm.seek(0)
-        pmm.write(build_wb_params(plen, wb_r, wb_g, wb_b))
-        params_q.qbuf(pidx, plen)
-        params_inflight = True
-
+        send_params(first=True)
         stats_q.streamon()
         params_q.streamon()
+        if args.ready_file:
+            open(args.ready_file, "w").close()
+        print(json.dumps({"tool": "a733-isp-3a", "event": "ready"}) if args.json else "ready", flush=True)
 
-        count = 0
-        last_log = time.monotonic()
+        poller = select.poll()
+        poller.register(stats_q.fd, select.POLLIN)
+        last_hash = None
+        hold_until = -1          # stats sequence before which AE waits (sensor latency)
+        wb_pending = None        # WB gains queued, not yet applied
+        wb_from_seq = 0          # first stats sequence with the current gains
+        last_t = time.monotonic()
 
-        while running and (args.frames == 0 or count < args.frames):
-            idx = stats_q.dqbuf()
-            data = stats_q.bufs[idx][1]
-            ver, frame_id = struct.unpack_from("<II", data, 0)
-            ae_zones = struct.unpack_from("<432H", data, 8)
+        while running and (args.frames == 0 or summary["frames"] < args.frames):
+            # params buffers the ISP has taken: their sequence is the first frame using them
+            while True:
+                d = params_q.dqbuf()
+                if d is None:
+                    break
+                params_q.free.append(d[0])
+                summary["params_applied"] += 1
+                if wb_pending is not None and not (d[2] & V4L2_BUF_FLAG_ERROR):
+                    wb_from_seq = d[1]
+                    wb_pending = None
+            d = stats_q.dqbuf()
+            if d is None:
+                if time.monotonic() - last_t > args.timeout:
+                    summary["stats_timeout"] = True
+                    rc = 3
+                    break
+                poller.poll(100)
+                continue
+            last_t = time.monotonic()
+            idx, seq, flags = d
+            ae, awb, hist, h = parse_stats(stats_q.bufs[idx])
             stats_q.qbuf(idx)
+            summary["frames"] += 1
+            err = bool(flags & V4L2_BUF_FLAG_ERROR)
+            summary["error_frames"] += err
+            if h == last_hash:
+                summary["identical_buffers"] += 1
+            last_hash = h
 
-            if params_inflight:
-                params_q.dqbuf()
-                params_inflight = False
+            ae_mean = sum(ae) / len(ae)
+            ae8 = ae_mean / 16.0
+            sr, sg, sb, n_awb, nz_awb = awb_sums(awb, 64, 4000)
+            htot = sum(hist)
+            hmean = (sum(i * c for i, c in enumerate(hist)) / htot) if htot else None
+            rec = {"seq": seq, "err": err, "exp": exp, "gain": gain, "wb": list(wb),
+                   "ae": {"mean8": round(ae8, 3), "raw_mean": round(ae_mean, 2), "raw_min": min(ae),
+                          "raw_max": max(ae), "nonzero": sum(1 for v in ae if v)},
+                   "awb": {"r": sr, "g": sg, "b": sb, "used": n_awb, "nonzero": nz_awb,
+                           "r_g": round(sr / sg, 4) if sg else None,
+                           "b_g": round(sb / sg, 4) if sg else None,
+                           "wb_settled": seq >= wb_from_seq and wb_pending is None},
+                   "hist0": {"total": htot, "nonzero_bins": sum(1 for c in hist if c),
+                             "mean_bin": round(hmean, 3) if hmean is not None else None}}
 
-            mean_luma = sum(ae_zones) / len(ae_zones)
-            # Damped proportional AE loop: adjust exposure first, then analogue gain
-            err_ratio = args.target / max(mean_luma, 1.0)
-            if abs(err_ratio - 1.0) > 0.08:
-                step = 1.0 + 0.35 * (err_ratio - 1.0)
-                step = max(0.65, min(1.5, step))
-                total = max(1.0, exp * (1.0 + gain / 64.0)) * step
-                if total <= args.max_exp:
-                    new_exp = int(max(args.min_exp, min(args.max_exp, round(total))))
-                    new_gain = 0
+            # AE: proportional in the log domain, exposure first, then gain
+            if not args.no_ae and not err and seq >= hold_until:
+                ratio = args.target / max(ae8, 0.25)
+                if ae8 >= 254.0:
+                    ratio = 0.5
+                if abs(ratio - 1.0) > args.ae_tol:
+                    step = math.exp(0.8 * math.log(max(0.125, min(8.0, ratio))))
+                    total = exp * again_x(gain) * step
+                    new_exp = int(max(exp_min, min(exp_max, round(total))))
+                    new_gain = again_code(total / new_exp, gain_min, gain_max)
+                    if (new_exp, new_gain) != (exp, gain):
+                        if new_exp != exp:
+                            set_ctrl(sfd, V4L2_CID_EXPOSURE, new_exp)
+                        if new_gain != gain:
+                            set_ctrl(sfd, V4L2_CID_ANALOGUE_GAIN, new_gain)
+                        exp, gain = new_exp, new_gain
+                        hold_until = seq + 1 + args.latency
+                        rec["ae_set"] = [exp, gain]
+
+            # AWB: grey world, once the last gains are in use
+            if (not args.no_awb and not err and n_awb >= 16 and wb_pending is None
+                    and seq >= wb_from_seq and params_q.free):
+                if args.awb_tap == "post":     # damped: gain *= (G / R) ** 0.7
+                    want_r = wb[0] * (sg / sr) ** 0.7
+                    want_b = wb[2] * (sg / sb) ** 0.7
                 else:
-                    new_exp = args.max_exp
-                    new_gain = int(max(0, min(args.max_gain, round((total / args.max_exp - 1.0) * 64.0))))
+                    want_r, want_b = 256.0 * sg / sr, 256.0 * sg / sb
+                want = [int(max(WB_MIN, min(WB_MAX, round(want_r)))), wb[1],
+                        int(max(WB_MIN, min(WB_MAX, round(want_b))))]
+                if abs(want[0] - wb[0]) > wb[0] * 0.01 or abs(want[2] - wb[2]) > wb[2] * 0.01:
+                    wb = want
+                    wb_pending = list(wb)
+                    send_params()
+                    rec["wb_set"] = list(wb)
 
-                if new_exp != exp:
-                    set_ctrl(sfd, V4L2_CID_EXPOSURE, new_exp)
-                    exp = new_exp
-                if new_gain != gain:
-                    set_ctrl(sfd, V4L2_CID_ANALOGUE_GAIN, new_gain)
-                    gain = new_gain
-
-            count += 1
-            now = time.monotonic()
-            if count == 1 or (now - last_log) >= 0.5 or count == args.frames:
-                print(
-                    f"  frame={frame_id:4d} ae_mean={mean_luma:6.2f} (min={min(ae_zones):3d} max={max(ae_zones):3d}) "
-                    f"exp={exp:4d} gain={gain:3d} wb=({wb_r},{wb_g},{wb_b})",
-                    flush=True,
-                )
-                last_log = now
+            if args.json:
+                print(json.dumps(rec), flush=True)
+            elif summary["frames"] == 1 or summary["frames"] % 15 == 0:
+                a, w = rec["ae"], rec["awb"]
+                print(f"  seq={seq:5d} ae8={a['mean8']:6.2f} (raw {a['raw_min']}..{a['raw_max']}) "
+                      f"exp={exp} gain={gain} r/g={w['r_g']} b/g={w['b_g']} wb={wb} "
+                      f"hist0={rec['hist0']['nonzero_bins']} bins", flush=True)
     finally:
         stats_q.close()
         params_q.close()
         os.close(sfd)
 
+    summary.update(exp=exp, gain=gain, again_x=round(again_x(gain), 3), wb=wb)
+    print(json.dumps(summary) if args.json else f"[a733-isp-3a] {summary}", flush=True)
+    return rc
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
