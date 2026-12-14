@@ -906,6 +906,34 @@ Exit code 3: no statistics buffer for `--timeout` s (ISP stalled or the stream e
 
 ---
 
+## 10. Wi-Fi Vision Demo, NPU Detection Overlay & ISP Calibration App
+
+The board-to-PC streaming and calibration pipeline splits into two halves:
+- **Board side (Buildroot `BR2_PACKAGE_VISION_STREAM=y`)**: built automatically into both `cubie_a7a_defconfig` (A7A & A7Z v2) and `cubie_a5e_defconfig` (A5E), installing `/usr/bin/vision-stream-board` (zero-copy C V4L2/Cedrus H.264/H.265 framer), `/usr/bin/vision-stream-py` (`board_streamer.py`), `/usr/bin/cam_check`, and `/usr/bin/csi-enc-zerocopy` onto `sdcard.img` (alongside existing rootfs overlay tools `a733-isp-3a`, `a7a-cam-capture`, and `npu-smoke-test`).
+- **Host PC side (`tools/vision_demo/`)**: Python Dear ImGui (`imgui-bundle` + `implot`) viewer launched via `./tools/vision_demo/run_viewer.sh` (stays on the PC, never built in Buildroot). Draws bounding boxes/HUD, supports Wi-Fi auto-reconnect, records raw `.h264`/`.h265`, runs strict SSH **Board Validation** (`board_validator.py` / **Validate Board (SSH)** button), and sends live `ISP_PARAMS` calibration updates (`BLC`, `R/G/B` gains, exposure, analog gain, gamma, `AE`/`AWB`/`HIST0`) while plotting `ISP_STATS` histograms.
+
+Full protocol spec and localhost/staged test commands: [`tools/vision_demo/README.md`](../../tools/vision_demo/README.md).
+
+### Quick Run Commands
+
+```sh
+# Board (over Wi-Fi, e.g. OV5647 on A7A/A5E or IMX214 on A7Z):
+vision-stream-board --board a7a --codec h264 --device /dev/video0 --enc /dev/video4 --port 5555 --bitrate-kbps 2000
+# Or staged Python helper (mock on PC, or v4l2 on board):
+python3 tools/vision_demo/board_streamer.py --board a7a --sensor ov5647 --source mock --codec rgb24 --no-detections --port 5555   # Stage 1: raw
+python3 tools/vision_demo/board_streamer.py --board a7a --sensor ov5647 --source mock --codec h264  --no-detections --port 5555   # Stage 2: H.264
+python3 tools/vision_demo/board_streamer.py --board a7a --sensor ov5647 --source mock --codec rgb24 --detections    --port 5555   # Stage 3: NPU raw
+python3 tools/vision_demo/board_streamer.py --board a7a --sensor ov5647 --source mock --codec h264  --detections    --port 5555   # Stage 4: NPU H.264
+python3 tools/vision_demo/board_streamer.py --board a7z --sensor imx214 --source mock --codec h265  --detections    --port 5555   # Stage 5: A7Z 70mm stereo H.265
+```
+
+```bash
+# Host PC Dear ImGui viewer (GUI, Wi-Fi reconnect + ISP Calibration panel):
+./tools/vision_demo/run_viewer.sh --host <BOARD_IP_OR_127.0.0.1> --port 5555
+```
+
+---
+
 ### Open items (to be checked by readback or the UM, not taken from vendor or forum)
 
 1. Real CSI/ISP clock maximum: not in DS or UM. Try rates on silicon (frame error counters at 300 / 400 / 540 / 600 MHz).

@@ -50,6 +50,7 @@ On **Cubie A7Z v2**, **2× Radxa Camera 13M 214 (Sony IMX214)** stream **concurr
 | **Live CSI → VE_ENC H.265 CBR/VBR (zero-copy)** | **30.00 fps** (`1 & 4 Mbps`) | **1.55%** (1 core) | `v4l2-compliance` 49/49; 0 errors in `avdec_h265` / `libde265dec` |
 
 - **Camera & ISP Bring-Up Guide**: [docs/common/CAMERA_V4L2_GUIDE.md](docs/common/CAMERA_V4L2_GUIDE.md)
+- **Wi-Fi Vision Demo, Staged Compressed Examples & ISP Calibration App (A7Z / A7A / A5E)**: [`tools/vision_demo/README.md`](tools/vision_demo/README.md) (How-To & `CUBV` v1 protocol), [`tools/vision_demo/compressed_examples.py`](tools/vision_demo/compressed_examples.py) (6 staged raw/H.264/H.265 examples with `ffprobe` + PSNR/SSIM), [`tools/vision_demo/run_viewer.sh`](tools/vision_demo/run_viewer.sh) (Python Dear ImGui PC viewer + live ISP 602 calibration + SSH board validator [`board_validator.py`](tools/vision_demo/board_validator.py)), and Buildroot package [`project-cubie-a5e/package/vision-stream/`](project-cubie-a5e/package/vision-stream/) (`BR2_PACKAGE_VISION_STREAM=y` -> `/usr/bin/vision-stream-board`, `/usr/bin/vision-stream-py`, `/usr/bin/cam_check`, `/usr/bin/csi-enc-zerocopy` baked into `sdcard.img`)
 - **`libcamera` `sun60i-isp` Pipeline & IPA Patch**: [0001-libcamera-add-sun60i-isp-pipeline-handler-and-IPA.patch](project-cubie-a5e/board/radxa/cubie_a7a/patches/packages/libcamera/0001-libcamera-add-sun60i-isp-pipeline-handler-and-IPA.patch)
 - **Hardware Video Encoder Guide (H.264 / H.265)**: [docs/common/A733_VE_ENCODER_GUIDE.md](docs/common/A733_VE_ENCODER_GUIDE.md)
 - **Silicon Bring-Up Logs & Captures**: [logs/a7a-ve-enc-20261114/RESULTS.md](logs/a7a-ve-enc-20261114/RESULTS.md)
@@ -206,7 +207,7 @@ cubie-a5e/
 ├── project-cubie-a5e/           # Buildroot BR2_EXTERNAL (boards, configs, dts-overlay, packages)
 ├── firmware/                    # Co-processor firmware (common HAL, bare-metal/FreeRTOS E906/E902, HiFi4 DSP)
 ├── testing/                     # Automated hardware benches (npu_sweep.py, camera_sweep.py, test_a7z_validation.py)
-├── tools/                       # run_full_sweep.py, sweep_gcov.py, sync_kernel.sh, setup_workspace.sh
+├── tools/                       # run_full_sweep.py, sweep_gcov.py, sync_kernel.sh, setup_workspace.sh, vision_demo/
 ├── logs/                        # Dated hardware test and benchmark logs
 ├── wiki/                        # Generated sweep reports
 └── docs/                        # Architecture, platform, subsystem guides, and engineering articles
@@ -218,7 +219,8 @@ cubie-a5e/
 
 ### Architecture & Subsystem Guides
 - **[Linux RemoteProc and Mailbox Driver Guide](docs/architecture/LINUX_REMOTEPROC_AND_MAILBOX_DRIVER_GUIDE.md)** — Lifecycle state machines, SMP concurrency, and MMIO mapping.
-- **[Allwinner A733 Camera & Hardware ISP Guide](docs/common/CAMERA_V4L2_GUIDE.md)** — MIPI CSI-2, V4L2 Media Controller, zero-copy CMA, and ISP 602 (`sun60i-isp`) + `libcamera`.
+- **[Allwinner A733 Camera & Hardware ISP Guide](docs/common/CAMERA_V4L2_GUIDE.md)** — MIPI CSI-2, V4L2 Media Controller, zero-copy CMA, and ISP 602 (`sun60i-isp`) + `libcamera` (§10 covers the Wi-Fi Vision Demo & ISP Calibration App).
+- **[Wi-Fi Vision Demo & ISP Calibration How-To](tools/vision_demo/README.md)** — `CUBV` v1 protocol, staged raw/H.264/H.265 examples ([`compressed_examples.py`](tools/vision_demo/compressed_examples.py)), Dear ImGui PC viewer ([`run_viewer.sh`](tools/vision_demo/run_viewer.sh)), and SSH board validator ([`board_validator.py`](tools/vision_demo/board_validator.py)).
 - **[Allwinner A733 Video Encoding Guide](docs/common/A733_VE_ENCODER_GUIDE.md)** — Cedrus H.264/H.265 encoder (`0x01c10000`) and zero-copy CSI → VE `dma-buf` pipelines.
 - **[Allwinner A733 / T527 3.0 TOPS NPU Guide](docs/common/NPU_ACCELERATION_GUIDE.md)** — The one NPU guide: `etnaviv` DRM, Mesa 26.1.7 Teflon (`0001`–`0015`), op/driver map, gap plan, and `npu_sweep.py` bench.
 - **[AIC8800 Wi-Fi 6 Subsystem Guide](docs/common/WIFI_AIC8800_GUIDE.md)** — `aic8800-rfcv3` SDIO/USB architecture, `aic_load_fw` lifecycle, and active `wireless-next` v5 upstream work.

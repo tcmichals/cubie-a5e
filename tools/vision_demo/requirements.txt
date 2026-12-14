@@ -1,0 +1,4 @@
+imgui-bundle
+PyOpenGL
+numpy
+Pillow

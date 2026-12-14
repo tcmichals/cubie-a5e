@@ -1,0 +1,7 @@
+config BR2_PACKAGE_VISION_STREAM
+	bool "vision-stream"
+	help
+	  Board-side CUBV v1 Wi-Fi camera/NPU streamer and camera test
+	  utilities (/usr/bin/vision-stream-board, /usr/bin/vision-stream-py,
+	  /usr/bin/cam_check, /usr/bin/csi-enc-zerocopy) for Cubie A7Z,
+	  Cubie A7A, and Cubie A5E.

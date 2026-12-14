@@ -36,9 +36,10 @@ scratch/
 !project-cubie-a5e/board/**/tools/dragonsecboot
 !project-cubie-a5e/board/radxa/cubie_a7a/rootfs-overlay/**/aic_load_fw.ko
 
-# Python caches
+# Python caches and virtualenvs
 __pycache__/
 *.pyc
+.venv/
 
 # Logs
 *.log
