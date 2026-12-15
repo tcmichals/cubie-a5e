@@ -970,7 +970,7 @@ def run_imgui_gui(
         "isp": IspParams(blc=264, r_gain=1.05, g_gain=1.0, b_gain=2.65, exposure_us=36000, analog_gain=1.5),
         "isp_cam_idx": 0,
         "codec_idx": 0,
-        "cam_sel_idx": 1,
+        "cam_sel_idx": 0,
         "detect_idx": 1,
         "restarting": False,
         "val_lock": threading.Lock(),
@@ -987,8 +987,9 @@ def run_imgui_gui(
         ("Uncompressed NV12", "nv12", 18),
     ]
     CAM_PRESETS = [
-        ("CSI-R (/dev/video0)", "/dev/video0", "/dev/video2", "/dev/v4l-subdev7", "/dev/i2c-3", "CSI-R", "/dev/media0", "imx214 3-0010", "sun60i-isp"),
-        ("CSI-L (/dev/video1)", "/dev/video1", "/dev/video4", "/dev/v4l-subdev3", "/dev/i2c-4", "CSI-L", "/dev/media1", "imx214 4-0010", "sun60i-isp-ch1"),
+        ("Dual Stereo (CSI-L | CSI-R)", True, "/dev/video0", "/dev/video2", "/dev/v4l-subdev7", "/dev/i2c-3", "CSI-R", "/dev/media0", "imx214 3-0010", "sun60i-isp"),
+        ("CSI-R (/dev/video0)", False, "/dev/video0", "/dev/video2", "/dev/v4l-subdev7", "/dev/i2c-3", "CSI-R", "/dev/media0", "imx214 3-0010", "sun60i-isp"),
+        ("CSI-L (/dev/video1)", False, "/dev/video1", "/dev/video4", "/dev/v4l-subdev3", "/dev/i2c-4", "CSI-L", "/dev/media1", "imx214 4-0010", "sun60i-isp-ch1"),
     ]
     DETECT_PRESETS = [
         ("Detect: Off", ""),
@@ -1001,11 +1002,19 @@ def run_imgui_gui(
             return
         state["restarting"] = True
         label, codec_arg, qp_arg = CODEC_PRESETS[state["codec_idx"]]
-        cam_label, vdev, pdev, sdev, vcmdev, cname, mdev, sens, isp_ent = CAM_PRESETS[state["cam_sel_idx"]]
+        cam_label, is_dual, vdev, pdev, sdev, vcmdev, cname, mdev, sens, isp_ent = CAM_PRESETS[state["cam_sel_idx"]]
         det_label, det_flags = DETECT_PRESETS[state["detect_idx"]]
-        state["last_msg"] = f"Restarting board: {label} / {cname} / {det_label}..."
+        state["last_msg"] = f"Restarting board: {label} / {cam_label} / {det_label}..."
 
         def worker() -> None:
+            dual_setup = (
+                "media-ctl -d /dev/media1 -V '\"imx214 4-0010\":0 [fmt:SRGGB10_1X10/1920x1080]' 2>/dev/null || true; "
+                "media-ctl -d /dev/media1 -V '\"sun60i-isp-ch1\":0 [fmt:SRGGB10_1X10/1920x1080]' 2>/dev/null || true; "
+                "media-ctl -d /dev/media1 -V '\"sun60i-isp-ch1\":1 [fmt:YUYV8_1_5X8/1920x1080]' 2>/dev/null || true; "
+            ) if is_dual else ""
+            dual_flags = (
+                "--device2 /dev/video1 --isp-params2 /dev/video4 --sensor-subdev2 /dev/v4l-subdev3 --vcm-i2c2 /dev/i2c-4"
+            ) if is_dual else ""
             remote_cmd = (
                 "if [ -f /tmp/vision_stream_loop.pid ]; then kill -9 $(cat /tmp/vision_stream_loop.pid) 2>/dev/null || true; fi; "
                 "killall -9 vision-stream-board 2>/dev/null || true; "
@@ -1013,10 +1022,11 @@ def run_imgui_gui(
                 f"media-ctl -d {mdev} -V '\"{sens}\":0 [fmt:SRGGB10_1X10/1920x1080]' 2>/dev/null || true; "
                 f"media-ctl -d {mdev} -V '\"{isp_ent}\":0 [fmt:SRGGB10_1X10/1920x1080]' 2>/dev/null || true; "
                 f"media-ctl -d {mdev} -V '\"{isp_ent}\":1 [fmt:YUYV8_1_5X8/1920x1080]' 2>/dev/null || true; "
+                f"{dual_setup}"
                 f"nohup sh -c 'echo $$ > /tmp/vision_stream_loop.pid; while true; do "
                 f"/usr/bin/vision-stream-board --board a7z --codec {codec_arg} --qp {qp_arg} "
                 f"--device {vdev} --enc /dev/video6 --isp-params {pdev} --sensor-subdev {sdev} --vcm-i2c {vcmdev} --name {cname} "
-                f"--port {receiver.port} --width 1920 --height 1080 --fps 30 {det_flags}; sleep 0.5; done' "
+                f"--port {receiver.port} --width 1920 --height 1080 --fps 30 {dual_flags} {det_flags}; sleep 0.5; done' "
                 ">/tmp/vision_stream.log 2>&1 </dev/null &"
             )
             try:

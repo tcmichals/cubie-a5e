@@ -811,8 +811,22 @@ static void read_board_cpu_temp(uint64_t *prev_total, uint64_t *prev_idle,
 	}
 }
 
-static int run_board_stream(const struct stream_cfg *cfg)
+struct cam_worker_ctx {
+	const struct stream_cfg *cfg;
+	const char *cap_dev;
+	const char *isp_params_dev;
+	const char *sensor_subdev;
+	uint8_t cam_id;
+	bool run_detector;
+	int cli;
+	pthread_mutex_t *send_mtx;
+	volatile int *stop_flag;
+};
+
+static void *cam_worker_thread(void *arg)
 {
+	struct cam_worker_ctx *w = (struct cam_worker_ctx *)arg;
+	const struct stream_cfg *cfg = w->cfg;
 	const bool is_raw_nv12 = strcmp(cfg->codec_name, "nv12") == 0;
 	const bool is_hevc = strcmp(cfg->codec_name, "h265") == 0;
 	const uint32_t v4l2_codec = is_hevc ? V4L2_PIX_FMT_HEVC : V4L2_PIX_FMT_H264;
@@ -820,30 +834,29 @@ static int run_board_stream(const struct stream_cfg *cfg)
 		? CUBV_CODEC_NV12_RAW
 		: (is_hevc ? CUBV_CODEC_H265_ANNEXB : CUBV_CODEC_H264_ANNEXB);
 
-	int cap_fd = open(cfg->cap_dev, O_RDWR);
+	int cap_fd = open(w->cap_dev, O_RDWR);
 	if (cap_fd < 0) {
-		fprintf(stderr, "ERROR: open capture device %s failed: %s\n",
-			cfg->cap_dev, strerror(errno));
-		return 1;
+		fprintf(stderr, "ERROR: open capture %s failed: %s\n", w->cap_dev, strerror(errno));
+		*w->stop_flag = 1;
+		return NULL;
 	}
 	int enc_fd = -1;
 	if (!is_raw_nv12) {
 		enc_fd = open(cfg->enc_dev, O_RDWR);
 		if (enc_fd < 0) {
-			fprintf(stderr, "ERROR: open encoder device %s failed: %s\n",
-				cfg->enc_dev, strerror(errno));
+			fprintf(stderr, "ERROR: open encoder %s failed: %s\n", cfg->enc_dev, strerror(errno));
 			close(cap_fd);
-			return 1;
+			*w->stop_flag = 1;
+			return NULL;
 		}
 	}
 	int heap_fd = open("/dev/dma_heap/default_cma_region", O_RDWR);
 	if (heap_fd < 0) {
-		fprintf(stderr, "ERROR: open /dev/dma_heap/default_cma_region failed: %s\n",
-			strerror(errno));
-		if (enc_fd >= 0)
-			close(enc_fd);
+		perror("open default_cma_region");
+		if (enc_fd >= 0) close(enc_fd);
 		close(cap_fd);
-		return 1;
+		*w->stop_flag = 1;
+		return NULL;
 	}
 
 	enum { NUM_BUFS = 4 };
@@ -859,7 +872,9 @@ static int run_board_stream(const struct stream_cfg *cfg)
 		};
 		if (xioctl(heap_fd, DMA_HEAP_IOCTL_ALLOC, &alloc) < 0) {
 			perror("DMA_HEAP_IOCTL_ALLOC");
-			return 1;
+			close(heap_fd);
+			*w->stop_flag = 1;
+			return NULL;
 		}
 		buf_fds[i] = (int)alloc.fd;
 		buf_maps[i] = mmap(NULL, buf_size, PROT_READ, MAP_SHARED, buf_fds[i], 0);
@@ -875,9 +890,9 @@ static int run_board_stream(const struct stream_cfg *cfg)
 	};
 	if (xioctl(cap_fd, VIDIOC_S_FMT, &cap_fmt) < 0) {
 		perror("capture VIDIOC_S_FMT");
-		return 1;
+		*w->stop_flag = 1;
+		return NULL;
 	}
-
 	struct v4l2_requestbuffers cap_req = {
 		.count = NUM_BUFS,
 		.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
@@ -885,13 +900,11 @@ static int run_board_stream(const struct stream_cfg *cfg)
 	};
 	if (xioctl(cap_fd, VIDIOC_REQBUFS, &cap_req) < 0) {
 		perror("capture VIDIOC_REQBUFS");
-		return 1;
+		*w->stop_flag = 1;
+		return NULL;
 	}
 
-	struct {
-		void *start;
-		size_t length;
-	} enc_cap_bufs[NUM_BUFS];
+	struct { void *start; size_t length; } enc_cap_bufs[NUM_BUFS];
 	memset(enc_cap_bufs, 0, sizeof(enc_cap_bufs));
 
 	if (!is_raw_nv12) {
@@ -902,30 +915,20 @@ static int run_board_stream(const struct stream_cfg *cfg)
 			.fmt.pix.pixelformat = V4L2_PIX_FMT_NV12,
 			.fmt.pix.field = V4L2_FIELD_NONE,
 		};
-		if (xioctl(enc_fd, VIDIOC_S_FMT, &enc_out_fmt) < 0) {
-			perror("encoder out VIDIOC_S_FMT");
-			return 1;
-		}
-
 		struct v4l2_format enc_cap_fmt = {
 			.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
 			.fmt.pix.pixelformat = v4l2_codec,
 		};
-		if (xioctl(enc_fd, VIDIOC_S_FMT, &enc_cap_fmt) < 0) {
-			perror("encoder cap VIDIOC_S_FMT");
-			return 1;
+		if (xioctl(enc_fd, VIDIOC_S_FMT, &enc_out_fmt) < 0 ||
+		    xioctl(enc_fd, VIDIOC_S_FMT, &enc_cap_fmt) < 0) {
+			perror("encoder VIDIOC_S_FMT");
+			*w->stop_flag = 1;
+			return NULL;
 		}
-
-		struct v4l2_control ctrl = {
-			.id = V4L2_CID_MPEG_VIDEO_BITRATE,
-			.value = (int32_t)(cfg->bitrate_kbps * 1000u),
-		};
+		struct v4l2_control ctrl = { .id = V4L2_CID_MPEG_VIDEO_BITRATE, .value = (int32_t)(cfg->bitrate_kbps * 1000u) };
 		xioctl(enc_fd, VIDIOC_S_CTRL, &ctrl);
-
-		ctrl.id = V4L2_CID_MPEG_VIDEO_GOP_SIZE;
-		ctrl.value = (int32_t)cfg->gop;
+		ctrl.id = V4L2_CID_MPEG_VIDEO_GOP_SIZE; ctrl.value = (int32_t)cfg->gop;
 		xioctl(enc_fd, VIDIOC_S_CTRL, &ctrl);
-
 		const int qp = (cfg->qp >= 10 && cfg->qp <= 45) ? cfg->qp : 18;
 		const struct { uint32_t id; int32_t val; } enc_ctrls[] = {
 			{ V4L2_CID_MPEG_VIDEO_H264_I_FRAME_QP, qp },
@@ -937,70 +940,124 @@ static int run_board_stream(const struct stream_cfg *cfg)
 			{ V4L2_CID_MPEG_VIDEO_PREPEND_SPSPPS_TO_IDR, 1 },
 		};
 		for (size_t c = 0; c < sizeof(enc_ctrls) / sizeof(enc_ctrls[0]); c++) {
-			ctrl.id = enc_ctrls[c].id;
-			ctrl.value = enc_ctrls[c].val;
+			ctrl.id = enc_ctrls[c].id; ctrl.value = enc_ctrls[c].val;
 			xioctl(enc_fd, VIDIOC_S_CTRL, &ctrl);
 		}
-
-		struct v4l2_requestbuffers enc_out_req = {
-			.count = NUM_BUFS,
-			.type = V4L2_BUF_TYPE_VIDEO_OUTPUT,
-			.memory = V4L2_MEMORY_DMABUF,
-		};
-		if (xioctl(enc_fd, VIDIOC_REQBUFS, &enc_out_req) < 0) {
-			perror("encoder out VIDIOC_REQBUFS");
-			return 1;
+		struct v4l2_requestbuffers eo = { .count = NUM_BUFS, .type = V4L2_BUF_TYPE_VIDEO_OUTPUT, .memory = V4L2_MEMORY_DMABUF };
+		struct v4l2_requestbuffers ec = { .count = NUM_BUFS, .type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_MMAP };
+		if (xioctl(enc_fd, VIDIOC_REQBUFS, &eo) < 0 || xioctl(enc_fd, VIDIOC_REQBUFS, &ec) < 0) {
+			perror("encoder VIDIOC_REQBUFS");
+			*w->stop_flag = 1;
+			return NULL;
 		}
-
-		struct v4l2_requestbuffers enc_cap_req = {
-			.count = NUM_BUFS,
-			.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
-			.memory = V4L2_MEMORY_MMAP,
-		};
-		if (xioctl(enc_fd, VIDIOC_REQBUFS, &enc_cap_req) < 0) {
-			perror("encoder cap VIDIOC_REQBUFS");
-			return 1;
-		}
-
 		for (int i = 0; i < NUM_BUFS; i++) {
-			struct v4l2_buffer b = {
-				.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
-				.memory = V4L2_MEMORY_MMAP,
-				.index = (uint32_t)i,
-			};
-			if (xioctl(enc_fd, VIDIOC_QUERYBUF, &b) < 0) {
-				perror("encoder VIDIOC_QUERYBUF");
-				return 1;
-			}
+			struct v4l2_buffer b = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_MMAP, .index = (uint32_t)i };
+			if (xioctl(enc_fd, VIDIOC_QUERYBUF, &b) < 0) { *w->stop_flag = 1; return NULL; }
 			enc_cap_bufs[i].length = b.length;
 			enc_cap_bufs[i].start = mmap(NULL, b.length, PROT_READ, MAP_SHARED, enc_fd, b.m.offset);
-			if (enc_cap_bufs[i].start == MAP_FAILED) {
-				perror("mmap encoder cap");
-				return 1;
-			}
-			if (xioctl(enc_fd, VIDIOC_QBUF, &b) < 0) {
-				perror("encoder cap VIDIOC_QBUF");
-				return 1;
-			}
+			if (enc_cap_bufs[i].start == MAP_FAILED || xioctl(enc_fd, VIDIOC_QBUF, &b) < 0) { *w->stop_flag = 1; return NULL; }
 		}
 	}
 
 	struct npu_detector det;
-	bool npu_ok = npu_detector_init(&det, cfg->npu_model, cfg->detect_cpu);
+	bool det_ok = w->run_detector && npu_detector_init(&det, cfg->npu_model, cfg->detect_cpu);
 
 	for (int i = 0; i < NUM_BUFS; i++) {
 		struct v4l2_buffer b = {
-			.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
-			.memory = V4L2_MEMORY_DMABUF,
-			.index = (uint32_t)i,
-			.m.fd = buf_fds[i],
-			.length = (uint32_t)buf_size,
+			.type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_DMABUF,
+			.index = (uint32_t)i, .m.fd = buf_fds[i], .length = (uint32_t)buf_size,
 		};
-		if (xioctl(cap_fd, VIDIOC_QBUF, &b) < 0) {
-			perror("capture init VIDIOC_QBUF");
-			return 1;
-		}
+		if (xioctl(cap_fd, VIDIOC_QBUF, &b) < 0) { *w->stop_flag = 1; return NULL; }
 	}
+
+	int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+	if (xioctl(cap_fd, VIDIOC_STREAMON, &type) < 0) {
+		perror("capture STREAMON");
+		*w->stop_flag = 1;
+		return NULL;
+	}
+	if (!is_raw_nv12) {
+		type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
+		if (xioctl(enc_fd, VIDIOC_STREAMON, &type) < 0) { *w->stop_flag = 1; return NULL; }
+		type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+		if (xioctl(enc_fd, VIDIOC_STREAMON, &type) < 0) { *w->stop_flag = 1; return NULL; }
+	}
+
+	apply_isp_and_sensor(w->isp_params_dev, w->sensor_subdev, 264, 1.05, 1.0, 2.65, 36000, 1.5);
+
+	for (uint64_t seq = 0; !(*w->stop_flag) && (cfg->max_frames <= 0 || seq < (uint64_t)cfg->max_frames); seq++) {
+		struct v4l2_buffer cap_b = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_DMABUF };
+		if (xioctl(cap_fd, VIDIOC_DQBUF, &cap_b) < 0)
+			break;
+		uint64_t ts_us = monotonic_us();
+		int rc = 0;
+
+		if (is_raw_nv12) {
+			struct dma_buf_sync sync = { .flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ };
+			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
+			pthread_mutex_lock(w->send_mtx);
+			rc = cubv_send_packet(w->cli, CUBV_MSG_VIDEO_FRAME, w->cam_id,
+					      CUBV_FLAG_KEYFRAME, seq, ts_us,
+					      cubv_codec, buf_maps[cap_b.index], (uint32_t)nv12_size);
+			pthread_mutex_unlock(w->send_mtx);
+			sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
+			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
+		} else {
+			struct v4l2_buffer enc_out_b = {
+				.type = V4L2_BUF_TYPE_VIDEO_OUTPUT, .memory = V4L2_MEMORY_DMABUF,
+				.index = cap_b.index, .m.fd = buf_fds[cap_b.index],
+				.length = (uint32_t)buf_size, .bytesused = (uint32_t)nv12_size,
+				.timestamp = cap_b.timestamp,
+			};
+			if (xioctl(enc_fd, VIDIOC_QBUF, &enc_out_b) < 0)
+				break;
+			struct v4l2_buffer enc_cap_b = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_MMAP };
+			if (xioctl(enc_fd, VIDIOC_DQBUF, &enc_cap_b) < 0)
+				break;
+			uint8_t flags = (enc_cap_b.flags & V4L2_BUF_FLAG_KEYFRAME) ? CUBV_FLAG_KEYFRAME : 0;
+			pthread_mutex_lock(w->send_mtx);
+			rc = cubv_send_packet(w->cli, CUBV_MSG_VIDEO_FRAME, w->cam_id, flags, seq, ts_us,
+					      cubv_codec, enc_cap_bufs[enc_cap_b.index].start, enc_cap_b.bytesused);
+			pthread_mutex_unlock(w->send_mtx);
+			xioctl(enc_fd, VIDIOC_QBUF, &enc_cap_b);
+			xioctl(enc_fd, VIDIOC_DQBUF, &enc_out_b);
+		}
+
+		if (rc == 0 && det_ok && (seq % 4u == 0u) && buf_maps[cap_b.index] != MAP_FAILED) {
+			struct dma_buf_sync sync = { .flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ };
+			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
+			pthread_mutex_lock(w->send_mtx);
+			npu_run_and_send(&det, w->cli, w->cam_id, seq, ts_us,
+					 buf_maps[cap_b.index], cfg->width, cfg->height);
+			pthread_mutex_unlock(w->send_mtx);
+			sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
+			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
+		}
+
+		cap_b.m.fd = buf_fds[cap_b.index];
+		cap_b.length = (uint32_t)buf_size;
+		xioctl(cap_fd, VIDIOC_QBUF, &cap_b);
+		if (rc < 0)
+			break;
+	}
+
+	*w->stop_flag = 1;
+	type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+	xioctl(cap_fd, VIDIOC_STREAMOFF, &type);
+	if (enc_fd >= 0) {
+		xioctl(enc_fd, VIDIOC_STREAMOFF, &type);
+		type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
+		xioctl(enc_fd, VIDIOC_STREAMOFF, &type);
+		close(enc_fd);
+	}
+	close(cap_fd);
+	return NULL;
+}
+
+static int run_board_stream(const struct stream_cfg *cfg)
+{
+	const bool is_raw_nv12 = strcmp(cfg->codec_name, "nv12") == 0;
+	const bool is_dual = (cfg->cap_dev2 && cfg->cap_dev2[0]);
 
 	int srv = socket(AF_INET, SOCK_STREAM, 0);
 	int one = 1;
@@ -1020,119 +1077,67 @@ static int run_board_stream(const struct stream_cfg *cfg)
 	int cli = accept(srv, NULL, NULL);
 	if (cli < 0) {
 		perror("accept");
+		close(srv);
 		return 1;
 	}
 	setsockopt(cli, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
 
-	int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-	if (xioctl(cap_fd, VIDIOC_STREAMON, &type) < 0) {
-		perror("capture STREAMON");
-		return 1;
-	}
-	if (!is_raw_nv12) {
-		type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
-		if (xioctl(enc_fd, VIDIOC_STREAMON, &type) < 0) {
-			perror("encoder out STREAMON");
-			return 1;
-		}
-		type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-		if (xioctl(enc_fd, VIDIOC_STREAMON, &type) < 0) {
-			perror("encoder cap STREAMON");
-			return 1;
-		}
-	}
-
-	/* Auto-apply BLC(-264) + indoor neutral WB + sRGB CCM on stream start */
-	apply_isp_and_sensor(cfg->isp_params_dev, cfg->sensor_subdev,
-			     264, 1.05, 1.0, 2.65, 36000, 1.5);
-
 	if (cubv_send_hello(cli, CUBV_FLAG_NONE, is_raw_nv12 ? "v4l2-raw" : "v4l2-cedrus", cfg) < 0) {
 		perror("cubv_send_hello");
+		close(cli);
+		close(srv);
 		return 1;
 	}
 
+	pthread_mutex_t send_mtx = PTHREAD_MUTEX_INITIALIZER;
+	volatile int stop_flag = 0;
+
+	struct cam_worker_ctx w0 = {
+		.cfg = cfg, .cap_dev = cfg->cap_dev,
+		.isp_params_dev = cfg->isp_params_dev, .sensor_subdev = cfg->sensor_subdev,
+		.cam_id = is_dual ? 0 : cfg->cam_id, .run_detector = true,
+		.cli = cli, .send_mtx = &send_mtx, .stop_flag = &stop_flag,
+	};
+	pthread_t th0, th1;
+	pthread_create(&th0, NULL, cam_worker_thread, &w0);
+
+	struct cam_worker_ctx w1 = {
+		.cfg = cfg, .cap_dev = cfg->cap_dev2,
+		.isp_params_dev = cfg->isp_params_dev2, .sensor_subdev = cfg->sensor_subdev2,
+		.cam_id = 1, .run_detector = false,
+		.cli = cli, .send_mtx = &send_mtx, .stop_flag = &stop_flag,
+	};
+	if (is_dual)
+		pthread_create(&th1, NULL, cam_worker_thread, &w1);
+
 	uint64_t prev_cpu_total = 0, prev_cpu_idle = 0, last_stats_us = monotonic_us();
-	for (uint64_t seq = 0; cfg->max_frames <= 0 || seq < (uint64_t)cfg->max_frames; seq++) {
+	uint64_t stat_seq = 0;
+	while (!stop_flag) {
 		poll_client_isp_params(cli, cfg);
-
-		struct v4l2_buffer cap_b = {
-			.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
-			.memory = V4L2_MEMORY_DMABUF,
-		};
-		if (xioctl(cap_fd, VIDIOC_DQBUF, &cap_b) < 0)
-			break;
-
-		uint64_t ts_us = monotonic_us();
-		int rc = 0;
-
-		if (is_raw_nv12) {
-			struct dma_buf_sync sync = { .flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ };
-			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
-			rc = cubv_send_packet(cli, CUBV_MSG_VIDEO_FRAME, cfg->cam_id,
-					      CUBV_FLAG_KEYFRAME, seq, ts_us,
-					      cubv_codec, buf_maps[cap_b.index],
-					      (uint32_t)nv12_size);
-			sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
-			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
-		} else {
-			struct v4l2_buffer enc_out_b = {
-				.type = V4L2_BUF_TYPE_VIDEO_OUTPUT,
-				.memory = V4L2_MEMORY_DMABUF,
-				.index = cap_b.index,
-				.m.fd = buf_fds[cap_b.index],
-				.length = (uint32_t)buf_size,
-				.bytesused = (uint32_t)nv12_size,
-				.timestamp = cap_b.timestamp,
-			};
-			if (xioctl(enc_fd, VIDIOC_QBUF, &enc_out_b) < 0)
-				break;
-
-			struct v4l2_buffer enc_cap_b = {
-				.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
-				.memory = V4L2_MEMORY_MMAP,
-			};
-			if (xioctl(enc_fd, VIDIOC_DQBUF, &enc_cap_b) < 0)
-				break;
-
-			uint8_t flags = (enc_cap_b.flags & V4L2_BUF_FLAG_KEYFRAME) ? CUBV_FLAG_KEYFRAME : 0;
-			rc = cubv_send_packet(cli, CUBV_MSG_VIDEO_FRAME, cfg->cam_id, flags, seq, ts_us,
-					      cubv_codec,
-					      enc_cap_bufs[enc_cap_b.index].start,
-					      enc_cap_b.bytesused);
-
-			xioctl(enc_fd, VIDIOC_QBUF, &enc_cap_b);
-			xioctl(enc_fd, VIDIOC_DQBUF, &enc_out_b);
-		}
-
-		if (rc == 0 && npu_ok && (seq % 4u == 0u) && buf_maps[cap_b.index] != MAP_FAILED) {
-			struct dma_buf_sync sync = { .flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ };
-			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
-			npu_run_and_send(&det, cli, cfg->cam_id, seq, ts_us,
-					 buf_maps[cap_b.index], cfg->width, cfg->height);
-			sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
-			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
-		}
-
-		if (rc == 0 && (ts_us - last_stats_us) >= 1000000ULL) {
+		uint64_t now_us = monotonic_us();
+		if ((now_us - last_stats_us) >= 1000000ULL) {
 			double cpu_pct = 0.0, temp_c = 0.0;
 			read_board_cpu_temp(&prev_cpu_total, &prev_cpu_idle, &cpu_pct, &temp_c);
 			char sjson[192];
 			int sn = snprintf(sjson, sizeof(sjson),
 					  "{\"cpu_pct\":%.1f,\"temp_c\":%.1f,\"codec\":\"%s\",\"qp\":%d}",
 					  cpu_pct, temp_c, cfg->codec_name, cfg->qp);
-			if (sn > 0)
-				cubv_send_packet(cli, CUBV_MSG_STATS, cfg->cam_id, CUBV_FLAG_NONE,
-						 seq, ts_us, CUBV_CODEC_JSON, sjson, (uint32_t)sn);
-			last_stats_us = ts_us;
+			if (sn > 0) {
+				pthread_mutex_lock(&send_mtx);
+				if (cubv_send_packet(cli, CUBV_MSG_STATS, w0.cam_id, CUBV_FLAG_NONE,
+						     stat_seq++, now_us, CUBV_CODEC_JSON, sjson, (uint32_t)sn) < 0)
+					stop_flag = 1;
+				pthread_mutex_unlock(&send_mtx);
+			}
+			last_stats_us = now_us;
 		}
-
-		cap_b.m.fd = buf_fds[cap_b.index];
-		cap_b.length = (uint32_t)buf_size;
-		xioctl(cap_fd, VIDIOC_QBUF, &cap_b);
-		if (rc < 0)
-			break;
+		struct timespec ts = { .tv_sec = 0, .tv_nsec = 20000000L };
+		nanosleep(&ts, NULL);
 	}
 
+	pthread_join(th0, NULL);
+	if (is_dual)
+		pthread_join(th1, NULL);
 	close(cli);
 	close(srv);
 	return 0;
@@ -1207,14 +1212,22 @@ int main(int argc, char **argv)
 			cfg.cam_id = (uint8_t)atoi(argv[++i]);
 		} else if (strcmp(argv[i], "--device") == 0 && i + 1 < argc) {
 			cfg.cap_dev = argv[++i];
+		} else if (strcmp(argv[i], "--device2") == 0 && i + 1 < argc) {
+			cfg.cap_dev2 = argv[++i];
 		} else if (strcmp(argv[i], "--enc") == 0 && i + 1 < argc) {
 			cfg.enc_dev = argv[++i];
 		} else if (strcmp(argv[i], "--isp-params") == 0 && i + 1 < argc) {
 			cfg.isp_params_dev = argv[++i];
+		} else if (strcmp(argv[i], "--isp-params2") == 0 && i + 1 < argc) {
+			cfg.isp_params_dev2 = argv[++i];
 		} else if (strcmp(argv[i], "--sensor-subdev") == 0 && i + 1 < argc) {
 			cfg.sensor_subdev = argv[++i];
+		} else if (strcmp(argv[i], "--sensor-subdev2") == 0 && i + 1 < argc) {
+			cfg.sensor_subdev2 = argv[++i];
 		} else if (strcmp(argv[i], "--vcm-i2c") == 0 && i + 1 < argc) {
 			cfg.vcm_i2c = argv[++i];
+		} else if (strcmp(argv[i], "--vcm-i2c2") == 0 && i + 1 < argc) {
+			cfg.vcm_i2c2 = argv[++i];
 		} else if (strcmp(argv[i], "--npu-model") == 0 && i + 1 < argc) {
 			cfg.npu_model = argv[++i];
 		} else if (strcmp(argv[i], "--detect-cpu") == 0) {
