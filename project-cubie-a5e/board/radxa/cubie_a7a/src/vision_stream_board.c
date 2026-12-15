@@ -608,7 +608,7 @@ static void poll_client_isp_params(int cli, const struct stream_cfg *cfg)
 		}
 		buf[hdr.payload_len] = '\0';
 		if (hdr.msg_type == CUBV_MSG_ISP_PARAMS) {
-			double blc = 264.0, rg = 1.05, gg = 1.0, bg = 2.65, exp_us = 36000.0, again = 1.5, focus = -1.0, tp = -1.0;
+			double blc = 264.0, rg = 1.05, gg = 1.0, bg = 2.65, exp_us = 36000.0, again = 10.0, focus = -1.0, tp = -1.0;
 			json_get_double(buf, "blc", &blc);
 			json_get_double(buf, "r_gain", &rg);
 			json_get_double(buf, "g_gain", &gg);
@@ -1285,7 +1285,7 @@ static void *cam_worker_thread(void *arg)
 		if (xioctl(enc_fd, VIDIOC_STREAMON, &type) < 0) { *w->stop_flag = 1; return NULL; }
 	}
 
-	apply_isp_and_sensor(w->isp_params_dev, w->sensor_subdev, 264, 1.05, 1.0, 2.65, 36000, 1.5, -1);
+	apply_isp_and_sensor(w->isp_params_dev, w->sensor_subdev, 264, 1.05, 1.0, 2.65, 36000, 10.0, -1);
 
 	for (uint64_t seq = 0; !(*w->stop_flag) && (cfg->max_frames <= 0 || seq < (uint64_t)cfg->max_frames); seq++) {
 		struct v4l2_buffer cap_b = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_DMABUF };

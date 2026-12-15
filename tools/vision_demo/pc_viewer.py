@@ -1002,7 +1002,7 @@ def run_imgui_gui(
         "recording": bool(receiver.record_dir),
         "rec_dir": receiver.record_dir or "/tmp/cubie_recordings",
         "last_msg": "",
-        "isp": IspParams(blc=264, r_gain=1.05, g_gain=1.0, b_gain=2.65, exposure_us=36000, analog_gain=1.5),
+        "isp": IspParams(blc=264, r_gain=1.05, g_gain=1.0, b_gain=2.65, exposure_us=36000, analog_gain=10.0),
         "isp_cam_idx": 0,
         "codec_idx": 2,
         "cam_sel_idx": 0,
@@ -1395,7 +1395,7 @@ def run_imgui_gui(
                         state["last_msg"] = f"Auto WB: R={p.r_gain:.2f} G={p.g_gain:.2f} B={p.b_gain:.2f}"
         imgui.same_line()
         if imgui.button("Reset Defaults"):
-            state["isp"] = IspParams(blc=264 if sensor_name == "imx214" else 64, r_gain=1.05, g_gain=1.0, b_gain=2.65)
+            state["isp"] = IspParams(blc=264 if sensor_name == "imx214" else 64, r_gain=1.05, g_gain=1.0, b_gain=2.65, exposure_us=36000, analog_gain=10.0)
         imgui.same_line()
         if imgui.button("Save Calib JSON"):
             calib_out = f"/tmp/isp_calib_{board_id}_{sensor_name}.json"
