@@ -1007,14 +1007,16 @@ def run_imgui_gui(
 
         def worker() -> None:
             remote_cmd = (
-                "for p in $(ps | grep vision-stream | grep -v grep | awk '{print $1}'); do kill -9 $p 2>/dev/null; done; "
+                "if [ -f /tmp/vision_stream_loop.pid ]; then kill -9 $(cat /tmp/vision_stream_loop.pid) 2>/dev/null || true; fi; "
+                "killall -9 vision-stream-board 2>/dev/null || true; "
                 "sleep 0.3; "
                 f"media-ctl -d {mdev} -V '\"{sens}\":0 [fmt:SRGGB10_1X10/1920x1080]' 2>/dev/null || true; "
                 f"media-ctl -d {mdev} -V '\"{isp_ent}\":0 [fmt:SRGGB10_1X10/1920x1080]' 2>/dev/null || true; "
                 f"media-ctl -d {mdev} -V '\"{isp_ent}\":1 [fmt:YUYV8_1_5X8/1920x1080]' 2>/dev/null || true; "
-                f"nohup sh -c \"while true; do /usr/bin/vision-stream-board --board a7z --codec {codec_arg} --qp {qp_arg} "
+                f"nohup sh -c 'echo $$ > /tmp/vision_stream_loop.pid; while true; do "
+                f"/usr/bin/vision-stream-board --board a7z --codec {codec_arg} --qp {qp_arg} "
                 f"--device {vdev} --enc /dev/video6 --isp-params {pdev} --sensor-subdev {sdev} --vcm-i2c {vcmdev} --name {cname} "
-                f"--port {receiver.port} --width 1920 --height 1080 --fps 30 {det_flags}; sleep 0.5; done\" "
+                f"--port {receiver.port} --width 1920 --height 1080 --fps 30 {det_flags}; sleep 0.5; done' "
                 ">/tmp/vision_stream.log 2>&1 </dev/null &"
             )
             try:
@@ -1104,6 +1106,14 @@ def run_imgui_gui(
             imgui.text(f"| Stereo Mount {baseline:.0f} mm")
         imgui.same_line()
         imgui.text(f"| Reconnects: {receiver.reconnects}")
+        first_cams = receiver.sorted_cameras()
+        if first_cams and first_cams[0].metrics.board_stats:
+            bs = first_cams[0].metrics.board_stats
+            imgui.same_line()
+            imgui.text_colored(
+                imgui.ImVec4(0.45, 0.95, 0.65, 1.0),
+                f"| Board CPU: {bs.get('cpu_pct', 0.0):.1f}% | Temp: {bs.get('temp_c', 0.0):.1f}C",
+            )
 
         _, state["show_detections"] = imgui.checkbox("Detections", state["show_detections"])
         imgui.same_line()
@@ -1154,8 +1164,8 @@ def run_imgui_gui(
 
         cams = receiver.sorted_cameras()
         avail = imgui.get_content_region_avail()
-        bottom_h = 245.0
-        video_area_h = max(220.0, avail.y - bottom_h - 12.0)
+        bottom_h = 320.0
+        video_area_h = max(260.0, avail.y - bottom_h - 10.0)
 
         if cams:
             cols = max(1, len(cams))
@@ -1271,16 +1281,27 @@ def run_imgui_gui(
                 f"BLC_est={isp_stats.get('black_level_est', 0)}"
             )
         p: IspParams = state["isp"]
-        _, p.blc = imgui.slider_int("BLC", p.blc, 0, 512)
-        _, p.r_gain = imgui.slider_float("R Gain", p.r_gain, 0.25, 4.0)
-        _, p.g_gain = imgui.slider_float("G Gain", p.g_gain, 0.25, 4.0)
-        _, p.b_gain = imgui.slider_float("B Gain", p.b_gain, 0.25, 4.0)
-        _, p.exposure_us = imgui.slider_int("Exposure us", p.exposure_us, 100, 100000)
-        _, p.analog_gain = imgui.slider_float("Analog Gain", p.analog_gain, 1.0, 16.0)
-        _, p.gamma = imgui.slider_float("Gamma", p.gamma, 0.5, 3.5)
-        focus_changed, p.focus = imgui.slider_int("Focus (DW9714)", p.focus, 0, 1023)
-        if focus_changed and isp_cam is not None:
-            receiver.send_isp_params(isp_cam.cam_id, p)
+        released = False
+        c_blc, p.blc = imgui.slider_int("BLC", p.blc, 0, 512)
+        released |= imgui.is_item_deactivated_after_edit()
+        c_rg, p.r_gain = imgui.slider_float("R Gain", p.r_gain, 0.25, 4.0)
+        released |= imgui.is_item_deactivated_after_edit()
+        c_gg, p.g_gain = imgui.slider_float("G Gain", p.g_gain, 0.25, 4.0)
+        released |= imgui.is_item_deactivated_after_edit()
+        c_bg, p.b_gain = imgui.slider_float("B Gain", p.b_gain, 0.25, 4.0)
+        released |= imgui.is_item_deactivated_after_edit()
+        c_exp, p.exposure_us = imgui.slider_int("Exposure us", p.exposure_us, 100, 100000)
+        released |= imgui.is_item_deactivated_after_edit()
+        c_ag, p.analog_gain = imgui.slider_float("Analog Gain", p.analog_gain, 1.0, 16.0)
+        released |= imgui.is_item_deactivated_after_edit()
+        c_gam, p.gamma = imgui.slider_float("Gamma", p.gamma, 0.5, 3.5)
+        released |= imgui.is_item_deactivated_after_edit()
+        c_foc, p.focus = imgui.slider_int("Focus (DW9714)", p.focus, 0, 1023)
+        released |= imgui.is_item_deactivated_after_edit()
+        if released:
+            target_id = isp_cam.cam_id if isp_cam is not None else GLOBAL_CAM_ID
+            ok = receiver.send_isp_params(target_id, p)
+            state["last_msg"] = f"Applied ISP/Focus -> cam {target_id}" if ok else "ISP send failed"
         _, p.ae_enable = imgui.checkbox("AE", p.ae_enable)
         imgui.same_line()
         _, p.awb_enable = imgui.checkbox("AWB", p.awb_enable)
@@ -1366,7 +1387,7 @@ def run_imgui_gui(
 
     runner_params = hello_imgui.RunnerParams()
     runner_params.app_window_params.window_title = "Cubie Vision Demo (Wi-Fi Camera + NPU + ISP)"
-    runner_params.app_window_params.window_geometry.size = (1380, 820)
+    runner_params.app_window_params.window_geometry.size = (1440, 920)
     runner_params.imgui_window_params.default_imgui_window_type = (
         hello_imgui.DefaultImGuiWindowType.provide_full_screen_window
     )

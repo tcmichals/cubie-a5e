@@ -597,6 +597,8 @@ static void poll_client_isp_params(int cli, const struct stream_cfg *cfg)
 			json_get_double(buf, "exposure_us", &exp_us);
 			json_get_double(buf, "analog_gain", &again);
 			json_get_double(buf, "focus", &focus);
+			fprintf(stderr, "ISP_PARAMS: blc=%d rg=%.2f gg=%.2f bg=%.2f exp=%d again=%.2f focus=%d\n",
+				(int)blc, rg, gg, bg, (int)exp_us, again, (int)focus);
 			apply_isp_and_sensor(cfg->isp_params_dev, cfg->sensor_subdev,
 					     (int)blc, rg, gg, bg, (int)exp_us, again);
 			if (focus >= 0.0)
@@ -776,6 +778,37 @@ static void npu_run_and_send(struct npu_detector *det, int cli, uint8_t cam_id,
 		ndets++;
 	}
 	cubv_send_detections(cli, cam_id, CUBV_FLAG_NONE, seq, ts_us, infer_ms, dets, ndets);
+}
+
+static void read_board_cpu_temp(uint64_t *prev_total, uint64_t *prev_idle,
+				double *cpu_pct, double *temp_c)
+{
+	*cpu_pct = 0.0;
+	*temp_c = 0.0;
+	FILE *f = fopen("/proc/stat", "r");
+	if (f) {
+		unsigned long long u = 0, n = 0, s = 0, id = 0, io = 0, irq = 0, sirq = 0;
+		if (fscanf(f, "cpu %llu %llu %llu %llu %llu %llu %llu",
+			   &u, &n, &s, &id, &io, &irq, &sirq) >= 4) {
+			uint64_t idle = id + io;
+			uint64_t total = u + n + s + idle + irq + sirq;
+			if (*prev_total > 0 && total > *prev_total) {
+				uint64_t dt = total - *prev_total;
+				uint64_t di = idle - *prev_idle;
+				*cpu_pct = 100.0 * (double)(dt - di) / (double)dt;
+			}
+			*prev_total = total;
+			*prev_idle = idle;
+		}
+		fclose(f);
+	}
+	f = fopen("/sys/class/thermal/thermal_zone0/temp", "r");
+	if (f) {
+		long mc = 0;
+		if (fscanf(f, "%ld", &mc) == 1)
+			*temp_c = (double)mc / 1000.0;
+		fclose(f);
+	}
 }
 
 static int run_board_stream(const struct stream_cfg *cfg)
@@ -1018,6 +1051,7 @@ static int run_board_stream(const struct stream_cfg *cfg)
 		return 1;
 	}
 
+	uint64_t prev_cpu_total = 0, prev_cpu_idle = 0, last_stats_us = monotonic_us();
 	for (uint64_t seq = 0; cfg->max_frames <= 0 || seq < (uint64_t)cfg->max_frames; seq++) {
 		poll_client_isp_params(cli, cfg);
 
@@ -1077,6 +1111,19 @@ static int run_board_stream(const struct stream_cfg *cfg)
 					 buf_maps[cap_b.index], cfg->width, cfg->height);
 			sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
 			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
+		}
+
+		if (rc == 0 && (ts_us - last_stats_us) >= 1000000ULL) {
+			double cpu_pct = 0.0, temp_c = 0.0;
+			read_board_cpu_temp(&prev_cpu_total, &prev_cpu_idle, &cpu_pct, &temp_c);
+			char sjson[192];
+			int sn = snprintf(sjson, sizeof(sjson),
+					  "{\"cpu_pct\":%.1f,\"temp_c\":%.1f,\"codec\":\"%s\",\"qp\":%d}",
+					  cpu_pct, temp_c, cfg->codec_name, cfg->qp);
+			if (sn > 0)
+				cubv_send_packet(cli, CUBV_MSG_STATS, cfg->cam_id, CUBV_FLAG_NONE,
+						 seq, ts_us, CUBV_CODEC_JSON, sjson, (uint32_t)sn);
+			last_stats_us = ts_us;
 		}
 
 		cap_b.m.fd = buf_fds[cap_b.index];
