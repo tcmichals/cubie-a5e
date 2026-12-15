@@ -131,7 +131,11 @@ The A733 has **6× Cortex-A55 (`cpu0–cpu5`) + 2× Cortex-A76 (`cpu6–cpu7`)**
 | `npu-det` (1-thread Teflon) | **A55 `cpu2`** | Async NV12→RGB300 + Vivante NPU `SSD-MobileNetV1` (`26–27 ms`) |
 | **Unused by vision** | **`cpu3–cpu5` (3× A55) + `cpu6–cpu7` (2× A76)** | **5 full cores completely free** for PREEMPT_RT flight loop, SLAM, E902 IPC |
 
-Both 3-core and 6-core layouts delivered the **exact same 60.0 FPS combined (`30.0 + 30.1 FPS`, 0 drops)** over 5 GHz Wi-Fi 6 (`390 MBit/s`, `-48 dBm`) at ~15–16% total CPU and ~38–42 °C. Confining the entire vision pipeline to **3 A55 cores** is cleaner systems engineering: fewer cache migrations and 5 completely quiet cores for hard real-time control.
+Both 3-core and 6-core layouts delivered the **exact same 60.0 FPS combined (`30.0 + 30.1 FPS`, 0 drops)** over 5 GHz Wi-Fi 6 (`390 MBit/s`, `-48 dBm`) at ~15–16% total CPU. Confining the entire vision pipeline to **3 A55 cores** minimizes cache migration and leaves five cores completely uncontended for hard real-time control.
+
+**Sustained thermal headroom (verified live during dual-1080p30 H.264 + NPU streaming):**
+- All five `sun8i_thermal` zones (`cpu-little`, `cpu-big`, `npu`, `gpu`, `ddr`) stabilized at **46.2–47.3 °C** (more than 22 °C below the 70 °C passive trip point).
+- All three passive cooling devices remained at **`state=0`** (`3600000.npu 0/6`, `cpufreq-cpu0 0/8`, `cpufreq-cpu6 0/11`), with both CPU clusters holding full clock (**1794 MHz** little / **2002 MHz** big) and zero thermal throttling.
 
 ---
 
