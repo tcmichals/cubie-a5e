@@ -12,6 +12,7 @@ WORKSPACE_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 # Repository URLs
 REPO_CUBIE_A5E="git@github.com:tcmichals/cubie-a5e.git"
 REPO_LINUX_CUBIE="git@github.com:tcmichals/linux-cubie.git"
+REPO_MESA_CUBIE="git@github.com:tcmichals/mesa-cubie.git"
 REPO_BUILDROOT="https://gitlab.com/buildroot.org/buildroot.git"
 # Each board has its own kernel tree and branch (.agents/rules/kernel-branch-discipline.md).
 # linux-v4-71 is a git worktree of linux-cubie.
@@ -19,6 +20,8 @@ A5E_KERNEL_TREE="linux-v4-71"
 A5E_KERNEL_BRANCH="cubie-linux-7.1"
 A7A_KERNEL_TREE="linux-cubie"
 A7A_KERNEL_BRANCH="a7a_remoteproc_camera_usb"
+MESA_TREE="mesa-npu"
+MESA_BRANCH="cubie-npu-26.1"
 
 echo "======================================================================"
 echo " Cubie Multi-Machine Workspace Setup"
@@ -58,9 +61,20 @@ if [ ! -e "${A5E_KERNEL_TREE}/.git" ]; then
     git -C "${A7A_KERNEL_TREE}" worktree add "../${A5E_KERNEL_TREE}" "${A5E_KERNEL_BRANCH}"
 fi
 
-# 2. Clone or Update Buildroot
+# 2. Clone or Update mesa-cubie (mesa-npu)
 echo ""
-echo "[2/4] Checking buildroot repository..."
+echo "[2/5] Checking mesa-cubie repository (${MESA_TREE})..."
+if [ ! -d "${MESA_TREE}/.git" ]; then
+    echo "  -> Cloning ${MESA_TREE} (${MESA_BRANCH}) from GitHub..."
+    git clone -b "${MESA_BRANCH}" "${REPO_MESA_CUBIE}" "${MESA_TREE}"
+else
+    echo "  -> ${MESA_TREE} already present. Fetching latest from GitHub..."
+    git -C "${MESA_TREE}" fetch origin "${MESA_BRANCH}" || true
+fi
+
+# 3. Clone or Update Buildroot
+echo ""
+echo "[3/5] Checking buildroot repository..."
 if [ ! -d "buildroot/.git" ]; then
     echo "  -> Cloning Buildroot from GitLab..."
     git clone "${REPO_BUILDROOT}" buildroot
@@ -68,13 +82,14 @@ else
     echo "  -> Buildroot already present."
 fi
 
-# 3. Configure bld.a5e
+# 4. Configure bld.a5e
 echo ""
-echo "[3/4] Configuring bld.a5e build environment..."
+echo "[4/5] Configuring bld.a5e build environment..."
 mkdir -p bld.a5e
 cat << 'EOF' > bld.a5e/local.mk
 # Local Buildroot package overrides for live development
 LINUX_OVERRIDE_SRCDIR = $(TOPDIR)/../linux-v4-71
+MESA3D_OVERRIDE_SRCDIR = $(TOPDIR)/../mesa-npu
 EOF
 
 if [ ! -f "bld.a5e/.config" ]; then
@@ -84,13 +99,14 @@ else
     echo "  -> bld.a5e/.config exists. Updated local.mk."
 fi
 
-# 4. Configure bld.a7a
+# 5. Configure bld.a7a
 echo ""
-echo "[4/4] Configuring bld.a7a build environment..."
+echo "[5/5] Configuring bld.a7a build environment..."
 mkdir -p bld.a7a
 cat << 'EOF' > bld.a7a/local.mk
 # Local Buildroot package overrides for live development
 LINUX_OVERRIDE_SRCDIR = $(TOPDIR)/../linux-cubie
+MESA3D_OVERRIDE_SRCDIR = $(TOPDIR)/../mesa-npu
 EOF
 
 if [ ! -f "bld.a7a/.config" ]; then

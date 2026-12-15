@@ -18,6 +18,7 @@ buildroot/                 upstream Buildroot: never edit
 bld.a5e/  bld.a7a/         Buildroot output: never edit; build only with `make -C bld.a5e ...`
 linux-cubie/               kernel development tree (A7A branch a7a_remoteproc_camera_usb)
 linux-v4-71/               A5E kernel (cubie-linux-7.1, the v4 series); bld.a5e uses it via LINUX_OVERRIDE_SRCDIR
+mesa-npu/                  Mesa 26.1.7 + NPU tree (github.com/tcmichals/mesa-cubie, branch cubie-npu-26.1); both boards use it via MESA3D_OVERRIDE_SRCDIR
 downloads/                 models, archives (keep downloads in the workspace, not /tmp)
 ```
 
