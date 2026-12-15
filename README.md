@@ -52,11 +52,58 @@ On **Cubie A7Z v2**, **2× Radxa Camera 13M 214 (Sony IMX214)** stream **concurr
 
 ### Live Vision Demo & Hardware ISP 602 / Cedrus H.264 Captures (Cubie A7Z v2)
 
-![Cubie A7Z v2 Live Dual-Camera 1080p30 H.264 + Vivante NPU SSD-MobileNetV1 + ISP 602 Dear ImGui Viewer](docs/articles/media/a7z_vision_demo_app.jpg)
+![Cubie A7Z v2 Live Dual-Camera 1080p30 H.264 + Vivante NPU + ImPlot Telemetry Demo](docs/articles/media/a7z_vision_demo_live.gif)
 
-| Live 1080p30 Cedrus Hardware H.264 Preview (IMX214 → ISP 602 → VPU) | 1080p Hardware ISP 602 Uncompressed Still Frame |
+*Live recording (also available as [H.264 MP4](docs/articles/media/a7z_vision_demo_live.mp4)): dual 1080p30 IMX214 → Hardware ISP 602 → zero-copy Cedrus H.264 + 3.0 TOPS Vivante NPU SSD-MobileNetV1 (`27.1 ms`) over 5 GHz Wi-Fi 6 at `30.0 + 30.1 FPS`, `0 drops`, `16.4%` Board CPU, `42.6 °C`.*
+
+| Dear ImGui PC Viewer (Full Telemetry & ISP 602 Controls) | 1080p Hardware ISP 602 + NPU Annotated Still (`CSI-R`) |
 | :---: | :---: |
-| ![A7Z v2 1080p30 Cedrus H.264 Preview](docs/articles/media/a7z_csi_r_1080p30_h264.gif) | ![A7Z v2 1080p ISP 602 Still](docs/articles/media/a7z_csi_r_isp602_1080p.jpg) |
+| ![A7Z v2 Dear ImGui Viewer](docs/articles/media/a7z_vision_demo_app.jpg) | ![A7Z v2 1080p ISP 602 Still](docs/articles/media/a7z_csi_r_isp602_1080p.jpg) |
+
+### Mainline Open-Source Stack vs. Allwinner Vendor BSP (Linux 5.15)
+
+| Subsystem | Allwinner Vendor BSP (Linux 5.15) | This Project (Mainline Linux 7.1 `PREEMPT_RT`) |
+| :--- | :--- | :--- |
+| **3.0 TOPS NPU** | Closed `vipcore`/`galcore` + Acuity offline `.nb` per-SoC binaries | **Open-source `etnaviv` DRM + Mesa 26.1.7 Teflon** running standard `.tflite` at runtime + PPU compute shaders + `dma-buf` PRIME ([comparison §9](docs/common/NPU_ACCELERATION_GUIDE.md)) |
+| **Camera & ISP** | Proprietary `sunxi-vin` + closed `libISP` binary blobs | **Mainline `sun6i-csi` / `sun6i-mipi-csi2` + open `sun60i-isp` (ISP 602 + TDM200)** + `libcamera` / V4L2 (6/6 nodes `49/49` compliant, 21-frame 3A) |
+| **Video Encoder** | Closed `CedarX` / `libcedarc` (`/dev/cedar_dev`) | **Mainline V4L2 M2M `sunxi-cedrus`** H.264 & H.265 with zero-copy `dma-buf` (`0` P-frame decode errors) |
+| **RISC-V Co-Proc** | Locked to closed vendor `scp.fex` | **Standard Linux `remoteproc` + `sun55i-msgbox` + VirtIO RPMsg** on stock BL31 (no SCP) |
+| **Board Images** | Separate BSP image per board | **Single unified Buildroot `sdcard.img`** auto-selecting A7A / A7Z v2 via U-Boot `${fdtfile}` |
+
+### How to Load the Board & Run the Live Vision Demo
+
+1. **Build & flash the unified A733 SD card image** (includes `/usr/bin/vision-stream-board`, `libteflon.so`, `sun60i-isp`, `cedrus`, and `etnaviv`):
+   ```bash
+   make -C bld.a7a
+   sudo dd if=bld.a7a/images/sdcard.img of=/dev/sdX bs=4M conv=fsync status=progress && sync
+   ```
+2. **Boot the Cubie A7Z v2** and confirm Wi-Fi IP (`ip addr show wlan0`) and cameras (`media-ctl -d /dev/media0 -p`).
+3. **Start the board streamer** (dual 1080p30 H.264 + Vivante NPU SSD-MobileNetV1, pinned to Cortex-A55 cores `0–5` so Cortex-A76 `6–7` stay free):
+   ```bash
+   # Configure both IMX214 -> ISP 602 1080p NV12 pipelines (once per boot)
+   for m in 0 1; do
+     isp=$([ $m -eq 0 ] && echo sun60i-isp || echo sun60i-isp-ch1)
+     sens=$([ $m -eq 0 ] && echo "imx214 3-0010" || echo "imx214 4-0010")
+     media-ctl -d /dev/media$m -V "\"$sens\":0 [fmt:SRGGB10_1X10/1920x1080]"
+     media-ctl -d /dev/media$m -V "\"sun6i-mipi-csi2\":0 [fmt:SRGGB10_1X10/1920x1080]"
+     media-ctl -d /dev/media$m -V "\"sun6i-csi-bridge\":0 [fmt:SRGGB10_1X10/1920x1080]"
+     media-ctl -d /dev/media$m -V "\"$isp\":0 [fmt:SRGGB10_1X10/1920x1080]"
+     media-ctl -d /dev/media$m -V "\"$isp\":1 [fmt:YUYV8_1_5X8/1920x1080]"
+   done
+
+   /usr/bin/vision-stream-board --board a7z --codec h264 --qp 30 \
+     --device /dev/video0 --enc /dev/video6 --isp-params /dev/video2 \
+     --sensor-subdev /dev/v4l-subdev7 --vcm-i2c /dev/i2c-3 --name CSI-R \
+     --device2 /dev/video1 --isp-params2 /dev/video4 \
+     --sensor-subdev2 /dev/v4l-subdev3 --vcm-i2c2 /dev/i2c-4 \
+     --npu-model /root/models/ssd_mobilenet_v1_quant.tflite \
+     --port 5555 --width 1920 --height 1080 --fps 30
+   ```
+4. **Launch the PC Dear ImGui Viewer** (first-time setup: `uv venv tools/vision_demo/.venv && uv pip install --python tools/vision_demo/.venv/bin/python -r tools/vision_demo/requirements.txt`):
+   ```bash
+   ./tools/vision_demo/run_viewer.sh --host <board-ip> --port 5555
+   ```
+   Use the top bar to switch **Codec** (H.264 / H.265 / Raw NV12), **Camera** (Dual Stereo / CSI-R / CSI-L), **Detector** (Vivante NPU / CPU / Off), and click **Restart Stream**, or tune **ISP 602 BLC / RGB Gains / Exposure / Analog Gain / Focus / Test Pattern** live.
 
 - **Camera & ISP Bring-Up Guide**: [docs/common/CAMERA_V4L2_GUIDE.md](docs/common/CAMERA_V4L2_GUIDE.md)
 - **Wi-Fi Vision Demo, Staged Compressed Examples & ISP Calibration App (A7Z / A7A / A5E)**: [`tools/vision_demo/README.md`](tools/vision_demo/README.md) (How-To & `CUBV` v1 protocol), [`tools/vision_demo/compressed_examples.py`](tools/vision_demo/compressed_examples.py) (6 staged raw/H.264/H.265 examples with `ffprobe` + PSNR/SSIM), [`tools/vision_demo/run_viewer.sh`](tools/vision_demo/run_viewer.sh) (Python Dear ImGui PC viewer + live ISP 602 calibration + SSH board validator [`board_validator.py`](tools/vision_demo/board_validator.py)), and Buildroot package [`project-cubie-a5e/package/vision-stream/`](project-cubie-a5e/package/vision-stream/) (`BR2_PACKAGE_VISION_STREAM=y` -> `/usr/bin/vision-stream-board`, `/usr/bin/vision-stream-py`, `/usr/bin/cam_check`, `/usr/bin/csi-enc-zerocopy` baked into `sdcard.img`)

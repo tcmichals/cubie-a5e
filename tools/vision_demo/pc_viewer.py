@@ -975,6 +975,7 @@ def run_imgui_gui(
     ssh_port: int = 22,
     gui_screenshot: str | None = None,
     gui_exit_after: float = 0.0,
+    gui_record_mp4: str | None = None,
 ) -> int:
     if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
         receiver.close()
@@ -1414,6 +1415,40 @@ def run_imgui_gui(
         if gui_exit_after > 0.0 and (time.monotonic() - gui_start_t) >= gui_exit_after:
             hello_imgui.get_runner_params().app_shall_exit = True
 
+    def on_before_swap() -> None:
+        if not gui_record_mp4:
+            return
+        now_rec = time.monotonic()
+        if (now_rec - gui_start_t) < 1.2 or (now_rec - rec_state["last_t"]) < 0.10:
+            return
+        vp = GL.glGetIntegerv(GL.GL_VIEWPORT)
+        rw, rh = int(vp[2]), int(vp[3])
+        if rw <= 64 or rh <= 64:
+            return
+        if rec_state["proc"] is None:
+            Path(gui_record_mp4).parent.mkdir(parents=True, exist_ok=True)
+            rec_state["w"], rec_state["h"] = rw, rh
+            rec_state["proc"] = subprocess.Popen(
+                [
+                    "ffmpeg", "-y", "-v", "error",
+                    "-f", "rawvideo", "-pix_fmt", "rgb24",
+                    "-s", f"{rw}x{rh}", "-r", "10", "-i", "-",
+                    "-vf", "vflip,scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                    "-crf", "24", "-movflags", "+faststart",
+                    gui_record_mp4,
+                ],
+                stdin=subprocess.PIPE,
+            )
+        if rec_state["proc"] is not None and rec_state["proc"].stdin is not None and rw == rec_state["w"] and rh == rec_state["h"]:
+            GL.glPixelStorei(GL.GL_PACK_ALIGNMENT, 1)
+            raw_fb = GL.glReadPixels(0, 0, rw, rh, GL.GL_RGB, GL.GL_UNSIGNED_BYTE)
+            try:
+                rec_state["proc"].stdin.write(raw_fb)
+                rec_state["last_t"] = now_rec
+            except BrokenPipeError:
+                pass
+
         if state["val_show"]:
             opened, keep = imgui.begin("Board Driver & App Validation (SSH)", True)
             if not keep:
@@ -1465,13 +1500,23 @@ def run_imgui_gui(
     elif hasattr(runner_params, "ini_disable"):
         runner_params.ini_disable = True
     runner_params.callbacks.show_gui = draw_gui
+    runner_params.callbacks.before_swap = on_before_swap
     runner_params.callbacks.before_exit = on_exit
 
     gui_start_t = time.monotonic()
+    rec_state: dict[str, Any] = {"proc": None, "last_t": 0.0, "w": 0, "h": 0}
     addons = immapp.AddOnsParams()
     addons.with_implot = True
 
     immapp.run(runner_params, addons)
+
+    if rec_state["proc"] is not None:
+        try:
+            if rec_state["proc"].stdin is not None:
+                rec_state["proc"].stdin.close()
+            rec_state["proc"].wait(timeout=10)
+        except Exception:
+            pass
 
     if gui_screenshot:
         arr = hello_imgui.final_app_window_screenshot()
@@ -1518,6 +1563,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--ssh-port", type=int, default=22)
     ap.add_argument("--save-snapshot", default=None, help="save composite annotated PNG on exit")
     ap.add_argument("--gui-screenshot", default=None, help="save Dear ImGui app window screenshot on exit")
+    ap.add_argument("--gui-record-mp4", default=None, help="record Dear ImGui app window to H.264 MP4 at 10 fps")
     ap.add_argument("--gui-exit-after", type=float, default=0.0, help="auto-exit GUI after N seconds (0 = manual)")
     ap.add_argument("--stats-json", default=None, help="write summary JSON on exit")
     return ap.parse_args(argv)
@@ -1566,6 +1612,7 @@ def main(argv: list[str] | None = None) -> int:
         ssh_port=args.ssh_port,
         gui_screenshot=args.gui_screenshot,
         gui_exit_after=args.gui_exit_after,
+        gui_record_mp4=args.gui_record_mp4,
     )
 
 
