@@ -78,7 +78,7 @@ On **Cubie A7Z v2**, **2× Radxa Camera 13M 214 (Sony IMX214)** stream **concurr
    sudo dd if=bld.a7a/images/sdcard.img of=/dev/sdX bs=4M conv=fsync status=progress && sync
    ```
 2. **Boot the Cubie A7Z v2** and confirm Wi-Fi IP (`ip addr show wlan0`) and cameras (`media-ctl -d /dev/media0 -p`).
-3. **Start the board streamer** (dual 1080p30 H.264 + Vivante NPU SSD-MobileNetV1, pinned to Cortex-A55 cores `0–5` so Cortex-A76 `6–7` stay free):
+3. **Start the board streamer** (dual 1080p30 H.264 + Vivante NPU SSD-MobileNetV1, confined to **3 Cortex-A55 cores `0–2`** so 3× A55 `3–5` and both Cortex-A76 cores `6–7` stay completely free):
    ```bash
    # Configure both IMX214 -> ISP 602 1080p NV12 pipelines (once per boot)
    for m in 0 1; do

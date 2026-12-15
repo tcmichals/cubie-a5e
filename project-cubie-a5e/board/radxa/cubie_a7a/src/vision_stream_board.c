@@ -720,7 +720,7 @@ static bool npu_detector_init(struct npu_detector *det, const char *model_path, 
 	}
 	det->opts = opts_create();
 	if (opts_threads)
-		opts_threads(det->opts, use_cpu ? 4 : 2);
+		opts_threads(det->opts, use_cpu ? 4 : 1);
 	if (!use_cpu && create_del) {
 		det->delegate = create_del(NULL, NULL, 0, NULL);
 		if (det->delegate && opts_add_del)
@@ -902,7 +902,7 @@ static int tx_queue_enqueue(struct tx_queue *q, uint8_t msg_type, uint8_t cam_id
 static void *tx_worker_thread(void *arg)
 {
 	struct tx_queue *q = (struct tx_queue *)arg;
-	static const int a55_tx[] = { 2 };
+	static const int a55_tx[] = { 1 };
 	pin_current_thread_cpus("tx-wifi", a55_tx, 1);
 
 	for (;;) {
@@ -1005,12 +1005,12 @@ static void npu_async_submit_nv12(struct npu_async_ctx *ctx, uint8_t cam_id,
 static void *npu_worker_thread(void *arg)
 {
 	struct npu_async_ctx *ctx = (struct npu_async_ctx *)arg;
-	static const int a55_npu[] = { 3, 4, 5 };
+	static const int a55_npu_1[] = { 2 };
 	static const int a55_cpu_4[] = { 2, 3, 4, 5 };
 	if (ctx->cfg->detect_cpu)
 		pin_current_thread_cpus("cpu-det", a55_cpu_4, 4);
 	else
-		pin_current_thread_cpus("npu-det", a55_npu, 3);
+		pin_current_thread_cpus("npu-det", a55_npu_1, 1);
 
 	struct npu_detector det;
 	if (!npu_detector_init(&det, ctx->cfg->npu_model, ctx->cfg->detect_cpu))
@@ -1365,7 +1365,7 @@ static int run_board_stream(const struct stream_cfg *cfg)
 	const bool is_dual = (cfg->cap_dev2 && cfg->cap_dev2[0]);
 	const bool has_npu = (cfg->npu_model && cfg->npu_model[0]);
 
-	static const int a55_main[] = { 5 };
+	static const int a55_main[] = { 1 };
 	pin_current_thread_cpus("ctrl-stat", a55_main, 1);
 
 	int srv = socket(AF_INET, SOCK_STREAM, 0);
@@ -1425,7 +1425,7 @@ static int run_board_stream(const struct stream_cfg *cfg)
 	struct cam_worker_ctx w1 = {
 		.cfg = cfg, .cap_dev = cfg->cap_dev2,
 		.isp_params_dev = cfg->isp_params_dev2, .sensor_subdev = cfg->sensor_subdev2,
-		.cam_id = 1, .a55_cpu = 1,
+		.cam_id = 1, .a55_cpu = 0,
 		.npu = NULL, .txq = &txq, .stop_flag = &stop_flag,
 	};
 	if (is_dual)
