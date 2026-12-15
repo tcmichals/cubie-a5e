@@ -741,8 +741,8 @@ static void nv12_to_rgb300(const uint8_t *nv12, uint32_t w, uint32_t h, uint8_t 
 	}
 }
 
-static void npu_run_and_send(struct npu_detector *det, int cli, uint8_t cam_id,
-			     uint64_t seq, uint64_t ts_us,
+static void npu_run_and_send(struct npu_detector *det, int cli, pthread_mutex_t *send_mtx,
+			     uint8_t cam_id, uint64_t seq, uint64_t ts_us,
 			     const uint8_t *nv12, uint32_t w, uint32_t h)
 {
 	nv12_to_rgb300(nv12, w, h, det->rgb300);
@@ -777,7 +777,9 @@ static void npu_run_and_send(struct npu_detector *det, int cli, uint8_t cam_id,
 		dets[ndets].label = coco_label(cid);
 		ndets++;
 	}
+	pthread_mutex_lock(send_mtx);
 	cubv_send_detections(cli, cam_id, CUBV_FLAG_NONE, seq, ts_us, infer_ms, dets, ndets);
+	pthread_mutex_unlock(send_mtx);
 }
 
 static void read_board_cpu_temp(uint64_t *prev_total, uint64_t *prev_idle,
@@ -1026,10 +1028,8 @@ static void *cam_worker_thread(void *arg)
 		if (rc == 0 && det_ok && (seq % 4u == 0u) && buf_maps[cap_b.index] != MAP_FAILED) {
 			struct dma_buf_sync sync = { .flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ };
 			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
-			pthread_mutex_lock(w->send_mtx);
-			npu_run_and_send(&det, w->cli, w->cam_id, seq, ts_us,
+			npu_run_and_send(&det, w->cli, w->send_mtx, w->cam_id, seq, ts_us,
 					 buf_maps[cap_b.index], cfg->width, cfg->height);
-			pthread_mutex_unlock(w->send_mtx);
 			sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
 			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
 		}

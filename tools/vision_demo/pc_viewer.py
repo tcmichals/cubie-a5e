@@ -569,6 +569,10 @@ class CameraPipeline:
         self.flush_decoder()
         with self.lock:
             self.meta_queue.clear()
+            self.det_by_seq.clear()
+            self.det_order.clear()
+            self.latest_det = None
+            self.latest_detections = []
             self.metrics.last_seq = -1
             self._synced_keyframe = False
             self._need_resync = False
@@ -807,7 +811,23 @@ class VisionReceiver:
                     continue
                 except ProtocolError as exc:
                     self.protocol_errors.append(str(exc))
-                    break
+                    print(f"WARN: protocol error (reconnecting={self.reconnect}): {exc}", file=sys.stderr)
+                    with self.send_lock:
+                        if self.sock is not None:
+                            try:
+                                self.sock.close()
+                            except OSError:
+                                pass
+                            self.sock = None
+                    if not self.reconnect or self.stop_event.is_set():
+                        break
+                    with self.lock:
+                        cams = list(self.cameras.values())
+                    for cam in cams:
+                        cam.reset_for_reconnect()
+                    self.status = "RECONNECTING"
+                    time.sleep(0.25)
+                    continue
 
                 if hdr.msg_type == MsgType.HELLO:
                     self._handle_hello(decode_json(payload))
@@ -1087,7 +1107,7 @@ def run_imgui_gui(
         return tex_id
 
     def draw_gui() -> None:
-        if receiver.stop_event.is_set() or receiver.all_cameras_done():
+        if (not receiver.reconnect and receiver.stop_event.is_set()) or receiver.all_cameras_done():
             hello_imgui.get_runner_params().app_shall_exit = True
             return
 

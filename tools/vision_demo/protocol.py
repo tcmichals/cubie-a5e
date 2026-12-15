@@ -312,22 +312,36 @@ def pack_json_packet(
     )
 
 
-def recv_exact(sock: socket.socket, n: int) -> bytes:
-    """Read exactly n bytes from sock, raising EOFError on clean disconnect."""
+def recv_exact(sock: socket.socket, n: int, allow_initial_timeout: bool = False) -> bytes:
+    """Read exactly n bytes from sock, raising EOFError on clean disconnect.
+
+    Never loses TCP framing on socket.timeout: only lets socket.timeout escape
+    when 0 bytes have been read and allow_initial_timeout is True.
+    """
     if n == 0:
         return b""
     buf = bytearray()
+    mid_timeouts = 0
     while len(buf) < n:
-        chunk = sock.recv(n - len(buf))
+        try:
+            chunk = sock.recv(n - len(buf))
+        except socket.timeout:
+            if len(buf) == 0 and allow_initial_timeout:
+                raise
+            mid_timeouts += 1
+            if mid_timeouts > 10:
+                raise EOFError("socket timed out mid-packet")
+            continue
         if not chunk:
             raise EOFError("socket closed while reading")
         buf.extend(chunk)
+        mid_timeouts = 0
     return bytes(buf)
 
 
 def recv_packet(sock: socket.socket) -> tuple[Header, bytes]:
     """Receive and validate one CUBV v1 packet from sock."""
-    raw_hdr = recv_exact(sock, HEADER_SIZE)
+    raw_hdr = recv_exact(sock, HEADER_SIZE, allow_initial_timeout=True)
     hdr = unpack_header(raw_hdr)
-    payload = recv_exact(sock, hdr.payload_len)
+    payload = recv_exact(sock, hdr.payload_len, allow_initial_timeout=False)
     return hdr, payload
