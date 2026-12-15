@@ -2,7 +2,7 @@
 """
 Generate a fabrication-ready, 1:1 scale engineering drawing PDF for the
 Radxa Cubie A7Z v2 Indoor Stereo Camera Test Fixture (2x Radxa Camera 13M 214,
-5.5" / 139.7 mm 31-pin opposite-side MIPI CSI-2 FPC cables).
+150 mm 31-pin opposite-side MIPI CSI-2 FPC cables).
 
 Output:
     docs/hardware/cubie_a7z_v2_stereo_fixture_drawing.pdf
@@ -15,9 +15,9 @@ Coordinate System (Fixture Local, mm):
 Verified Hardware References:
     - Radxa Camera 13M 214 (IMX214): 32.0 x 32.0 x 1.6 mm PCB, 4x M2 corner
       holes on 28.0 x 28.0 mm square, 8.5 x 8.5 x 6.38 mm AF VCM housing,
-      rear-bottom 31-pin 0.3 mm pitch horizontal FPC connector.
-    - Radxa FPC Cable (5.5" / 139.7 mm): 31-pin 0.3 mm pitch opposite-side
-      ribbon (~10.0 mm wide, ~132.7 mm free length between ZIF mouths).
+      front-bottom 31-pin 0.3 mm pitch horizontal FPC connector.
+    - Radxa FPC Cable (150 mm): 31-pin 0.3 mm pitch opposite-side
+      ribbon (~10.0 mm wide, ~143 mm free length between ZIF mouths).
     - Radxa Cubie A7Z v2.00 DXF: 65.0 x 30.0 mm PCB, 4x dia 2.8 mm (M2.5) holes
       on 58.0 x 23.0 mm pattern; top 40-pin GPIO near front faceplate wall
       (Z = 20.0 mm); Micro-HDMI + 2x USB-C (Power & OTG) overhanging the open
@@ -57,7 +57,7 @@ C_WHITE = (1.0, 1.0, 1.0)
 FONT_SANS = "Liberation Sans"
 FONT_MONO = "Liberation Mono"
 
-# Key fixture dimensions (all in mm) — Rev 2.2 CAD-verified (stiffened & serviceable)
+# Key fixture dimensions (all in mm) — Rev 2.3 (open-bay FPC threading & 150 mm slack)
 PLATE_T = 3.0            # Wall thickness (3.0 mm PETG/CF-PLA; 2.0 mm Al/FR4 alt)
 FRONT_W = 112.0          # Front stereo faceplate width (clears 32x32 cams at +/-35)
 FRONT_H = 46.0           # Front stereo faceplate height
@@ -81,13 +81,13 @@ VCM_H = 6.4              # AF VCM height forward of PCB (6.38 +/- 0.20 mm)
 LENS_D = 13.0            # Faceplate VCM / optical clearance dia (clears 12.02 mm VCM diag)
 CAM_STANDOFF = 4.0       # M2x4 mm brass standoff length on front face
 
-# Horizontal FPC pass-through slots directly beneath each camera's bottom 31-pin connector
+# Enlarged horizontal FPC pass-through slots directly beneath each camera's 31-pin connector
 SLOT_X = 35.0            # Aligned with CSI-L (-35.0) and CSI-R (+35.0) bottom FPC exit
-SLOT_Y = 7.5             # Slot center height (Y = 5.5..9.5, above Y=3 base & below Y=14 M2)
-SLOT_W = 14.0            # Horizontal slot width (X = +/-28..+/-42; clears ~10mm 31P FPC flat)
-SLOT_H = 4.0             # Horizontal slot height (rounded ends R2.0)
+SLOT_Y = 8.0             # Slot center height (Y = 5.0..11.0, above R2.0 fillet & below Y=14 M2)
+SLOT_W = 16.0            # Horizontal slot width (X = +/-27..+/-43; easy ZIF-end feed, R2 lead-in)
+SLOT_H = 6.0             # Horizontal slot height (rounded ends R3.0, chamfered front/rear edges)
 
-FPC_LEN_MM = 139.7       # 5.5 inch (5-1/2") 31-pin opposite-side FPC cable length
+FPC_LEN_MM = 150.0       # Actual Radxa 150 mm 31-pin 0.3 mm opposite-side FPC cable length
 FPC_W_MM = 10.0          # 31-pin 0.3 mm pitch FPC ribbon width (~10.0 mm)
 
 A7Z_W = 65.0             # Cubie A7Z v2.00 PCB width (long axis along X)
@@ -96,7 +96,7 @@ A7Z_Z_CTR = 35.0         # Center Z of A7Z v2 (Z = 20.0..50.0: 40P GPIO near wal
 A7Z_HOLE_X = 58.0        # M2.5 hole pattern width (3.5 mm inset per Radxa DXF)
 A7Z_HOLE_Z = 23.0        # M2.5 hole pattern depth (Z = 23.5 & 46.5, 4.5 mm from Z=51 edge)
 A7Z_HOLE_D = 2.8         # 4x dia 2.8 mm thru hole per Radxa v2.00 DXF (M2.5 hardware)
-A7Z_STANDOFF = 12.0      # M2.5x12 mm standoff height (5.5" FPC under-board service bay)
+A7Z_STANDOFF = 15.0      # M2.5x15 mm standoff height (enlarged 150 mm FPC under-board service bay)
 A7Z_PCB_T = 1.6          # A7Z v2 PCB thickness
 
 # Exact backside 31-pin CSI-2 connector centers when USB-C/HDMI overhang rear (+Z):
@@ -114,10 +114,11 @@ M3_NUT_AF = 5.6          # Top-side captive M3 hex nut pocket across-flats (1.8 
 TRIPOD_D = 6.5           # 1/4"-20 tripod / handheld grip core thru hole
 TRIPOD_INSERT_D = 8.0    # 1/4"-20 brass heat-set / flanged insert seat dia
 
-# Full-height stiffening gussets: 2x outer ribs (X = +/-43..+/-46) + 1x center spine (X = -1.5..+1.5)
-GUSSET_T = 3.0           # Rib wall thickness (clears X=+/-42 slot, X=+/-49 M2 & X=+/-19 cam PCBs)
+# Stiffening gussets: 2x outer ribs (X = +/-43..+/-46) + 1x arched center spine (open Y = 3..13.5)
+GUSSET_T = 3.0           # Rib wall thickness (clears X=+/-43 slot, X=+/-49 M2 & X=+/-19 cam PCBs)
 GUSSET_D = 15.0          # Rib depth behind faceplate (Z = 3..18, stops 2mm ahead of A7Z @ Z=20)
-GUSSET_H = 43.0          # Full faceplate height above base plate (Y = 3..46, stiffens 70mm baseline)
+GUSSET_H = 43.0          # Outer rib height above base plate (Y = 3..46, stiffens 70mm baseline)
+CENTER_RIB_ARCH_Y = 13.5 # Open pass-through arch under center rib (Y = 3.0..13.5) for J5 FPC sweep
 
 # Under-bay zip-tie anchor slot pairs (3.5 x 1.6 mm slots, 6.0 mm pair spacing)
 ZIP_SLOT_W = 3.5
@@ -647,7 +648,7 @@ def draw_top_plan_view(ctx, ox, oy_front):
     set_color(ctx, C_WHITE, 0.88)
     ctx.rectangle(px(-14.0), py(9.2), 28.0, 3.2)
     ctx.fill()
-    draw_text(ctx, px(0), py(7.6), "2× 5.5\" (140mm) 31P FPC",
+    draw_text(ctx, px(0), py(7.6), "2× 150mm 31P FPC",
               size=1.32, color=C_FPC, align="center", valign="middle", bold=True)
     ctx.restore()
 
@@ -771,9 +772,10 @@ def draw_front_elevation(ctx, ox, oy_bot):
     ctx.set_line_width(0.22)
     ctx.move_to(px(-BASE_W / 2), py(PLATE_T))
     ctx.line_to(px(BASE_W / 2), py(PLATE_T))
-    # Hidden lines for 3x full-height stiffening ribs (2x outer @ +/-43..+/-46, 1x center @ -1.5..+1.5)
-    for sx in (-BASE_W / 2, -GUSSET_T / 2, BASE_W / 2 - GUSSET_T):
+    # Hidden lines for 2x full-height outer ribs + 1x arched center rib (open Y = 3..13.5 for J5 FPC)
+    for sx in (-BASE_W / 2, BASE_W / 2 - GUSSET_T):
         ctx.rectangle(px(sx), py(PLATE_T + GUSSET_H), GUSSET_T, GUSSET_H)
+    ctx.rectangle(px(-GUSSET_T / 2), py(FRONT_H), GUSSET_T, FRONT_H - CENTER_RIB_ARCH_Y)
     ctx.stroke()
     ctx.set_dash([])
     ctx.restore()
@@ -862,7 +864,7 @@ def draw_front_elevation(ctx, ox, oy_bot):
                 ["8× Ø2.2 THRU (M2.0, 28×28)"], size=1.55)
     draw_leader(ctx, px(SLOT_X - 3.0), py(SLOT_Y) + SLOT_H / 2,
                 px(19.0), py(0) + 11.2, px(16.0),
-                ["2× 14.0×4.0 HORIZ. SLOT @ Y=7.5", "31-PIN FPC PASS-THRU (R2.0)"], size=1.55)
+                ["2× 16.0×6.0 HORIZ. SLOT @ Y=8.0", "31P FPC PASS-THRU (R3.0 + CHAMFER)"], size=1.50)
 
     draw_text(ctx, ox, py(0) + 17.6,
               "FRONT ELEVATION — 2× RADXA CAMERA 13M 214 FACEPLATE  (SCALE 1:1)",
@@ -926,8 +928,18 @@ def draw_side_profile(ctx, ox_front, oy_bot):
     set_color(ctx, C_BLACK)
     ctx.set_line_width(0.32)
     ctx.stroke()
-    draw_text(ctx, px(PLATE_T + 4.8), py(PLATE_T + 16.0), "3× RIB",
-              size=1.40, color=C_DARK, align="center", valign="middle")
+    # Center rib pass-through arch line (dashed @ Y = 13.5, open Y = 3..13.5 for J5 FPC sweep)
+    ctx.set_dash([1.6, 1.0])
+    set_color(ctx, C_FPC, 0.90)
+    ctx.set_line_width(0.24)
+    ctx.move_to(px(PLATE_T), py(CENTER_RIB_ARCH_Y))
+    ctx.line_to(px(PLATE_T + GUSSET_D * (FRONT_H - CENTER_RIB_ARCH_Y) / GUSSET_H), py(CENTER_RIB_ARCH_Y))
+    ctx.stroke()
+    ctx.set_dash([])
+    draw_text(ctx, px(PLATE_T + 5.2), py(PLATE_T + 18.0), "2× RIB",
+              size=1.35, color=C_DARK, align="center", valign="middle")
+    draw_text(ctx, px(PLATE_T + 5.2), py(PLATE_T + 15.2), "+ARCH",
+              size=1.25, color=C_FPC, align="center", valign="middle", bold=True)
     ctx.restore()
 
     # --- 2. Reference Radxa Camera 13M 214 (32 x 32 PCB + 4 mm M2 Standoffs + 6.4 mm VCM) ---
@@ -954,7 +966,8 @@ def draw_side_profile(ctx, ox_front, oy_bot):
     set_color(ctx, C_REF)
     ctx.stroke()
 
-    ctx.rectangle(px(-CAM_STANDOFF), py(OPT_Y - 11.7), 1.4, 2.6)
+    # Front-mounted 31-pin horizontal FPC connector on Camera 13M 214 PCB
+    ctx.rectangle(px(-CAM_STANDOFF - CAM_PCB_T - 1.4), py(OPT_Y - 11.7), 1.4, 2.6)
     set_color(ctx, C_FPC, 0.5)
     ctx.fill_preserve()
     set_color(ctx, C_FPC)
@@ -1030,22 +1043,22 @@ def draw_side_profile(ctx, ox_front, oy_bot):
         ctx.set_line_width(0.22)
         ctx.stroke()
 
-    # 5.5" (139.7 mm) FPC Path 1 (solid, X=-7.4 away from USB-C): slot -> 12mm bay -> J7
+    # 150 mm FPC Path 1 (solid, X=-7.4 away from USB-C): front ZIF -> wrap -> slot -> 15mm bay -> J7
     ctx.new_path()
-    ctx.move_to(px(-CAM_STANDOFF + 0.7), py(OPT_Y - 14.3))
-    ctx.curve_to(px(-CAM_STANDOFF + 0.7), py(SLOT_Y), px(-1.0), py(SLOT_Y),
+    ctx.move_to(px(-CAM_STANDOFF - CAM_PCB_T - 0.7), py(OPT_Y - 14.3))
+    ctx.curve_to(px(-CAM_STANDOFF - CAM_PCB_T - 1.5), py(SLOT_Y), px(-1.0), py(SLOT_Y),
                  px(PLATE_T + 2.0), py(SLOT_Y))
-    ctx.curve_to(px(20.0), py(5.5), px(42.0), py(5.5), px(51.5), py(7.2))
-    ctx.curve_to(px(55.5), py(8.2), px(55.5), py(pcb_y0 - 1.4), px(a7z_z1 - 0.3), py(pcb_y0 - 1.2))
+    ctx.curve_to(px(20.0), py(5.5), px(42.0), py(5.5), px(51.5), py(7.6))
+    ctx.curve_to(px(55.5), py(9.2), px(55.5), py(pcb_y0 - 1.4), px(a7z_z1 - 0.3), py(pcb_y0 - 1.2))
     set_color(ctx, C_FPC)
     ctx.set_line_width(0.52)
     ctx.stroke()
 
-    # 5.5" (139.7 mm) FPC Path 2 (dashed): slot -> under-board S-fold -> J5 front CSI
+    # 150 mm FPC Path 2 (dashed): slot -> under center-rib arch -> 15mm bay S-fold -> J5 front CSI
     ctx.new_path()
     ctx.move_to(px(PLATE_T + 2.0), py(SLOT_Y + 0.5))
-    ctx.curve_to(px(16.0), py(8.4), px(40.0), py(8.4), px(40.0), py(11.2))
-    ctx.curve_to(px(40.0), py(13.5), px(13.0), py(13.8), px(a7z_z0 + 0.3), py(pcb_y0 - 1.2))
+    ctx.curve_to(px(16.0), py(9.2), px(40.0), py(9.2), px(40.0), py(12.6))
+    ctx.curve_to(px(40.0), py(15.6), px(13.0), py(16.2), px(a7z_z0 + 0.3), py(pcb_y0 - 1.2))
     set_color(ctx, C_FPC, 0.85)
     ctx.set_line_width(0.40)
     ctx.set_dash([2.0, 1.0])
@@ -1069,7 +1082,7 @@ def draw_side_profile(ctx, ox_front, oy_bot):
               size=1.35, color=C_REF, align="center", valign="middle")
     draw_text(ctx, px(a7z_z0 + 15.5), py(pcb_y1 + 13.5), "OPT. FAN",
               size=1.35, color=C_REF, align="center", valign="middle")
-    draw_text(ctx, px(a7z_z0 + 12.5), py(10.8), "12mm FPC BAY",
+    draw_text(ctx, px(a7z_z0 + 12.5), py(11.8), "15mm FPC BAY",
               size=1.30, color=C_FPC, align="center", valign="middle", bold=True)
     ctx.restore()
 
@@ -1083,7 +1096,7 @@ def draw_side_profile(ctx, ox_front, oy_bot):
 
     # Right vertical stackup dimensions (placed past USB-C reference plug at Z = 65+)
     dim_v(ctx, py(pcb_y0), py(PLATE_T), px(BASE_D) + 15.5,
-          px(BASE_D), text="12.0", size=1.8, horizontal_text=True, text_offset=1.4)
+          px(BASE_D), text="15.0", size=1.8, horizontal_text=True, text_offset=1.4)
     dim_v(ctx, py(pcb_y1 + HS_FAN_H), py(pcb_y1), px(BASE_D) + 15.5,
           px(a7z_z0 + 24.0), text="17.0", size=1.8, horizontal_text=True, text_offset=1.4)
     dim_v(ctx, py(FRONT_H), py(0), px(BASE_D) + 26.5,
@@ -1100,7 +1113,7 @@ def draw_side_profile(ctx, ox_front, oy_bot):
     draw_text(ctx, px(-CAM_STANDOFF - 5.2), py(OPT_Y + CAM_H / 2 + 2.0), "13M 214",
               size=1.55, color=C_REF, align="center", bold=True)
     draw_text(ctx, px(BASE_D / 2 + 4.0), py(0) + 11.2,
-              "RIGHT SIDE PROFILE — REAR USB-C & 5.5\" FPC BAY  (SCALE 1:1)",
+              "RIGHT SIDE PROFILE — REAR USB-C & 150mm FPC BAY  (SCALE 1:1)",
               size=2.1, bold=True, color=C_BLACK, align="center")
 
 
@@ -1128,12 +1141,12 @@ def draw_bom_and_notes(ctx, x, y, w, h):
     col_x = [x, x + 7.5, x + 15.0, x + 72.5, x + w]
     headers = ["#", "QTY", "COMPONENT / FASTENER", "SPEC / LOCATION"]
     rows = [
-        ("1", "1", "Stereo Camera Fixture Bracket (Rev 2.2)", "3.0mm PETG / CF-PLA"),
-        ("2", "2", "Radxa Camera 13M 214 (IMX214, 32×32mm)", "28×28 M2, CSI-L / CSI-R"),
-        ("3", "2", "Radxa 31-Pin 0.3mm Opposite-Side FPC", "5.5\" (139.7mm) + 2× Zip-Tie"),
+        ("1", "1", "Stereo Camera Fixture Bracket (Rev 2.3)", "3.0mm PETG / CF-PLA"),
+        ("2", "2", "Radxa Camera 13M 214 (IMX214, 32×32mm)", "28×28 M2, Front ZIF"),
+        ("3", "2", "Radxa 31-Pin 0.3mm Opposite-Side FPC", "150mm + 2× Zip-Tie"),
         ("4", "1", "Radxa Cubie A7Z v2.00 SBC (65×30mm)", "USB-C Flush Back, 40P Wall"),
         ("5", "8", "M2×4 Standoff + M2×6 SHCS + Nylon Wsh", "×16 Wsh (Protects Cam PCB)"),
-        ("6", "4", "M2.5×12mm Standoff + M2.5×6 Screw (×8)", "A7Z v2 (12mm FPC Bay)"),
+        ("6", "4", "M2.5×15mm Standoff + M2.5×6 Screw (×8)", "A7Z v2 (15mm FPC Bay)"),
         ("7", "8", "M3 Nut (5.6 AF Trap) + 1/4\"-20 Insert", "Captive FC & Ø8.0 CG Tripod"),
     ]
 
@@ -1183,17 +1196,17 @@ def draw_bom_and_notes(ctx, x, y, w, h):
     ctx.set_line_width(0.32)
     ctx.stroke()
 
-    draw_text(ctx, x + 1.8, ny + 3.2, "FABRICATION & 5.5\" FPC ROUTING NOTES:", size=1.75,
+    draw_text(ctx, x + 1.8, ny + 3.2, "FABRICATION & 150mm FPC ROUTING NOTES:", size=1.75,
               bold=True, color=C_BLACK)
     notes = [
         "1. 3D PRINT: PETG / CF-PLA, 3.0mm wall, 4 perimeters, ≥40% gyroid; print flat on Y=0;",
-        "   R2.0 inner root fillet prevents layer shear; 3× full-height (Y=46) ribs lock 70mm baseline.",
-        "2. CAMERA 13M 214: Mount both 32×32mm PCBs upright on M2×4mm standoffs with nylon M2",
-        "   washers under screw heads/standoffs to protect corner solder mask & VCM traces.",
-        "3. 5.5\" 31P FPC STRAIN RELIEF: R1.5 rear roundover + 14×1.5mm J7 notch clear OTG boots;",
-        "   tack CSI-L 180° half-twist & CSI-R S-loop to 4× 3.5×1.6mm bay zip-tie anchor slots.",
+        "   2× full outer ribs + arched center rib (open Y=3..13.5) let J5 FPC sweep flat under A7Z.",
+        "2. FRONT-ZIF THREADING: Enlarged 16×6mm slots @ Y=8.0 (R3 ends, R2 front/rear chamfer)",
+        "   clear front-mounted 13M 214 ZIF wrap without creasing; use M2×4 standoffs + nylon wsh.",
+        "3. 150mm 31P FPC BAY: 15mm A7Z standoffs + R1.5 rear edge + 14×1.5mm J7 notch absorb",
+        "   150mm slack flat under board (clear of 40P GPIO); tack to 4× 3.5×1.6mm zip-tie slots.",
         "4. CAPTIVE UNDER-BAY MOUNTS: Press M3 nuts into 8× top hex traps (5.6 AF×1.8mm) and",
-        "   1/4\"-20 heat-set insert (Ø8.0) BEFORE bolting A7Z v2 onto 12mm M2.5 standoffs.",
+        "   1/4\"-20 heat-set insert (Ø8.0) BEFORE bolting A7Z v2 onto 15mm M2.5 standoffs.",
     ]
     for i, n in enumerate(notes):
         draw_text(ctx, x + 1.8, ny + 6.3 + i * 2.85, n, size=1.42, color=C_DARK)
@@ -1255,7 +1268,7 @@ def draw_title_block(ctx, x, y, w, h):
     draw_text(ctx, x + w / 2, y + 4.3, "CUBIE A7Z v2 INDOOR STEREO CAMERA TEST FIXTURE",
               size=2.5, bold=True, color=C_BLACK, align="center", valign="middle")
     draw_text(ctx, x + w / 2, y + 8.6,
-              "70.0mm BASELINE • 2× RADXA CAMERA 13M 214 (32×32) • 2× 5.5\" 31P FPC",
+              "70.0mm BASELINE • 2× RADXA CAMERA 13M 214 (32×32) • 2× 150mm 31P FPC",
               size=1.60, color=C_DARK, align="center", valign="middle")
 
     r2_y = y + r1_h
@@ -1299,10 +1312,10 @@ def draw_title_block(ctx, x, y, w, h):
     draw_text(ctx, c1 + 1.8, r3_y + 7.2, "1 : 1 (A4)", size=1.95, bold=True)
 
     draw_text(ctx, c3 + 1.8, r3_y + 2.8, "DATE", size=1.32, bold=True, color=C_DARK)
-    draw_text(ctx, c3 + 1.8, r3_y + 7.2, "2026-12-08", size=1.80, bold=True)
+    draw_text(ctx, c3 + 1.8, r3_y + 7.2, "2026-12-14", size=1.80, bold=True)
 
     draw_text(ctx, c2 + 1.8, r3_y + 2.8, "REV", size=1.32, bold=True, color=C_DARK)
-    draw_text(ctx, c2 + 1.8, r3_y + 7.2, "2.2", size=2.05, bold=True)
+    draw_text(ctx, c2 + 1.8, r3_y + 7.2, "2.3", size=2.05, bold=True)
 
     draw_text(ctx, c4 + 1.8, r3_y + 2.8, "SHEET", size=1.32, bold=True, color=C_DARK)
     draw_text(ctx, c4 + 1.8, r3_y + 7.2, "1 OF 1", size=1.85, bold=True)
