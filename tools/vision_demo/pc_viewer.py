@@ -989,9 +989,9 @@ def run_imgui_gui(
         "last_msg": "",
         "isp": IspParams(blc=264, r_gain=1.05, g_gain=1.0, b_gain=2.65, exposure_us=36000, analog_gain=1.5),
         "isp_cam_idx": 0,
-        "codec_idx": 0,
+        "codec_idx": 2,
         "cam_sel_idx": 0,
-        "detect_idx": 1,
+        "detect_idx": 2,
         "restarting": False,
         "val_lock": threading.Lock(),
         "val_running": False,
@@ -1137,8 +1137,8 @@ def run_imgui_gui(
         imgui.same_line()
         imgui.text(f"| Reconnects: {receiver.reconnects}")
         first_cams = receiver.sorted_cameras()
-        if first_cams and first_cams[0].metrics.board_stats:
-            bs = first_cams[0].metrics.board_stats
+        bs = next((c.metrics.board_stats for c in first_cams if c.metrics.board_stats), None)
+        if bs:
             imgui.same_line()
             imgui.text_colored(
                 imgui.ImVec4(0.45, 0.95, 0.65, 1.0),
