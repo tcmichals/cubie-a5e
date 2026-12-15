@@ -973,6 +973,8 @@ def run_imgui_gui(
     board: str = "a7z",
     ssh_user: str = "root",
     ssh_port: int = 22,
+    gui_screenshot: str | None = None,
+    gui_exit_after: float = 0.0,
 ) -> int:
     if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
         receiver.close()
@@ -1358,10 +1360,15 @@ def run_imgui_gui(
         released |= imgui.is_item_deactivated_after_edit()
         c_foc, p.focus = imgui.slider_int("Focus (DW9714)", p.focus, 0, 1023)
         released |= imgui.is_item_deactivated_after_edit()
-        if released:
+        c_tp, p.test_pattern = imgui.combo(
+            "Test Pattern",
+            p.test_pattern,
+            ["Disabled (Live)", "Color Bars", "Solid Color", "Grey Color Bars", "PN9"],
+        )
+        if released or c_tp:
             target_id = isp_cam.cam_id if isp_cam is not None else GLOBAL_CAM_ID
             ok = receiver.send_isp_params(target_id, p)
-            state["last_msg"] = f"Applied ISP/Focus -> cam {target_id}" if ok else "ISP send failed"
+            state["last_msg"] = f"Applied ISP/Focus/Pattern -> cam {target_id}" if ok else "ISP send failed"
         _, p.ae_enable = imgui.checkbox("AE", p.ae_enable)
         imgui.same_line()
         _, p.awb_enable = imgui.checkbox("AWB", p.awb_enable)
@@ -1403,6 +1410,8 @@ def run_imgui_gui(
         imgui.end_child()
 
         if imgui.is_key_pressed(imgui.Key.q) or imgui.is_key_pressed(imgui.Key.escape):
+            hello_imgui.get_runner_params().app_shall_exit = True
+        if gui_exit_after > 0.0 and (time.monotonic() - gui_start_t) >= gui_exit_after:
             hello_imgui.get_runner_params().app_shall_exit = True
 
         if state["val_show"]:
@@ -1458,10 +1467,20 @@ def run_imgui_gui(
     runner_params.callbacks.show_gui = draw_gui
     runner_params.callbacks.before_exit = on_exit
 
+    gui_start_t = time.monotonic()
     addons = immapp.AddOnsParams()
     addons.with_implot = True
 
     immapp.run(runner_params, addons)
+
+    if gui_screenshot:
+        arr = hello_imgui.final_app_window_screenshot()
+        if arr is not None and getattr(arr, "size", 0) > 0:
+            Path(gui_screenshot).parent.mkdir(parents=True, exist_ok=True)
+            img = Image.fromarray(arr)
+            if Path(gui_screenshot).suffix.lower() in (".jpg", ".jpeg") and img.mode == "RGBA":
+                img = img.convert("RGB")
+            img.save(gui_screenshot, quality=92)
 
     if save_snapshot:
         snap = receiver.snapshot_composite(flip_180=state["flip_180"])
@@ -1498,6 +1517,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--ssh-user", default="root")
     ap.add_argument("--ssh-port", type=int, default=22)
     ap.add_argument("--save-snapshot", default=None, help="save composite annotated PNG on exit")
+    ap.add_argument("--gui-screenshot", default=None, help="save Dear ImGui app window screenshot on exit")
+    ap.add_argument("--gui-exit-after", type=float, default=0.0, help="auto-exit GUI after N seconds (0 = manual)")
     ap.add_argument("--stats-json", default=None, help="write summary JSON on exit")
     return ap.parse_args(argv)
 
@@ -1543,6 +1564,8 @@ def main(argv: list[str] | None = None) -> int:
         board=args.board,
         ssh_user=args.ssh_user,
         ssh_port=args.ssh_port,
+        gui_screenshot=args.gui_screenshot,
+        gui_exit_after=args.gui_exit_after,
     )
 
 

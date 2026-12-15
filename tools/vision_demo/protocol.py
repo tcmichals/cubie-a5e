@@ -159,6 +159,7 @@ class IspParams:
     awb_enable: bool = True
     hist_enable: bool = True
     focus: int = 0
+    test_pattern: int = 0
 
     def clamp(self) -> "IspParams":
         return IspParams(
@@ -173,6 +174,7 @@ class IspParams:
             awb_enable=bool(self.awb_enable),
             hist_enable=bool(self.hist_enable),
             focus=max(0, min(1023, int(self.focus))),
+            test_pattern=max(0, min(4, int(self.test_pattern))),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -192,6 +194,7 @@ class IspParams:
             awb_enable=bool(data.get("awb_enable", True)),
             hist_enable=bool(data.get("hist_enable", True)),
             focus=int(data.get("focus", 0)),
+            test_pattern=int(data.get("test_pattern", 0)),
         ).clamp()
 
 

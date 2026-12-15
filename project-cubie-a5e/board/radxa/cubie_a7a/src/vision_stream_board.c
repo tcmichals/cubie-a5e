@@ -443,7 +443,7 @@ struct sun60i_isp_params_hdr {
 
 static void apply_isp_and_sensor(const char *params_dev, const char *sensor_dev,
 				 int blc, double r_gain, double g_gain, double b_gain,
-				 int exposure_us, double analog_gain)
+				 int exposure_us, double analog_gain, int test_pattern)
 {
 	if (sensor_dev && sensor_dev[0]) {
 		int sfd = open(sensor_dev, O_RDWR);
@@ -465,6 +465,11 @@ static void apply_isp_and_sensor(const char *params_dev, const char *sensor_dev,
 			c.id = V4L2_CID_ANALOGUE_GAIN;
 			c.value = again;
 			xioctl(sfd, VIDIOC_S_CTRL, &c);
+			if (test_pattern >= 0) {
+				c.id = V4L2_CID_TEST_PATTERN;
+				c.value = test_pattern;
+				xioctl(sfd, VIDIOC_S_CTRL, &c);
+			}
 			close(sfd);
 		}
 	}
@@ -603,7 +608,7 @@ static void poll_client_isp_params(int cli, const struct stream_cfg *cfg)
 		}
 		buf[hdr.payload_len] = '\0';
 		if (hdr.msg_type == CUBV_MSG_ISP_PARAMS) {
-			double blc = 264.0, rg = 1.05, gg = 1.0, bg = 2.65, exp_us = 36000.0, again = 1.5, focus = -1.0;
+			double blc = 264.0, rg = 1.05, gg = 1.0, bg = 2.65, exp_us = 36000.0, again = 1.5, focus = -1.0, tp = -1.0;
 			json_get_double(buf, "blc", &blc);
 			json_get_double(buf, "r_gain", &rg);
 			json_get_double(buf, "g_gain", &gg);
@@ -611,15 +616,16 @@ static void poll_client_isp_params(int cli, const struct stream_cfg *cfg)
 			json_get_double(buf, "exposure_us", &exp_us);
 			json_get_double(buf, "analog_gain", &again);
 			json_get_double(buf, "focus", &focus);
-			fprintf(stderr, "ISP_PARAMS: blc=%d rg=%.2f gg=%.2f bg=%.2f exp=%d again=%.2f focus=%d\n",
-				(int)blc, rg, gg, bg, (int)exp_us, again, (int)focus);
+			json_get_double(buf, "test_pattern", &tp);
+			fprintf(stderr, "ISP_PARAMS: blc=%d rg=%.2f gg=%.2f bg=%.2f exp=%d again=%.2f focus=%d tp=%d\n",
+				(int)blc, rg, gg, bg, (int)exp_us, again, (int)focus, (int)tp);
 			apply_isp_and_sensor(cfg->isp_params_dev, cfg->sensor_subdev,
-					     (int)blc, rg, gg, bg, (int)exp_us, again);
+					     (int)blc, rg, gg, bg, (int)exp_us, again, (int)tp);
 			if (focus >= 0.0)
 				apply_dw9714_focus(cfg->vcm_i2c, (int)focus);
 			if (cfg->cap_dev2 && cfg->cap_dev2[0]) {
 				apply_isp_and_sensor(cfg->isp_params_dev2, cfg->sensor_subdev2,
-						     (int)blc, rg, gg, bg, (int)exp_us, again);
+						     (int)blc, rg, gg, bg, (int)exp_us, again, (int)tp);
 				if (focus >= 0.0)
 					apply_dw9714_focus(cfg->vcm_i2c2, (int)focus);
 			}
@@ -714,7 +720,7 @@ static bool npu_detector_init(struct npu_detector *det, const char *model_path, 
 	}
 	det->opts = opts_create();
 	if (opts_threads)
-		opts_threads(det->opts, use_cpu ? 4 : 2);
+		opts_threads(det->opts, use_cpu ? 4 : 1);
 	if (!use_cpu && create_del) {
 		det->delegate = create_del(NULL, NULL, 0, NULL);
 		if (det->delegate && opts_add_del)
@@ -896,7 +902,7 @@ static int tx_queue_enqueue(struct tx_queue *q, uint8_t msg_type, uint8_t cam_id
 static void *tx_worker_thread(void *arg)
 {
 	struct tx_queue *q = (struct tx_queue *)arg;
-	static const int a55_tx[] = { 2 };
+	static const int a55_tx[] = { 1 };
 	pin_current_thread_cpus("tx-wifi", a55_tx, 1);
 
 	for (;;) {
@@ -999,8 +1005,12 @@ static void npu_async_submit_nv12(struct npu_async_ctx *ctx, uint8_t cam_id,
 static void *npu_worker_thread(void *arg)
 {
 	struct npu_async_ctx *ctx = (struct npu_async_ctx *)arg;
-	static const int a55_npu[] = { 3, 4, 5 };
-	pin_current_thread_cpus("npu-det", a55_npu, 3);
+	static const int a55_npu_1[] = { 2 };
+	static const int a55_cpu_4[] = { 2, 3, 4, 5 };
+	if (ctx->cfg->detect_cpu)
+		pin_current_thread_cpus("cpu-det", a55_cpu_4, 4);
+	else
+		pin_current_thread_cpus("npu-det", a55_npu_1, 1);
 
 	struct npu_detector det;
 	if (!npu_detector_init(&det, ctx->cfg->npu_model, ctx->cfg->detect_cpu))
@@ -1275,7 +1285,7 @@ static void *cam_worker_thread(void *arg)
 		if (xioctl(enc_fd, VIDIOC_STREAMON, &type) < 0) { *w->stop_flag = 1; return NULL; }
 	}
 
-	apply_isp_and_sensor(w->isp_params_dev, w->sensor_subdev, 264, 1.05, 1.0, 2.65, 36000, 1.5);
+	apply_isp_and_sensor(w->isp_params_dev, w->sensor_subdev, 264, 1.05, 1.0, 2.65, 36000, 1.5, -1);
 
 	for (uint64_t seq = 0; !(*w->stop_flag) && (cfg->max_frames <= 0 || seq < (uint64_t)cfg->max_frames); seq++) {
 		struct v4l2_buffer cap_b = { .type = V4L2_BUF_TYPE_VIDEO_CAPTURE, .memory = V4L2_MEMORY_DMABUF };
@@ -1355,7 +1365,7 @@ static int run_board_stream(const struct stream_cfg *cfg)
 	const bool is_dual = (cfg->cap_dev2 && cfg->cap_dev2[0]);
 	const bool has_npu = (cfg->npu_model && cfg->npu_model[0]);
 
-	static const int a55_main[] = { 5 };
+	static const int a55_main[] = { 1 };
 	pin_current_thread_cpus("ctrl-stat", a55_main, 1);
 
 	int srv = socket(AF_INET, SOCK_STREAM, 0);
@@ -1415,7 +1425,7 @@ static int run_board_stream(const struct stream_cfg *cfg)
 	struct cam_worker_ctx w1 = {
 		.cfg = cfg, .cap_dev = cfg->cap_dev2,
 		.isp_params_dev = cfg->isp_params_dev2, .sensor_subdev = cfg->sensor_subdev2,
-		.cam_id = 1, .a55_cpu = 1,
+		.cam_id = 1, .a55_cpu = 0,
 		.npu = NULL, .txq = &txq, .stop_flag = &stop_flag,
 	};
 	if (is_dual)
