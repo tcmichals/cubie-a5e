@@ -1,0 +1,363 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+Subject: [PATCH 0002] etnaviv/ml: add an on-disk cache for compiled V8 NN
+ coefficients
+
+The V8 coefficient buffer built by calculate_symbol_map(),
+fill_weights() and fill_biases() is fully deterministic for a given
+operation, core configuration and cache-format version. Serialize the
+whole [0, coeff_size) region -- the etna_nn_header_v8 header included --
+to disk and copy it straight into a freshly allocated BO on a later run,
+so a cache hit skips all scalar work. This removes the per-run compile
+cost of the encoder on NPU v8 (A733): ~7217 ms -> ~1260 ms for the LLM
+workload measured.
+
+Split the BO sizing out of create_bo() so the cache loader can bound the
+file against the maximum BO size.
+
+Files live in $ETNA_ML_CACHE_DIR, or $HOME/.cache/mesa_teflon_nn, named
+by a 128-bit hash of the operation shape, quantisation parameters, core
+configuration and raw weight/bias payloads. Writes go to a per-pid
+temporary file and are renamed into place. Set ETNA_ML_NO_CACHE=1 to
+disable.
+---
+diff --git a/src/gallium/drivers/etnaviv/etnaviv_ml_nn_v8.c b/src/gallium/drivers/etnaviv/etnaviv_ml_nn_v8.c
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml_nn_v8.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml_nn_v8.c
+@@ -4,7 +4,15 @@
+  * SPDX-License-Identifier: MIT
+  */
+ 
++#include <errno.h>
++#include <inttypes.h>
++#include <limits.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
+ #include <time.h>
++#include <unistd.h>
++#include "util/os_file.h"
+ #include "util/u_inlines.h"
+ #include "util/u_math.h"
+ #include "etnaviv_context.h"
+@@ -665,15 +673,14 @@
+    return ret;
+ }
+ 
+-static struct etna_bo *
+-create_bo(struct etna_ml_subgraph *subgraph, const struct etna_operation *operation)
++static size_t
++coeff_bo_max_size(struct etna_ml_subgraph *subgraph, const struct etna_operation *operation)
+ {
+    struct etna_screen *screen = subgraph->screen;
+    unsigned nn_core_count = etna_ml_get_core_info(screen)->nn_core_count;
+    unsigned input_channels = operation->input_channels;
+    unsigned output_channels = operation->output_channels;
+    unsigned cores_used = MIN2(output_channels, nn_core_count);
+-   size_t max_size;
+ 
+    if (operation->depthwise)
+       input_channels = 1;
+@@ -683,9 +690,256 @@
+    unsigned header_size = 64;
+    unsigned body_size = align(DIV_ROUND_UP(output_channels, cores_used) * (input_channels * operation->weight_height * operation->weight_width + 4 + 4), 64) * 2;
+    unsigned tail_size = 64;
+-   max_size = header_size + cores_used * body_size + tail_size;
+ 
+-   return etna_ml_create_bo(screen, max_size);
++   return header_size + cores_used * body_size + tail_size;
++}
++
++static struct etna_bo *
++create_bo(struct etna_ml_subgraph *subgraph, const struct etna_operation *operation, size_t *max_size)
++{
++   *max_size = coeff_bo_max_size(subgraph, operation);
++
++   return etna_ml_create_bo(subgraph->screen, *max_size);
++}
++
++/*
++ * On-disk cache for the compiled V8 coefficient buffer.
++ *
++ * The buffer produced by the three scalar passes (calculate_symbol_map,
++ * fill_weights, fill_biases) is fully deterministic for a given operation,
++ * core configuration and cache-format version, so it can be serialized and
++ * copied straight into a freshly allocated BO on a later run. The whole
++ * [0, coeff_size) region is cached, including the etna_nn_header_v8 header and
++ * every field written by those passes, so a cache hit needs no scalar work.
++ *
++ * Disable with ETNA_ML_NO_CACHE=1. Directory is $ETNA_ML_CACHE_DIR, or
++ * $HOME/.cache/mesa_teflon_nn, and is created on demand.
++ */
++
++#define ETNA_ML_CACHE_MAGIC   0x45544E41u
++#define ETNA_ML_CACHE_VERSION 1u
++
++struct coeff_cache_file_header {
++   uint32_t magic;
++   uint32_t version;
++   uint32_t coeff_size;
++   uint32_t reserved;
++};
++
++struct coeff_hash {
++   uint64_t lo;
++   uint64_t hi;
++};
++
++static void
++coeff_hash_init(struct coeff_hash *hash)
++{
++   /* Two independent FNV-1a-style 64-bit lanes -> 128-bit key. */
++   hash->lo = 0xcbf29ce484222325ULL;
++   hash->hi = 0x6c62272e07bb0142ULL;
++}
++
++static void
++coeff_hash_bytes(struct coeff_hash *hash, const void *data, size_t len)
++{
++   const uint8_t *bytes = data;
++
++   for (size_t i = 0; i < len; i++) {
++      hash->lo = (hash->lo ^ bytes[i]) * 0x100000001b3ULL;
++      hash->hi = (hash->hi ^ bytes[i]) * 0x9e3779b185ebca87ULL;
++   }
++}
++
++static void
++coeff_hash_u32(struct coeff_hash *hash, uint32_t value)
++{
++   coeff_hash_bytes(hash, &value, sizeof(value));
++}
++
++static void
++coeff_hash_float(struct coeff_hash *hash, float value)
++{
++   uint32_t bits;
++
++   memcpy(&bits, &value, sizeof(bits));
++   coeff_hash_u32(hash, bits);
++}
++
++static bool
++coeff_cache_enabled(void)
++{
++   const char *disabled = getenv("ETNA_ML_NO_CACHE");
++
++   return !(disabled && disabled[0] && strcmp(disabled, "0") != 0);
++}
++
++static void
++coeff_cache_compute_hash(struct etna_ml_subgraph *subgraph,
++                         const struct etna_operation *operation,
++                         struct coeff_hash *hash)
++{
++   struct etna_core_npu_info *core = etna_ml_get_core_info(subgraph->screen);
++   uint32_t magic = ETNA_ML_CACHE_MAGIC;
++
++   coeff_hash_init(hash);
++   coeff_hash_u32(hash, magic);
++   coeff_hash_u32(hash, ETNA_ML_CACHE_VERSION);
++
++   /* Core configuration that influences the tiling/encoding passes. */
++   coeff_hash_u32(hash, core->nn_core_count);
++   coeff_hash_u32(hash, core->nn_input_buffer_depth);
++   coeff_hash_u32(hash, core->nn_accum_buffer_depth);
++   coeff_hash_u32(hash, subgraph->screen->info->customer_id);
++
++   /* Operation shape and quantisation parameters. */
++   coeff_hash_u32(hash, operation->addition);
++   coeff_hash_u32(hash, operation->depthwise);
++   coeff_hash_u32(hash, operation->pointwise);
++   coeff_hash_u32(hash, operation->fully_connected);
++   coeff_hash_u32(hash, operation->pooling_first_pixel);
++   coeff_hash_u32(hash, operation->padding_same);
++   coeff_hash_u32(hash, operation->relu);
++   coeff_hash_u32(hash, operation->stride);
++   coeff_hash_u32(hash, operation->padding_top);
++   coeff_hash_u32(hash, operation->padding_left);
++   coeff_hash_u32(hash, operation->input_width);
++   coeff_hash_u32(hash, operation->input_height);
++   coeff_hash_u32(hash, operation->input_channels);
++   coeff_hash_u32(hash, operation->input_zero_point);
++   coeff_hash_float(hash, operation->input_scale);
++   coeff_hash_u32(hash, operation->output_width);
++   coeff_hash_u32(hash, operation->output_height);
++   coeff_hash_u32(hash, operation->output_channels);
++   coeff_hash_u32(hash, operation->output_zero_point);
++   coeff_hash_float(hash, operation->output_scale);
++   coeff_hash_u32(hash, operation->weight_width);
++   coeff_hash_u32(hash, operation->weight_height);
++   coeff_hash_u32(hash, operation->weight_zero_point);
++   coeff_hash_float(hash, operation->weight_scale);
++   coeff_hash_u32(hash, operation->weight_signed);
++   coeff_hash_u32(hash, operation->addition_offset);
++   coeff_hash_u32(hash, operation->pad_before_x);
++   coeff_hash_u32(hash, operation->pad_after_x);
++   coeff_hash_u32(hash, operation->pad_before_y);
++   coeff_hash_u32(hash, operation->pad_after_y);
++
++   /* Raw weight and bias payloads. */
++   coeff_hash_u32(hash, operation->weight_tensor_size);
++   if (operation->weight_tensor && operation->weight_tensor_size)
++      coeff_hash_bytes(hash, operation->weight_tensor, operation->weight_tensor_size);
++   coeff_hash_u32(hash, operation->bias_tensor_size);
++   if (operation->bias_tensor && operation->bias_tensor_size)
++      coeff_hash_bytes(hash, operation->bias_tensor, operation->bias_tensor_size);
++}
++
++static bool
++coeff_cache_dir(char *dir, size_t dir_size)
++{
++   const char *env = getenv("ETNA_ML_CACHE_DIR");
++   char parent[PATH_MAX];
++   char *slash;
++
++   if (env && env[0]) {
++      snprintf(dir, dir_size, "%s", env);
++   } else {
++      const char *home = getenv("HOME");
++
++      if (!home || !home[0])
++         return false;
++      snprintf(dir, dir_size, "%s/.cache/mesa_teflon_nn", home);
++   }
++
++   if (os_mkdir(dir, 0777) == 0 || errno == EEXIST)
++      return true;
++
++   /* The default path nests under ~/.cache; create the parent and retry. */
++   snprintf(parent, sizeof(parent), "%s", dir);
++   slash = strrchr(parent, '/');
++   if (!slash || slash == parent)
++      return false;
++   *slash = '\0';
++
++   if (os_mkdir(parent, 0777) != 0 && errno != EEXIST)
++      return false;
++
++   return os_mkdir(dir, 0777) == 0 || errno == EEXIST;
++}
++
++static bool
++coeff_cache_path(const struct coeff_hash *hash, char *path, size_t path_size)
++{
++   char dir[PATH_MAX];
++
++   if (!coeff_cache_dir(dir, sizeof(dir)))
++      return false;
++
++   snprintf(path, path_size, "%s/%016" PRIx64 "%016" PRIx64 ".bin",
++            dir, hash->lo, hash->hi);
++
++   return true;
++}
++
++static bool
++coeff_cache_load(const char *path, void *data, size_t max_size, unsigned *coeff_size)
++{
++   struct coeff_cache_file_header file_header;
++   FILE *file = fopen(path, "rb");
++
++   if (!file)
++      return false;
++
++   if (fread(&file_header, sizeof(file_header), 1, file) != 1 ||
++       file_header.magic != ETNA_ML_CACHE_MAGIC ||
++       file_header.version != ETNA_ML_CACHE_VERSION ||
++       file_header.coeff_size == 0 ||
++       file_header.coeff_size > max_size) {
++      fclose(file);
++      return false;
++   }
++
++   if (fread(data, file_header.coeff_size, 1, file) != 1) {
++      fclose(file);
++      return false;
++   }
++
++   fclose(file);
++   *coeff_size = file_header.coeff_size;
++
++   return true;
++}
++
++static void
++coeff_cache_store(const char *path, const void *data, unsigned coeff_size)
++{
++   struct coeff_cache_file_header file_header = {
++      .magic = ETNA_ML_CACHE_MAGIC,
++      .version = ETNA_ML_CACHE_VERSION,
++      .coeff_size = coeff_size,
++      .reserved = 0,
++   };
++   char tmp_path[PATH_MAX];
++   FILE *file;
++
++   snprintf(tmp_path, sizeof(tmp_path), "%s.tmp.%ld", path, (long)getpid());
++
++   file = fopen(tmp_path, "wb");
++   if (!file)
++      return;
++
++   if (fwrite(&file_header, sizeof(file_header), 1, file) != 1 ||
++       fwrite(data, coeff_size, 1, file) != 1) {
++      fclose(file);
++      unlink(tmp_path);
++      return;
++   }
++
++   if (fclose(file) != 0) {
++      unlink(tmp_path);
++      return;
++   }
++
++   if (rename(tmp_path, path) != 0)
++      unlink(tmp_path);
+ }
+ 
+ static void
+@@ -786,14 +1040,31 @@
+ struct etna_bo *
+ etna_ml_create_coeffs_v8(struct etna_ml_subgraph *subgraph, const struct etna_operation *operation, unsigned *cache_size)
+ {
+-   struct etna_bo *bo = create_bo(subgraph, operation);
++   size_t max_size;
++   struct etna_bo *bo = create_bo(subgraph, operation, &max_size);
+    uint32_t *map = etna_bo_map(bo);
+    struct etna_nn_header_v8 *header = (struct etna_nn_header_v8 *)map;
+    struct encoder encoder;
+    uint8_t symbol_map[8];
++   struct coeff_hash hash;
++   char cache_path[PATH_MAX];
++   bool use_cache;
+ 
+    etna_bo_cpu_prep(bo, DRM_ETNA_PREP_WRITE);
+ 
++   use_cache = coeff_cache_enabled();
++   if (use_cache) {
++      coeff_cache_compute_hash(subgraph, operation, &hash);
++      use_cache = coeff_cache_path(&hash, cache_path, sizeof(cache_path));
++   }
++
++   if (use_cache &&
++       coeff_cache_load(cache_path, map, max_size, cache_size)) {
++      ML_DBG("coeff cache hit: %s (%u bytes)\n", cache_path, *cache_size);
++      etna_bo_cpu_fini(bo);
++      return bo;
++   }
++
+    calculate_symbol_map(subgraph, operation, symbol_map);
+    header->symbol_map = pack_symbol_map(symbol_map);
+    header->version = 1;
+@@ -808,6 +1079,11 @@
+    /* Size of the data that will go into the SRAM cache, header included */
+    *cache_size = (uint8_t*)map - (uint8_t*)etna_bo_map(bo);
+ 
++   if (use_cache) {
++      coeff_cache_store(cache_path, etna_bo_map(bo), *cache_size);
++      ML_DBG("coeff cache miss: %s (%u bytes)\n", cache_path, *cache_size);
++   }
++
+    etna_bo_cpu_fini(bo);
+ 
+    return bo;

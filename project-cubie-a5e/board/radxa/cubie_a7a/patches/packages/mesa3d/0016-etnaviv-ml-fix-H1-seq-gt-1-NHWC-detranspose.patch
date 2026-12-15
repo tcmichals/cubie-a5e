@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+Subject: [PATCH 0001] etnaviv/ml: fix NCHW<->NHWC detranspose for H=1 or W=1
+ tensors
+
+is_3d() decided whether a tensor needs an NCHW<->NHWC transposition by
+requiring dims[1], dims[2] and dims[3] all to be greater than 1. LLM
+sequence tensors are shaped 1 x seq x 1 x channels, i.e. height or width
+is 1, so they were treated as 2D and their NHWC bytes were relabelled as
+NCHW. The result was scrambled data (corr ~= 0).
+
+A tensor needs transposition when it has more than one channel AND more
+than one spatial element (W*H), so test dims[3] > 1 and
+dims[1] * dims[2] > 1.
+---
+diff --git a/src/gallium/drivers/etnaviv/etnaviv_ml.c b/src/gallium/drivers/etnaviv/etnaviv_ml.c
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml.c
+@@ -306,9 +306,8 @@
+ static bool
+ is_3d(struct pipe_tensor *tensor)
+ {
+-   return tensor->dims[1] > 1 &&
+-          tensor->dims[2] > 1 &&
+-          tensor->dims[3] > 1;
++   return tensor->dims[3] > 1 &&
++          (tensor->dims[1] * tensor->dims[2]) > 1;
+ }
+ 
+ /** Tensor layout inference:
