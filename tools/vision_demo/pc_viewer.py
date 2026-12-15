@@ -976,6 +976,7 @@ def run_imgui_gui(
     gui_screenshot: str | None = None,
     gui_exit_after: float = 0.0,
     gui_record_mp4: str | None = None,
+    gui_demo_tour: bool = False,
 ) -> int:
     if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
         receiver.close()
@@ -1412,6 +1413,32 @@ def run_imgui_gui(
 
         if imgui.is_key_pressed(imgui.Key.q) or imgui.is_key_pressed(imgui.Key.escape):
             hello_imgui.get_runner_params().app_shall_exit = True
+        if gui_demo_tour:
+            el = time.monotonic() - gui_start_t
+            p_tour: IspParams = state["isp"]
+            step = tour_state["step"]
+            if step == 0 and el >= 3.0:
+                p_tour.test_pattern = 1  # Color Bars
+                receiver.send_isp_params(GLOBAL_CAM_ID, p_tour)
+                state["last_msg"] = "Demo Tour: Test Pattern -> Color Bars (live)"
+                tour_state["step"] = 1
+            elif step == 1 and el >= 5.0:
+                p_tour.test_pattern = 0  # Disabled (Live)
+                state["flip_180"] = True
+                receiver.send_isp_params(GLOBAL_CAM_ID, p_tour)
+                state["last_msg"] = "Demo Tour: Live + 180 deg Flip"
+                tour_state["step"] = 2
+            elif step == 2 and el >= 7.0:
+                state["flip_180"] = False
+                p_tour.analog_gain = 14.0
+                receiver.send_isp_params(GLOBAL_CAM_ID, p_tour)
+                state["last_msg"] = "Demo Tour: Live Analog Gain -> 14.0"
+                tour_state["step"] = 3
+            elif step == 3 and el >= 8.5:
+                p_tour.analog_gain = 10.0
+                receiver.send_isp_params(GLOBAL_CAM_ID, p_tour)
+                state["last_msg"] = "Demo Tour: Dual 1080p30 H.264 + NPU (Gain 10.0)"
+                tour_state["step"] = 4
         if gui_exit_after > 0.0 and (time.monotonic() - gui_start_t) >= gui_exit_after:
             hello_imgui.get_runner_params().app_shall_exit = True
 
@@ -1505,6 +1532,7 @@ def run_imgui_gui(
 
     gui_start_t = time.monotonic()
     rec_state: dict[str, Any] = {"proc": None, "last_t": 0.0, "w": 0, "h": 0}
+    tour_state: dict[str, int] = {"step": 0}
     addons = immapp.AddOnsParams()
     addons.with_implot = True
 
@@ -1564,6 +1592,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--save-snapshot", default=None, help="save composite annotated PNG on exit")
     ap.add_argument("--gui-screenshot", default=None, help="save Dear ImGui app window screenshot on exit")
     ap.add_argument("--gui-record-mp4", default=None, help="record Dear ImGui app window to H.264 MP4 at 10 fps")
+    ap.add_argument("--gui-demo-tour", action="store_true", help="cycle live Test Pattern, 180-flip, and Analog Gain during GUI run")
     ap.add_argument("--gui-exit-after", type=float, default=0.0, help="auto-exit GUI after N seconds (0 = manual)")
     ap.add_argument("--stats-json", default=None, help="write summary JSON on exit")
     return ap.parse_args(argv)
@@ -1613,6 +1642,7 @@ def main(argv: list[str] | None = None) -> int:
         gui_screenshot=args.gui_screenshot,
         gui_exit_after=args.gui_exit_after,
         gui_record_mp4=args.gui_record_mp4,
+        gui_demo_tour=args.gui_demo_tour,
     )
 
 
