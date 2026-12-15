@@ -15,6 +15,9 @@
  *       vision_stream_board.c -o vision_stream_board
  */
 
+#ifndef VISION_HOST_TEST
+#define _GNU_SOURCE
+#endif
 #define _POSIX_C_SOURCE 200809L
 
 #include <arpa/inet.h>
@@ -40,6 +43,7 @@
 #include <linux/videodev2.h>
 #include <poll.h>
 #include <pthread.h>
+#include <sched.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #ifndef V4L2_PIX_FMT_HEVC
@@ -325,33 +329,43 @@ static int cubv_send_hello(int fd, uint8_t flags, const char *source, const stru
 				0, monotonic_us(), CUBV_CODEC_JSON, json, (uint32_t)n);
 }
 
-static int cubv_send_detections(int fd, uint8_t cam_id, uint8_t flags, uint64_t seq,
-				uint64_t ts_us, double infer_ms,
-				const struct cubv_detection *dets, size_t count)
+static int cubv_format_detections_json(char *json, size_t json_sz, uint8_t cam_id,
+				       uint64_t seq, uint64_t ts_us, double infer_ms,
+				       const struct cubv_detection *dets, size_t count)
 {
-	char json[2048];
-	int off = snprintf(json, sizeof(json),
+	int off = snprintf(json, json_sz,
 			   "{\"cam_id\":%u,\"detections\":[", cam_id);
 
-	if (off < 0 || (size_t)off >= sizeof(json))
+	if (off < 0 || (size_t)off >= json_sz)
 		return -ENOBUFS;
 	for (size_t i = 0; i < count; i++) {
-		int n = snprintf(json + off, sizeof(json) - (size_t)off,
+		int n = snprintf(json + off, json_sz - (size_t)off,
 				 "%s{\"class_id\":%d,\"label\":\"%s\",\"score\":%.4f,"
 				 "\"x1\":%.4f,\"x2\":%.4f,\"y1\":%.4f,\"y2\":%.4f}",
 				 i > 0 ? "," : "",
 				 dets[i].class_id, dets[i].label, dets[i].score,
 				 dets[i].x1, dets[i].x2, dets[i].y1, dets[i].y2);
-		if (n < 0 || (size_t)(off + n) >= sizeof(json))
+		if (n < 0 || (size_t)(off + n) >= json_sz)
 			return -ENOBUFS;
 		off += n;
 	}
-	int tail = snprintf(json + off, sizeof(json) - (size_t)off,
+	int tail = snprintf(json + off, json_sz - (size_t)off,
 			    "],\"infer_ms\":%.2f,\"seq\":%llu,\"timestamp_us\":%llu}",
 			    infer_ms, (unsigned long long)seq, (unsigned long long)ts_us);
-	if (tail < 0 || (size_t)(off + tail) >= sizeof(json))
+	if (tail < 0 || (size_t)(off + tail) >= json_sz)
 		return -ENOBUFS;
-	off += tail;
+	return off + tail;
+}
+
+static int cubv_send_detections(int fd, uint8_t cam_id, uint8_t flags, uint64_t seq,
+				uint64_t ts_us, double infer_ms,
+				const struct cubv_detection *dets, size_t count)
+{
+	char json[2048];
+	int off = cubv_format_detections_json(json, sizeof(json), cam_id, seq, ts_us,
+					      infer_ms, dets, count);
+	if (off < 0)
+		return off;
 
 	return cubv_send_packet(fd, CUBV_MSG_DETECTIONS, cam_id, flags,
 				seq, ts_us, CUBV_CODEC_JSON, json, (uint32_t)off);
@@ -741,45 +755,320 @@ static void nv12_to_rgb300(const uint8_t *nv12, uint32_t w, uint32_t h, uint8_t 
 	}
 }
 
-static void npu_run_and_send(struct npu_detector *det, int cli, pthread_mutex_t *send_mtx,
-			     uint8_t cam_id, uint64_t seq, uint64_t ts_us,
-			     const uint8_t *nv12, uint32_t w, uint32_t h)
+static void pin_current_thread_cpus(const char *role, const int *cpus, size_t count)
 {
-	nv12_to_rgb300(nv12, w, h, det->rgb300);
-	void *in_t = det->get_input(det->interp, 0);
-	memcpy(det->tensor_data(in_t), det->rgb300, sizeof(det->rgb300));
-
-	uint64_t t0 = monotonic_us();
-	if (det->invoke(det->interp) != 0)
+	long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
+	if (ncpu <= 0)
 		return;
-	double infer_ms = (double)(monotonic_us() - t0) / 1000.0;
-
-	const float *boxes = (const float *)det->tensor_data(det->get_output(det->interp, 0));
-	const float *classes = (const float *)det->tensor_data(det->get_output(det->interp, 1));
-	const float *scores = (const float *)det->tensor_data(det->get_output(det->interp, 2));
-	const float *count_f = (const float *)det->tensor_data(det->get_output(det->interp, 3));
-	int n = count_f ? (int)(*count_f) : 0;
-	if (n > 10)
-		n = 10;
-
-	struct cubv_detection dets[10];
-	size_t ndets = 0;
-	for (int i = 0; i < n; i++) {
-		if (scores[i] < 0.40f)
-			continue;
-		int cid = (int)classes[i];
-		dets[ndets].y1 = boxes[i * 4 + 0];
-		dets[ndets].x1 = boxes[i * 4 + 1];
-		dets[ndets].y2 = boxes[i * 4 + 2];
-		dets[ndets].x2 = boxes[i * 4 + 3];
-		dets[ndets].score = scores[i];
-		dets[ndets].class_id = cid;
-		dets[ndets].label = coco_label(cid);
-		ndets++;
+	cpu_set_t set;
+	CPU_ZERO(&set);
+	size_t added = 0;
+	for (size_t i = 0; i < count; i++) {
+		if (cpus[i] >= 0 && cpus[i] < (int)ncpu) {
+			CPU_SET((size_t)cpus[i], &set);
+			added++;
+		}
 	}
-	pthread_mutex_lock(send_mtx);
-	cubv_send_detections(cli, cam_id, CUBV_FLAG_NONE, seq, ts_us, infer_ms, dets, ndets);
-	pthread_mutex_unlock(send_mtx);
+	if (added == 0)
+		return;
+	if (sched_setaffinity(0, sizeof(set), &set) == 0) {
+		fprintf(stderr, "AFFINITY: %-10s pinned to A55 cpu", role);
+		for (size_t i = 0; i < count; i++) {
+			if (cpus[i] >= 0 && cpus[i] < (int)ncpu)
+				fprintf(stderr, "%s%d", i == 0 ? " " : ",", cpus[i]);
+		}
+		fprintf(stderr, "\n");
+	}
+}
+
+/* ---- Bounded async TX packet queue (dedicated A55 Wi-Fi sender thread) ---- */
+
+enum { TX_QUEUE_CAP = 24 };
+
+struct tx_item {
+	uint8_t msg_type;
+	uint8_t cam_id;
+	uint8_t flags;
+	uint64_t seq;
+	uint64_t ts_us;
+	uint32_t codec;
+	uint32_t payload_len;
+	uint8_t *payload;
+};
+
+struct tx_queue {
+	pthread_mutex_t mtx;
+	pthread_cond_t cv;
+	struct tx_item items[TX_QUEUE_CAP];
+	size_t head;
+	size_t count;
+	uint64_t dropped_video;
+	int cli;
+	volatile int *stop_flag;
+};
+
+static void tx_queue_init(struct tx_queue *q, int cli, volatile int *stop_flag)
+{
+	memset(q, 0, sizeof(*q));
+	pthread_mutex_init(&q->mtx, NULL);
+	pthread_cond_init(&q->cv, NULL);
+	q->cli = cli;
+	q->stop_flag = stop_flag;
+}
+
+static void tx_queue_wake(struct tx_queue *q)
+{
+	pthread_mutex_lock(&q->mtx);
+	pthread_cond_broadcast(&q->cv);
+	pthread_mutex_unlock(&q->mtx);
+}
+
+static void tx_queue_destroy(struct tx_queue *q)
+{
+	pthread_mutex_lock(&q->mtx);
+	while (q->count > 0) {
+		free(q->items[q->head].payload);
+		q->items[q->head].payload = NULL;
+		q->head = (q->head + 1u) % TX_QUEUE_CAP;
+		q->count--;
+	}
+	pthread_mutex_unlock(&q->mtx);
+	pthread_cond_destroy(&q->cv);
+	pthread_mutex_destroy(&q->mtx);
+}
+
+static int tx_queue_enqueue(struct tx_queue *q, uint8_t msg_type, uint8_t cam_id,
+			    uint8_t flags, uint64_t seq, uint64_t ts_us, uint32_t codec,
+			    const void *payload, uint32_t payload_len)
+{
+	if (*q->stop_flag)
+		return -EPIPE;
+	if (payload_len > CUBV_MAX_PAYLOAD)
+		return -EMSGSIZE;
+
+	uint8_t *copy = NULL;
+	if (payload_len > 0) {
+		copy = malloc(payload_len);
+		if (!copy)
+			return -ENOMEM;
+		memcpy(copy, payload, payload_len);
+	}
+
+	pthread_mutex_lock(&q->mtx);
+	if (*q->stop_flag) {
+		pthread_mutex_unlock(&q->mtx);
+		free(copy);
+		return -EPIPE;
+	}
+	if (q->count >= TX_QUEUE_CAP) {
+		bool is_drop_ok = (msg_type == CUBV_MSG_VIDEO_FRAME &&
+				   !(flags & CUBV_FLAG_KEYFRAME));
+		if (is_drop_ok) {
+			q->dropped_video++;
+			pthread_mutex_unlock(&q->mtx);
+			free(copy);
+			return 0;
+		}
+		/* Evict oldest item to keep keyframes/detections/stats flowing */
+		free(q->items[q->head].payload);
+		q->items[q->head].payload = NULL;
+		q->head = (q->head + 1u) % TX_QUEUE_CAP;
+		q->count--;
+		q->dropped_video++;
+	}
+	size_t tail = (q->head + q->count) % TX_QUEUE_CAP;
+	q->items[tail] = (struct tx_item){
+		.msg_type = msg_type,
+		.cam_id = cam_id,
+		.flags = flags,
+		.seq = seq,
+		.ts_us = ts_us,
+		.codec = codec,
+		.payload_len = payload_len,
+		.payload = copy,
+	};
+	q->count++;
+	pthread_cond_signal(&q->cv);
+	pthread_mutex_unlock(&q->mtx);
+	return 0;
+}
+
+static void *tx_worker_thread(void *arg)
+{
+	struct tx_queue *q = (struct tx_queue *)arg;
+	static const int a55_tx[] = { 2 };
+	pin_current_thread_cpus("tx-wifi", a55_tx, 1);
+
+	for (;;) {
+		pthread_mutex_lock(&q->mtx);
+		while (q->count == 0 && !(*q->stop_flag))
+			pthread_cond_wait(&q->cv, &q->mtx);
+		if (q->count == 0 && *q->stop_flag) {
+			pthread_mutex_unlock(&q->mtx);
+			break;
+		}
+		struct tx_item it = q->items[q->head];
+		q->items[q->head].payload = NULL;
+		q->head = (q->head + 1u) % TX_QUEUE_CAP;
+		q->count--;
+		pthread_mutex_unlock(&q->mtx);
+
+		int rc = cubv_send_packet(q->cli, it.msg_type, it.cam_id, it.flags,
+					  it.seq, it.ts_us, it.codec,
+					  it.payload, it.payload_len);
+		free(it.payload);
+		if (rc < 0) {
+			*q->stop_flag = 1;
+			break;
+		}
+	}
+	return NULL;
+}
+
+/* ---- Latest-frame async NPU worker (dedicated A55 cluster cores 3-5) ---- */
+
+struct npu_async_ctx {
+	const struct stream_cfg *cfg;
+	struct tx_queue *txq;
+	volatile int *stop_flag;
+	pthread_mutex_t mtx;
+	pthread_cond_t cv;
+	bool ready;
+	bool has_frame;
+	uint8_t cam_id;
+	uint64_t seq;
+	uint64_t ts_us;
+	uint8_t rgb300[300 * 300 * 3];
+};
+
+static void npu_async_init(struct npu_async_ctx *ctx, const struct stream_cfg *cfg,
+			   struct tx_queue *txq, volatile int *stop_flag)
+{
+	memset(ctx, 0, sizeof(*ctx));
+	ctx->cfg = cfg;
+	ctx->txq = txq;
+	ctx->stop_flag = stop_flag;
+	pthread_mutex_init(&ctx->mtx, NULL);
+	pthread_cond_init(&ctx->cv, NULL);
+}
+
+static void npu_async_wake(struct npu_async_ctx *ctx)
+{
+	pthread_mutex_lock(&ctx->mtx);
+	pthread_cond_broadcast(&ctx->cv);
+	pthread_mutex_unlock(&ctx->mtx);
+}
+
+static void npu_async_destroy(struct npu_async_ctx *ctx)
+{
+	pthread_cond_destroy(&ctx->cv);
+	pthread_mutex_destroy(&ctx->mtx);
+}
+
+static bool npu_async_wants_frame(struct npu_async_ctx *ctx)
+{
+	if (!ctx)
+		return false;
+	bool want = false;
+	if (pthread_mutex_trylock(&ctx->mtx) == 0) {
+		want = ctx->ready && !ctx->has_frame;
+		pthread_mutex_unlock(&ctx->mtx);
+	}
+	return want;
+}
+
+static void npu_async_submit_nv12(struct npu_async_ctx *ctx, uint8_t cam_id,
+				  uint64_t seq, uint64_t ts_us,
+				  const uint8_t *nv12, uint32_t w, uint32_t h)
+{
+	uint8_t tmp[300 * 300 * 3];
+	nv12_to_rgb300(nv12, w, h, tmp);
+
+	pthread_mutex_lock(&ctx->mtx);
+	if (ctx->ready && !ctx->has_frame) {
+		memcpy(ctx->rgb300, tmp, sizeof(tmp));
+		ctx->cam_id = cam_id;
+		ctx->seq = seq;
+		ctx->ts_us = ts_us;
+		ctx->has_frame = true;
+		pthread_cond_signal(&ctx->cv);
+	}
+	pthread_mutex_unlock(&ctx->mtx);
+}
+
+static void *npu_worker_thread(void *arg)
+{
+	struct npu_async_ctx *ctx = (struct npu_async_ctx *)arg;
+	static const int a55_npu[] = { 3, 4, 5 };
+	pin_current_thread_cpus("npu-det", a55_npu, 3);
+
+	struct npu_detector det;
+	if (!npu_detector_init(&det, ctx->cfg->npu_model, ctx->cfg->detect_cpu))
+		return NULL;
+
+	pthread_mutex_lock(&ctx->mtx);
+	ctx->ready = true;
+	pthread_mutex_unlock(&ctx->mtx);
+
+	for (;;) {
+		uint8_t cam_id = 0;
+		uint64_t seq = 0, ts_us = 0;
+
+		pthread_mutex_lock(&ctx->mtx);
+		while (!ctx->has_frame && !(*ctx->stop_flag))
+			pthread_cond_wait(&ctx->cv, &ctx->mtx);
+		if (*ctx->stop_flag) {
+			pthread_mutex_unlock(&ctx->mtx);
+			break;
+		}
+		memcpy(det.rgb300, ctx->rgb300, sizeof(det.rgb300));
+		cam_id = ctx->cam_id;
+		seq = ctx->seq;
+		ts_us = ctx->ts_us;
+		ctx->has_frame = false;
+		pthread_mutex_unlock(&ctx->mtx);
+
+		void *in_t = det.get_input(det.interp, 0);
+		memcpy(det.tensor_data(in_t), det.rgb300, sizeof(det.rgb300));
+
+		uint64_t t0 = monotonic_us();
+		if (det.invoke(det.interp) != 0)
+			continue;
+		double infer_ms = (double)(monotonic_us() - t0) / 1000.0;
+
+		const float *boxes = (const float *)det.tensor_data(det.get_output(det.interp, 0));
+		const float *classes = (const float *)det.tensor_data(det.get_output(det.interp, 1));
+		const float *scores = (const float *)det.tensor_data(det.get_output(det.interp, 2));
+		const float *count_f = (const float *)det.tensor_data(det.get_output(det.interp, 3));
+		int n = count_f ? (int)(*count_f) : 0;
+		if (n > 10)
+			n = 10;
+
+		struct cubv_detection dets[10];
+		size_t ndets = 0;
+		for (int i = 0; i < n; i++) {
+			if (scores[i] < 0.40f)
+				continue;
+			int cid = (int)classes[i];
+			dets[ndets].y1 = boxes[i * 4 + 0];
+			dets[ndets].x1 = boxes[i * 4 + 1];
+			dets[ndets].y2 = boxes[i * 4 + 2];
+			dets[ndets].x2 = boxes[i * 4 + 3];
+			dets[ndets].score = scores[i];
+			dets[ndets].class_id = cid;
+			dets[ndets].label = coco_label(cid);
+			ndets++;
+		}
+		char json[2048];
+		int off = cubv_format_detections_json(json, sizeof(json), cam_id, seq,
+						      ts_us, infer_ms, dets, ndets);
+		if (off > 0) {
+			tx_queue_enqueue(ctx->txq, CUBV_MSG_DETECTIONS, cam_id,
+					 CUBV_FLAG_NONE, seq, ts_us, CUBV_CODEC_JSON,
+					 json, (uint32_t)off);
+		}
+	}
+	return NULL;
 }
 
 static void read_board_cpu_temp(uint64_t *prev_total, uint64_t *prev_idle,
@@ -819,15 +1108,19 @@ struct cam_worker_ctx {
 	const char *isp_params_dev;
 	const char *sensor_subdev;
 	uint8_t cam_id;
-	bool run_detector;
-	int cli;
-	pthread_mutex_t *send_mtx;
+	int a55_cpu;
+	struct npu_async_ctx *npu;
+	struct tx_queue *txq;
 	volatile int *stop_flag;
 };
 
 static void *cam_worker_thread(void *arg)
 {
 	struct cam_worker_ctx *w = (struct cam_worker_ctx *)arg;
+	char role[16];
+	snprintf(role, sizeof(role), "cam-%u", w->cam_id);
+	pin_current_thread_cpus(role, &w->a55_cpu, 1);
+
 	const struct stream_cfg *cfg = w->cfg;
 	const bool is_raw_nv12 = strcmp(cfg->codec_name, "nv12") == 0;
 	const bool is_hevc = strcmp(cfg->codec_name, "h265") == 0;
@@ -937,8 +1230,8 @@ static void *cam_worker_thread(void *arg)
 			{ V4L2_CID_MPEG_VIDEO_H264_P_FRAME_QP, qp + 2 },
 			{ V4L2_CID_MPEG_VIDEO_H264_CHROMA_QP_INDEX_OFFSET, 0 },
 			{ V4L2_CID_MPEG_VIDEO_H264_ENTROPY_MODE, V4L2_MPEG_VIDEO_H264_ENTROPY_MODE_CABAC },
-			{ V4L2_CID_MPEG_VIDEO_HEVC_I_FRAME_QP, qp + 2 },
-			{ V4L2_CID_MPEG_VIDEO_HEVC_P_FRAME_QP, qp + 4 },
+			{ V4L2_CID_MPEG_VIDEO_HEVC_I_FRAME_QP, qp },
+			{ V4L2_CID_MPEG_VIDEO_HEVC_P_FRAME_QP, qp + 2 },
 			{ V4L2_CID_MPEG_VIDEO_PREPEND_SPSPPS_TO_IDR, 1 },
 		};
 		for (size_t c = 0; c < sizeof(enc_ctrls) / sizeof(enc_ctrls[0]); c++) {
@@ -960,9 +1253,6 @@ static void *cam_worker_thread(void *arg)
 			if (enc_cap_bufs[i].start == MAP_FAILED || xioctl(enc_fd, VIDIOC_QBUF, &b) < 0) { *w->stop_flag = 1; return NULL; }
 		}
 	}
-
-	struct npu_detector det;
-	bool det_ok = w->run_detector && npu_detector_init(&det, cfg->npu_model, cfg->detect_cpu);
 
 	for (int i = 0; i < NUM_BUFS; i++) {
 		struct v4l2_buffer b = {
@@ -997,11 +1287,9 @@ static void *cam_worker_thread(void *arg)
 		if (is_raw_nv12) {
 			struct dma_buf_sync sync = { .flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ };
 			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
-			pthread_mutex_lock(w->send_mtx);
-			rc = cubv_send_packet(w->cli, CUBV_MSG_VIDEO_FRAME, w->cam_id,
+			rc = tx_queue_enqueue(w->txq, CUBV_MSG_VIDEO_FRAME, w->cam_id,
 					      CUBV_FLAG_KEYFRAME, seq, ts_us,
 					      cubv_codec, buf_maps[cap_b.index], (uint32_t)nv12_size);
-			pthread_mutex_unlock(w->send_mtx);
 			sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
 			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
 		} else {
@@ -1017,19 +1305,18 @@ static void *cam_worker_thread(void *arg)
 			if (xioctl(enc_fd, VIDIOC_DQBUF, &enc_cap_b) < 0)
 				break;
 			uint8_t flags = (enc_cap_b.flags & V4L2_BUF_FLAG_KEYFRAME) ? CUBV_FLAG_KEYFRAME : 0;
-			pthread_mutex_lock(w->send_mtx);
-			rc = cubv_send_packet(w->cli, CUBV_MSG_VIDEO_FRAME, w->cam_id, flags, seq, ts_us,
+			rc = tx_queue_enqueue(w->txq, CUBV_MSG_VIDEO_FRAME, w->cam_id, flags, seq, ts_us,
 					      cubv_codec, enc_cap_bufs[enc_cap_b.index].start, enc_cap_b.bytesused);
-			pthread_mutex_unlock(w->send_mtx);
 			xioctl(enc_fd, VIDIOC_QBUF, &enc_cap_b);
 			xioctl(enc_fd, VIDIOC_DQBUF, &enc_out_b);
 		}
 
-		if (rc == 0 && det_ok && (seq % 4u == 0u) && buf_maps[cap_b.index] != MAP_FAILED) {
+		if (rc == 0 && w->npu && npu_async_wants_frame(w->npu) &&
+		    buf_maps[cap_b.index] != MAP_FAILED) {
 			struct dma_buf_sync sync = { .flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ };
 			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
-			npu_run_and_send(&det, w->cli, w->send_mtx, w->cam_id, seq, ts_us,
-					 buf_maps[cap_b.index], cfg->width, cfg->height);
+			npu_async_submit_nv12(w->npu, w->cam_id, seq, ts_us,
+					      buf_maps[cap_b.index], cfg->width, cfg->height);
 			sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
 			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
 		}
@@ -1042,6 +1329,9 @@ static void *cam_worker_thread(void *arg)
 	}
 
 	*w->stop_flag = 1;
+	tx_queue_wake(w->txq);
+	if (w->npu)
+		npu_async_wake(w->npu);
 	type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 	xioctl(cap_fd, VIDIOC_STREAMOFF, &type);
 	if (enc_fd >= 0) {
@@ -1049,6 +1339,11 @@ static void *cam_worker_thread(void *arg)
 		type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
 		xioctl(enc_fd, VIDIOC_STREAMOFF, &type);
 		close(enc_fd);
+	}
+	for (int i = 0; i < NUM_BUFS; i++) {
+		if (buf_maps[i] && buf_maps[i] != MAP_FAILED)
+			munmap(buf_maps[i], buf_size);
+		close(buf_fds[i]);
 	}
 	close(cap_fd);
 	return NULL;
@@ -1058,6 +1353,10 @@ static int run_board_stream(const struct stream_cfg *cfg)
 {
 	const bool is_raw_nv12 = strcmp(cfg->codec_name, "nv12") == 0;
 	const bool is_dual = (cfg->cap_dev2 && cfg->cap_dev2[0]);
+	const bool has_npu = (cfg->npu_model && cfg->npu_model[0]);
+
+	static const int a55_main[] = { 5 };
+	pin_current_thread_cpus("ctrl-stat", a55_main, 1);
 
 	int srv = socket(AF_INET, SOCK_STREAM, 0);
 	int one = 1;
@@ -1081,6 +1380,8 @@ static int run_board_stream(const struct stream_cfg *cfg)
 		return 1;
 	}
 	setsockopt(cli, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+	int sndbuf = 512 * 1024;
+	setsockopt(cli, SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof(sndbuf));
 
 	if (cubv_send_hello(cli, CUBV_FLAG_NONE, is_raw_nv12 ? "v4l2-raw" : "v4l2-cedrus", cfg) < 0) {
 		perror("cubv_send_hello");
@@ -1089,14 +1390,24 @@ static int run_board_stream(const struct stream_cfg *cfg)
 		return 1;
 	}
 
-	pthread_mutex_t send_mtx = PTHREAD_MUTEX_INITIALIZER;
 	volatile int stop_flag = 0;
+	struct tx_queue txq;
+	tx_queue_init(&txq, cli, &stop_flag);
+	pthread_t th_tx;
+	pthread_create(&th_tx, NULL, tx_worker_thread, &txq);
+
+	struct npu_async_ctx npu_ctx;
+	pthread_t th_npu;
+	if (has_npu) {
+		npu_async_init(&npu_ctx, cfg, &txq, &stop_flag);
+		pthread_create(&th_npu, NULL, npu_worker_thread, &npu_ctx);
+	}
 
 	struct cam_worker_ctx w0 = {
 		.cfg = cfg, .cap_dev = cfg->cap_dev,
 		.isp_params_dev = cfg->isp_params_dev, .sensor_subdev = cfg->sensor_subdev,
-		.cam_id = is_dual ? 0 : cfg->cam_id, .run_detector = true,
-		.cli = cli, .send_mtx = &send_mtx, .stop_flag = &stop_flag,
+		.cam_id = is_dual ? 0 : cfg->cam_id, .a55_cpu = 0,
+		.npu = has_npu ? &npu_ctx : NULL, .txq = &txq, .stop_flag = &stop_flag,
 	};
 	pthread_t th0, th1;
 	pthread_create(&th0, NULL, cam_worker_thread, &w0);
@@ -1104,8 +1415,8 @@ static int run_board_stream(const struct stream_cfg *cfg)
 	struct cam_worker_ctx w1 = {
 		.cfg = cfg, .cap_dev = cfg->cap_dev2,
 		.isp_params_dev = cfg->isp_params_dev2, .sensor_subdev = cfg->sensor_subdev2,
-		.cam_id = 1, .run_detector = false,
-		.cli = cli, .send_mtx = &send_mtx, .stop_flag = &stop_flag,
+		.cam_id = 1, .a55_cpu = 1,
+		.npu = NULL, .txq = &txq, .stop_flag = &stop_flag,
 	};
 	if (is_dual)
 		pthread_create(&th1, NULL, cam_worker_thread, &w1);
@@ -1123,11 +1434,9 @@ static int run_board_stream(const struct stream_cfg *cfg)
 					  "{\"cpu_pct\":%.1f,\"temp_c\":%.1f,\"codec\":\"%s\",\"qp\":%d}",
 					  cpu_pct, temp_c, cfg->codec_name, cfg->qp);
 			if (sn > 0) {
-				pthread_mutex_lock(&send_mtx);
-				if (cubv_send_packet(cli, CUBV_MSG_STATS, w0.cam_id, CUBV_FLAG_NONE,
+				if (tx_queue_enqueue(&txq, CUBV_MSG_STATS, w0.cam_id, CUBV_FLAG_NONE,
 						     stat_seq++, now_us, CUBV_CODEC_JSON, sjson, (uint32_t)sn) < 0)
 					stop_flag = 1;
-				pthread_mutex_unlock(&send_mtx);
 			}
 			last_stats_us = now_us;
 		}
@@ -1135,9 +1444,19 @@ static int run_board_stream(const struct stream_cfg *cfg)
 		nanosleep(&ts, NULL);
 	}
 
+	tx_queue_wake(&txq);
+	if (has_npu)
+		npu_async_wake(&npu_ctx);
 	pthread_join(th0, NULL);
 	if (is_dual)
 		pthread_join(th1, NULL);
+	if (has_npu) {
+		pthread_join(th_npu, NULL);
+		npu_async_destroy(&npu_ctx);
+	}
+	tx_queue_wake(&txq);
+	pthread_join(th_tx, NULL);
+	tx_queue_destroy(&txq);
 	close(cli);
 	close(srv);
 	return 0;
