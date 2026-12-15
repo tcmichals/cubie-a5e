@@ -116,9 +116,14 @@ class CameraMetrics:
     infer_hist: deque[float] = field(default_factory=lambda: deque(maxlen=120))
     cpu_hist: deque[float] = field(default_factory=lambda: deque(maxlen=120))
     temp_hist: deque[float] = field(default_factory=lambda: deque(maxlen=120))
+    decode_ts: deque[float] = field(default_factory=lambda: deque(maxlen=60))
 
     @property
     def fps(self) -> float:
+        if len(self.decode_ts) >= 2:
+            dt = self.decode_ts[-1] - self.decode_ts[0]
+            if dt > 0.0:
+                return (len(self.decode_ts) - 1) / dt
         if self.frames_decoded < 2 or self.last_decode_t <= self.first_decode_t:
             return 0.0
         return (self.frames_decoded - 1) / (self.last_decode_t - self.first_decode_t)
@@ -265,7 +270,7 @@ class CameraPipeline:
         self._proc: subprocess.Popen | None = None
         self._reader_thread: threading.Thread | None = None
         self._writer_thread: threading.Thread | None = None
-        self._write_q: queue.Queue[bytes | None] = queue.Queue(maxsize=4 if drop_on_lag else 128)
+        self._write_q: queue.Queue[bytes | None] = queue.Queue(maxsize=32 if drop_on_lag else 128)
         self._synced_keyframe = False
         self._need_resync = False
         self._closed = False
@@ -405,6 +410,7 @@ class CameraPipeline:
             if self.metrics.first_decode_t == 0.0:
                 self.metrics.first_decode_t = now
             self.metrics.last_decode_t = now
+            self.metrics.decode_ts.append(now)
             latency_ms = max(0.0, (now_us - meta.recv_monotonic_us) / 1000.0)
             self.metrics.last_latency_ms = latency_ms
             self.metrics.latency_sum_ms += latency_ms
@@ -580,10 +586,11 @@ class CameraPipeline:
             self.latest_det = None
             self.latest_detections = []
             self.metrics.last_seq = -1
+            self.metrics.decode_ts.clear()
             self._synced_keyframe = False
             self._need_resync = False
             self._closed = False
-            self._write_q = queue.Queue(maxsize=4 if self.drop_on_lag else 128)
+            self._write_q = queue.Queue(maxsize=32 if self.drop_on_lag else 128)
 
     def flush_decoder(self) -> None:
         self._closed = True
