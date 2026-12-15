@@ -488,6 +488,27 @@ class CameraPipeline:
                 self._handle_decoded_rgb(payload)
             return
 
+        if hdr.codec == Codec.NV12_RAW:
+            self.metrics.codec = "nv12"
+            expected = self.width * self.height * 3 // 2
+            if len(payload) == expected:
+                import numpy as np
+                w, h = self.width, self.height
+                y_plane = np.frombuffer(payload, dtype=np.uint8, count=w * h).reshape((h, w)).astype(np.int16)
+                uv = np.frombuffer(payload, dtype=np.uint8, offset=w * h, count=w * h // 2).reshape((h // 2, w // 2, 2))
+                u_plane = uv[:, :, 0].repeat(2, axis=0).repeat(2, axis=1).astype(np.int16) - 128
+                v_plane = uv[:, :, 1].repeat(2, axis=0).repeat(2, axis=1).astype(np.int16) - 128
+                r = np.clip(y_plane + ((359 * v_plane) >> 8), 0, 255).astype(np.uint8)
+                g = np.clip(y_plane - ((88 * u_plane + 183 * v_plane) >> 8), 0, 255).astype(np.uint8)
+                b = np.clip(y_plane + ((454 * u_plane) >> 8), 0, 255).astype(np.uint8)
+                rgb_bytes = np.stack((r, g, b), axis=-1).tobytes()
+                with self.lock:
+                    self.meta_queue.append(
+                        FrameMeta(hdr.seq, hdr.timestamp_us, recv_us, is_mock, len(payload))
+                    )
+                self._handle_decoded_rgb(rgb_bytes)
+            return
+
         if not self._synced_keyframe or self._need_resync:
             if not is_key:
                 with self.lock:
@@ -928,7 +949,7 @@ def run_imgui_gui(
     try:
         import numpy as np
         from OpenGL import GL
-        from imgui_bundle import hello_imgui, imgui, implot
+        from imgui_bundle import hello_imgui, imgui, immapp, implot
     except ImportError as exc:
         receiver.close()
         print(
@@ -946,13 +967,69 @@ def run_imgui_gui(
         "recording": bool(receiver.record_dir),
         "rec_dir": receiver.record_dir or "/tmp/cubie_recordings",
         "last_msg": "",
-        "isp": IspParams(),
+        "isp": IspParams(blc=264, r_gain=1.05, g_gain=1.0, b_gain=2.65, exposure_us=36000, analog_gain=1.5),
         "isp_cam_idx": 0,
+        "codec_idx": 0,
+        "cam_sel_idx": 1,
+        "detect_idx": 1,
+        "restarting": False,
         "val_lock": threading.Lock(),
         "val_running": False,
         "val_show": False,
         "val_report": None,
     }
+
+    CODEC_PRESETS = [
+        ("H.264 HQ (QP18)", "h264", 18),
+        ("H.264 Balanced (QP24)", "h264", 24),
+        ("H.264 Fast (QP30)", "h264", 30),
+        ("H.265 HQ (QP20)", "h265", 20),
+        ("Uncompressed NV12", "nv12", 18),
+    ]
+    CAM_PRESETS = [
+        ("CSI-R (/dev/video0)", "/dev/video0", "/dev/video2", "/dev/v4l-subdev7", "/dev/i2c-3", "CSI-R", "/dev/media0", "imx214 3-0010", "sun60i-isp"),
+        ("CSI-L (/dev/video1)", "/dev/video1", "/dev/video4", "/dev/v4l-subdev3", "/dev/i2c-4", "CSI-L", "/dev/media1", "imx214 4-0010", "sun60i-isp-ch1"),
+    ]
+    DETECT_PRESETS = [
+        ("Detect: Off", ""),
+        ("Detect: CPU 4T (Accurate)", "--npu-model /root/models/ssd_mobilenet_v1_quant.tflite --detect-cpu"),
+        ("Detect: NPU (Teflon)", "--npu-model /root/models/ssd_mobilenet_v1_quant.tflite"),
+    ]
+
+    def restart_board_stream() -> None:
+        if state["restarting"]:
+            return
+        state["restarting"] = True
+        label, codec_arg, qp_arg = CODEC_PRESETS[state["codec_idx"]]
+        cam_label, vdev, pdev, sdev, vcmdev, cname, mdev, sens, isp_ent = CAM_PRESETS[state["cam_sel_idx"]]
+        det_label, det_flags = DETECT_PRESETS[state["detect_idx"]]
+        state["last_msg"] = f"Restarting board: {label} / {cname} / {det_label}..."
+
+        def worker() -> None:
+            remote_cmd = (
+                "for p in $(ps | grep vision-stream | grep -v grep | awk '{print $1}'); do kill -9 $p 2>/dev/null; done; "
+                "sleep 0.3; "
+                f"media-ctl -d {mdev} -V '\"{sens}\":0 [fmt:SRGGB10_1X10/1920x1080]' 2>/dev/null || true; "
+                f"media-ctl -d {mdev} -V '\"{isp_ent}\":0 [fmt:SRGGB10_1X10/1920x1080]' 2>/dev/null || true; "
+                f"media-ctl -d {mdev} -V '\"{isp_ent}\":1 [fmt:YUYV8_1_5X8/1920x1080]' 2>/dev/null || true; "
+                f"nohup sh -c \"while true; do /usr/bin/vision-stream-board --board a7z --codec {codec_arg} --qp {qp_arg} "
+                f"--device {vdev} --enc /dev/video6 --isp-params {pdev} --sensor-subdev {sdev} --vcm-i2c {vcmdev} --name {cname} "
+                f"--port {receiver.port} --width 1920 --height 1080 --fps 30 {det_flags}; sleep 0.5; done\" "
+                ">/tmp/vision_stream.log 2>&1 </dev/null &"
+            )
+            try:
+                subprocess.run(
+                    ["ssh", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=no",
+                     "-p", str(ssh_port), f"{ssh_user}@{receiver.host}", remote_cmd],
+                    check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15,
+                )
+                state["last_msg"] = f"Board restarted: {label} ({cname})"
+            except Exception as exc:
+                state["last_msg"] = f"Restart failed: {exc}"
+            finally:
+                state["restarting"] = False
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def start_board_validation(target_board: str) -> None:
         with state["val_lock"]:
@@ -1054,6 +1131,25 @@ def run_imgui_gui(
             imgui.same_line()
             imgui.text_colored(imgui.ImVec4(0.55, 0.85, 1.0, 1.0), state["last_msg"])
 
+        # Stream / Compression / Camera / NPU live control bar
+        imgui.set_next_item_width(180.0)
+        _, state["codec_idx"] = imgui.combo(
+            "Codec", state["codec_idx"], [c[0] for c in CODEC_PRESETS]
+        )
+        imgui.same_line()
+        imgui.set_next_item_width(170.0)
+        _, state["cam_sel_idx"] = imgui.combo(
+            "Camera", state["cam_sel_idx"], [c[0] for c in CAM_PRESETS]
+        )
+        imgui.same_line()
+        imgui.set_next_item_width(190.0)
+        _, state["detect_idx"] = imgui.combo(
+            "Detector", state["detect_idx"], [d[0] for d in DETECT_PRESETS]
+        )
+        imgui.same_line()
+        if imgui.button("Restart Stream" if not state["restarting"] else "Restarting..."):
+            restart_board_stream()
+
         imgui.separator()
 
         cams = receiver.sorted_cameras()
@@ -1119,7 +1215,7 @@ def run_imgui_gui(
                                 continue
                             r, g, b = CLASS_COLORS[det.class_id % len(CLASS_COLORS)]
                             col_u32 = imgui.get_color_u32(imgui.ImVec4(r / 255.0, g / 255.0, b / 255.0, 1.0))
-                            dl.add_rect(imgui.ImVec2(sx1, sy1), imgui.ImVec2(sx2, sy2), col_u32, 0.0, 0, 2.0)
+                            dl.add_rect(imgui.ImVec2(sx1, sy1), imgui.ImVec2(sx2, sy2), col_u32, rounding=0.0, thickness=2.0)
                             tag = f"{det.label} {det.score:.2f}"
                             dl.add_rect_filled(
                                 imgui.ImVec2(sx1, max(p0.y, sy1 - 16.0)),
@@ -1182,6 +1278,9 @@ def run_imgui_gui(
         _, p.exposure_us = imgui.slider_int("Exposure us", p.exposure_us, 100, 100000)
         _, p.analog_gain = imgui.slider_float("Analog Gain", p.analog_gain, 1.0, 16.0)
         _, p.gamma = imgui.slider_float("Gamma", p.gamma, 0.5, 3.5)
+        focus_changed, p.focus = imgui.slider_int("Focus (DW9714)", p.focus, 0, 1023)
+        if focus_changed and isp_cam is not None:
+            receiver.send_isp_params(isp_cam.cam_id, p)
         _, p.ae_enable = imgui.checkbox("AE", p.ae_enable)
         imgui.same_line()
         _, p.awb_enable = imgui.checkbox("AWB", p.awb_enable)
@@ -1193,8 +1292,22 @@ def run_imgui_gui(
             ok = receiver.send_isp_params(target_id, p)
             state["last_msg"] = f"Sent ISP_PARAMS -> cam {target_id}" if ok else "ISP send failed (disconnected)"
         imgui.same_line()
+        if imgui.button("Auto WB"):
+            if isp_cam is not None:
+                with isp_cam.lock:
+                    raw_rgb = isp_cam.latest_rgb
+                if raw_rgb and len(raw_rgb) == isp_cam.width * isp_cam.height * 3:
+                    arr = np.frombuffer(raw_rgb, dtype=np.uint8).reshape((-1, 3))
+                    r_m, g_m, b_m = float(arr[:, 0].mean()), float(arr[:, 1].mean()), float(arr[:, 2].mean())
+                    if r_m > 5.0 and g_m > 5.0 and b_m > 5.0:
+                        p.r_gain = float(np.clip(p.r_gain * (g_m / r_m), 0.25, 4.0))
+                        p.b_gain = float(np.clip(p.b_gain * (g_m / b_m), 0.25, 4.0))
+                        target_id = isp_cam.cam_id
+                        receiver.send_isp_params(target_id, p)
+                        state["last_msg"] = f"Auto WB: R={p.r_gain:.2f} G={p.g_gain:.2f} B={p.b_gain:.2f}"
+        imgui.same_line()
         if imgui.button("Reset Defaults"):
-            state["isp"] = IspParams(blc=256 if sensor_name == "imx214" else 64)
+            state["isp"] = IspParams(blc=264 if sensor_name == "imx214" else 64, r_gain=1.05, g_gain=1.0, b_gain=2.65)
         imgui.same_line()
         if imgui.button("Save Calib JSON"):
             calib_out = f"/tmp/isp_calib_{board_id}_{sensor_name}.json"
@@ -1257,14 +1370,17 @@ def run_imgui_gui(
     runner_params.imgui_window_params.default_imgui_window_type = (
         hello_imgui.DefaultImGuiWindowType.provide_full_screen_window
     )
-    runner_params.imgui_window_params.remember_window_state = False
+    if hasattr(runner_params.imgui_window_params, "remember_window_state"):
+        runner_params.imgui_window_params.remember_window_state = False
+    elif hasattr(runner_params, "ini_disable"):
+        runner_params.ini_disable = True
     runner_params.callbacks.show_gui = draw_gui
     runner_params.callbacks.before_exit = on_exit
 
-    addons = hello_imgui.AddOnsParams()
+    addons = immapp.AddOnsParams()
     addons.with_implot = True
 
-    hello_imgui.run(runner_params, addons)
+    immapp.run(runner_params, addons)
 
     if save_snapshot:
         snap = receiver.snapshot_composite(flip_180=state["flip_180"])

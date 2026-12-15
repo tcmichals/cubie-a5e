@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tim Michals <tcmichals@gmail.com>
+Date: Mon, 14 Dec 2026 21:25:00 -0600
+Subject: [PATCH] etnaviv/ml: reject oversized-channel v8 ADD/SUB to prevent NN
+ register overflow and GPU hang
+
+On v8 NN cores, etna_ml_lower_add_v8() lowers element-wise ADD/SUB as a
+1x1 convolution with 2*C input channels and C output channels (2*C*C
+weights). For detection-head tensors such as YOLOv8n's 1x1x2x8400,
+2*C = 16800 overflows the 13-bit NN channel field (max 8191), spends
+~12.5 s compiling a 141M-weight matrix on the CPU, and hangs the NPU
+(etnaviv-gpu: recover hung GPU!).
+
+Decline v8 ADD/SUB when C > 512 so oversized-channel element-wise ops
+stay on the CPU (where they take < 0.01 ms) instead of hanging the NPU.
+---
+ src/gallium/drivers/etnaviv/etnaviv_ml.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/src/gallium/drivers/etnaviv/etnaviv_ml.c b/src/gallium/drivers/etnaviv/etnaviv_ml.c
+index 1111111..2222222 100644
+--- a/src/gallium/drivers/etnaviv/etnaviv_ml.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_ml.c
+@@ -794,6 +794,12 @@ etna_ml_operation_supported(struct pipe_ml_device *pdevice,
+              etna_core_has_feature(info, ETNA_FEATURE_NN_TENSOR_ADD_EXT_CMD))
+             break;
+ 
++         /* v8 lowers ADD/SUB as a 1x1 conv with 2*C input channels (2*C*C
++          * weights); decline huge channel counts (e.g. YOLOv8n 1x1x2x8400)
++          * that overflow the 13-bit NN size fields and hang the NPU. */
++         if (screen->specs.nn_core_version >= 8 && in0->dims[3] > 512)
++            break;
++
+          supported = in0->data == NULL &&
+                      in1->data == NULL &&
+                      in0->index != in1->index &&
+-- 
+2.43.0

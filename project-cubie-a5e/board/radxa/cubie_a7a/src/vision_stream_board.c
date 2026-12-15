@@ -33,12 +33,20 @@
 #include <unistd.h>
 
 #ifndef VISION_HOST_TEST
+#include <dlfcn.h>
+#include <linux/dma-buf.h>
 #include <linux/dma-heap.h>
+#include <linux/i2c-dev.h>
 #include <linux/videodev2.h>
+#include <poll.h>
+#include <pthread.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #ifndef V4L2_PIX_FMT_HEVC
 #define V4L2_PIX_FMT_HEVC v4l2_fourcc('H', 'E', 'V', 'C')
+#endif
+#ifndef V4L2_BUF_TYPE_META_OUTPUT
+#define V4L2_BUF_TYPE_META_OUTPUT 14
 #endif
 #endif
 
@@ -103,7 +111,16 @@ struct stream_cfg {
 	const char *cam_name;
 	const char *position;
 	const char *cap_dev;
+	const char *cap_dev2;
 	const char *enc_dev;
+	const char *isp_params_dev;
+	const char *isp_params_dev2;
+	const char *sensor_subdev;
+	const char *sensor_subdev2;
+	const char *vcm_i2c;
+	const char *vcm_i2c2;
+	const char *npu_model;
+	bool detect_cpu;
 	uint8_t cam_id;
 	uint16_t port;
 	uint32_t width;
@@ -111,6 +128,7 @@ struct stream_cfg {
 	uint32_t fps;
 	uint32_t bitrate_kbps;
 	uint32_t gop;
+	int qp;
 	int max_frames;
 };
 
@@ -275,15 +293,31 @@ static int cubv_recv_header(int fd, struct cubv_header *hdr)
 static int cubv_send_hello(int fd, uint8_t flags, const char *source, const struct stream_cfg *cfg)
 {
 	char json[768];
-	int n = snprintf(json, sizeof(json),
+	const char *sensor_name = (strcmp(cfg->board, "a7z") == 0) ? "imx214" : "ov5647";
+	int n;
+	if (cfg->cap_dev2 && cfg->cap_dev2[0]) {
+		n = snprintf(json, sizeof(json),
+			 "{\"bitrate_kbps\":%u,\"board\":\"%s\",\"cameras\":["
+			 "{\"bitrate_kbps\":%u,\"cam_id\":0,\"codec\":\"%s\",\"fps\":%u,\"height\":%u,\"name\":\"CSI-R\",\"position\":\"right\",\"sensor\":\"%s\",\"width\":%u},"
+			 "{\"bitrate_kbps\":%u,\"cam_id\":1,\"codec\":\"%s\",\"fps\":%u,\"height\":%u,\"name\":\"CSI-L\",\"position\":\"left\",\"sensor\":\"%s\",\"width\":%u}"
+			 "],\"codec\":\"%s\",\"mock\":%s,\"protocol\":\"CUBV/1\",\"sensor\":\"%s\",\"source\":\"%s\"}",
+			 cfg->bitrate_kbps, cfg->board,
+			 cfg->bitrate_kbps, cfg->codec_name, cfg->fps, cfg->height, sensor_name, cfg->width,
+			 cfg->bitrate_kbps, cfg->codec_name, cfg->fps, cfg->height, sensor_name, cfg->width,
+			 cfg->codec_name, (flags & CUBV_FLAG_MOCK_SOURCE) ? "true" : "false",
+			 sensor_name, source);
+	} else {
+		n = snprintf(json, sizeof(json),
 			 "{\"bitrate_kbps\":%u,\"board\":\"%s\",\"cameras\":[{\"bitrate_kbps\":%u,"
 			 "\"cam_id\":%u,\"codec\":\"%s\",\"fps\":%u,\"height\":%u,\"name\":\"%s\","
-			 "\"position\":\"%s\",\"width\":%u}],\"codec\":\"%s\",\"mock\":%s,"
-			 "\"protocol\":\"CUBV/1\",\"source\":\"%s\"}",
+			 "\"position\":\"%s\",\"sensor\":\"%s\",\"width\":%u}],\"codec\":\"%s\",\"mock\":%s,"
+			 "\"protocol\":\"CUBV/1\",\"sensor\":\"%s\",\"source\":\"%s\"}",
 			 cfg->bitrate_kbps, cfg->board, cfg->bitrate_kbps,
 			 cfg->cam_id, cfg->codec_name, cfg->fps, cfg->height, cfg->cam_name,
-			 cfg->position, cfg->width, cfg->codec_name,
-			 (flags & CUBV_FLAG_MOCK_SOURCE) ? "true" : "false", source);
+			 cfg->position, sensor_name, cfg->width, cfg->codec_name,
+			 (flags & CUBV_FLAG_MOCK_SOURCE) ? "true" : "false",
+			 sensor_name, source);
+	}
 
 	if (n < 0 || (size_t)n >= sizeof(json))
 		return -ENOBUFS;
@@ -380,11 +414,378 @@ static int xioctl(int fh, unsigned long request, void *arg)
 	return r;
 }
 
+/* ---- Live ISP params (/dev/video2) + sensor exposure/gain + NPU SSD detector ---- */
+
+struct sun60i_isp_params_hdr {
+	uint32_t version;
+	uint32_t module_en_update;
+	uint32_t module_ens;
+	uint32_t module_cfg_update;
+	int16_t blc[4];
+	uint16_t wb[4];
+	int16_t ccm_coeff[9];
+	int16_t ccm_offset[3];
+};
+
+static void apply_isp_and_sensor(const char *params_dev, const char *sensor_dev,
+				 int blc, double r_gain, double g_gain, double b_gain,
+				 int exposure_us, double analog_gain)
+{
+	if (sensor_dev && sensor_dev[0]) {
+		int sfd = open(sensor_dev, O_RDWR);
+		if (sfd >= 0) {
+			int exp_lines = exposure_us / 15;
+			if (exp_lines < 16)
+				exp_lines = 16;
+			if (exp_lines > 3184)
+				exp_lines = 3184;
+			struct v4l2_control c = { .id = V4L2_CID_EXPOSURE, .value = exp_lines };
+			xioctl(sfd, VIDIOC_S_CTRL, &c);
+			if (analog_gain < 1.0)
+				analog_gain = 1.0;
+			int again = (int)(512.0 - 512.0 / analog_gain);
+			if (again < 0)
+				again = 0;
+			if (again > 448)
+				again = 448;
+			c.id = V4L2_CID_ANALOGUE_GAIN;
+			c.value = again;
+			xioctl(sfd, VIDIOC_S_CTRL, &c);
+			close(sfd);
+		}
+	}
+
+	if (!params_dev || !params_dev[0])
+		return;
+
+	int pfd = open(params_dev, O_RDWR);
+	if (pfd < 0)
+		return;
+
+	struct v4l2_requestbuffers req = {
+		.count = 1,
+		.type = V4L2_BUF_TYPE_META_OUTPUT,
+		.memory = V4L2_MEMORY_MMAP,
+	};
+	if (xioctl(pfd, VIDIOC_REQBUFS, &req) < 0) {
+		close(pfd);
+		return;
+	}
+	struct v4l2_buffer b = {
+		.index = 0,
+		.type = V4L2_BUF_TYPE_META_OUTPUT,
+		.memory = V4L2_MEMORY_MMAP,
+	};
+	if (xioctl(pfd, VIDIOC_QUERYBUF, &b) < 0) {
+		close(pfd);
+		return;
+	}
+	void *map = mmap(NULL, b.length, PROT_READ | PROT_WRITE, MAP_SHARED, pfd, b.m.offset);
+	if (map == MAP_FAILED) {
+		close(pfd);
+		return;
+	}
+	memset(map, 0, b.length);
+	struct sun60i_isp_params_hdr *h = (struct sun60i_isp_params_hdr *)map;
+	h->version = 1;
+	h->module_en_update = 7; /* BLC | WB | CCM */
+	h->module_ens = 7;
+	h->module_cfg_update = 7;
+	int16_t blc_s = (int16_t)(-abs(blc));
+	h->blc[0] = blc_s;
+	h->blc[1] = blc_s;
+	h->blc[2] = blc_s;
+	h->blc[3] = blc_s;
+	int wr = (int)(r_gain * 256.0);
+	int wg = (int)(g_gain * 256.0);
+	int wb = (int)(b_gain * 256.0);
+	if (wr < 64) wr = 64;
+	if (wr > 4095) wr = 4095;
+	if (wg < 64) wg = 64;
+	if (wg > 4095) wg = 4095;
+	if (wb < 64) wb = 64;
+	if (wb > 4095) wb = 4095;
+	h->wb[0] = (uint16_t)wr;
+	h->wb[1] = (uint16_t)wg;
+	h->wb[2] = (uint16_t)wg;
+	h->wb[3] = (uint16_t)wb;
+	static const int16_t ccm[9] = { 380, -85, -39, -60, 365, -49, -20, -115, 391 };
+	memcpy(h->ccm_coeff, ccm, sizeof(ccm));
+	h->ccm_offset[0] = 0;
+	h->ccm_offset[1] = 0;
+	h->ccm_offset[2] = 0;
+
+	b.bytesused = b.length;
+	int mtype = V4L2_BUF_TYPE_META_OUTPUT;
+	if (xioctl(pfd, VIDIOC_QBUF, &b) == 0 && xioctl(pfd, VIDIOC_STREAMON, &mtype) == 0) {
+		xioctl(pfd, VIDIOC_DQBUF, &b);
+		xioctl(pfd, VIDIOC_STREAMOFF, &mtype);
+	}
+	munmap(map, b.length);
+	close(pfd);
+}
+
+static bool json_get_double(const char *json, const char *key, double *out)
+{
+	char pat[64];
+	snprintf(pat, sizeof(pat), "\"%s\"", key);
+	const char *p = strstr(json, pat);
+	if (!p)
+		return false;
+	p = strchr(p + strlen(pat), ':');
+	if (!p)
+		return false;
+	p++;
+	while (*p == ' ' || *p == '\t')
+		p++;
+	char *end = NULL;
+	double v = strtod(p, &end);
+	if (end == p)
+		return false;
+	*out = v;
+	return true;
+}
+
+static void apply_dw9714_focus(const char *i2c_dev, int focus_pos)
+{
+	if (!i2c_dev || !i2c_dev[0] || focus_pos < 0)
+		return;
+	if (focus_pos > 1023)
+		focus_pos = 1023;
+	int fd = open(i2c_dev, O_RDWR);
+	if (fd < 0)
+		return;
+	if (ioctl(fd, I2C_SLAVE_FORCE, 0x0c) == 0 || ioctl(fd, I2C_SLAVE, 0x0c) == 0) {
+		uint8_t msg[2] = {
+			(uint8_t)((focus_pos >> 4) & 0x3Fu),
+			(uint8_t)((focus_pos & 0x0Fu) << 4),
+		};
+		ssize_t wr = write(fd, msg, 2);
+		(void)wr;
+	}
+	close(fd);
+}
+
+static void poll_client_isp_params(int cli, const struct stream_cfg *cfg)
+{
+	struct pollfd pfd = { .fd = cli, .events = POLLIN };
+	while (poll(&pfd, 1, 0) > 0 && (pfd.revents & POLLIN)) {
+		struct cubv_header hdr;
+		if (cubv_recv_header(cli, &hdr) < 0)
+			return;
+		if (hdr.payload_len > 65536u)
+			return;
+		char *buf = malloc(hdr.payload_len + 1u);
+		if (!buf)
+			return;
+		size_t got = 0;
+		while (got < hdr.payload_len) {
+			ssize_t n = recv(cli, buf + got, hdr.payload_len - got, 0);
+			if (n <= 0) {
+				free(buf);
+				return;
+			}
+			got += (size_t)n;
+		}
+		buf[hdr.payload_len] = '\0';
+		if (hdr.msg_type == CUBV_MSG_ISP_PARAMS) {
+			double blc = 264.0, rg = 1.05, gg = 1.0, bg = 2.65, exp_us = 36000.0, again = 1.5, focus = -1.0;
+			json_get_double(buf, "blc", &blc);
+			json_get_double(buf, "r_gain", &rg);
+			json_get_double(buf, "g_gain", &gg);
+			json_get_double(buf, "b_gain", &bg);
+			json_get_double(buf, "exposure_us", &exp_us);
+			json_get_double(buf, "analog_gain", &again);
+			json_get_double(buf, "focus", &focus);
+			apply_isp_and_sensor(cfg->isp_params_dev, cfg->sensor_subdev,
+					     (int)blc, rg, gg, bg, (int)exp_us, again);
+			if (focus >= 0.0)
+				apply_dw9714_focus(cfg->vcm_i2c, (int)focus);
+			if (cfg->cap_dev2 && cfg->cap_dev2[0]) {
+				apply_isp_and_sensor(cfg->isp_params_dev2, cfg->sensor_subdev2,
+						     (int)blc, rg, gg, bg, (int)exp_us, again);
+				if (focus >= 0.0)
+					apply_dw9714_focus(cfg->vcm_i2c2, (int)focus);
+			}
+		}
+		free(buf);
+	}
+}
+
+/* ---- Optional TFLite + Teflon NPU SSD-MobileNetV1 object detector (dlopen) ---- */
+
+static const char *coco_label(int cid)
+{
+	static const char *const labels[] = {
+		"person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck",
+		"boat", "traffic light", "fire hydrant", "?", "stop sign", "parking meter",
+		"bench", "bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear",
+		"zebra", "giraffe", "?", "backpack", "umbrella", "?", "?", "handbag", "tie",
+		"suitcase", "frisbee", "skis", "snowboard", "sports ball", "kite", "baseball bat",
+		"baseball glove", "skateboard", "surfboard", "tennis racket", "bottle", "?",
+		"wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple",
+		"sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake",
+		"chair", "couch", "potted plant", "bed", "?", "dining table", "?", "?", "toilet",
+		"?", "tv", "laptop", "mouse", "remote", "keyboard", "cell phone", "microwave",
+		"oven", "toaster", "sink", "refrigerator", "?", "book", "clock", "vase",
+		"scissors", "teddy bear", "hair drier", "toothbrush"
+	};
+	if (cid >= 0 && (size_t)cid < sizeof(labels) / sizeof(labels[0]))
+		return labels[cid];
+	return "object";
+}
+
+struct npu_detector {
+	void *tfl_lib;
+	void *teflon_lib;
+	void *model;
+	void *opts;
+	void *delegate;
+	void *interp;
+	void *(*get_input)(void *, int);
+	const void *(*get_output)(const void *, int);
+	void *(*tensor_data)(const void *);
+	int (*invoke)(void *);
+	void (*destroy_delegate)(void *);
+	uint8_t rgb300[300 * 300 * 3];
+};
+
+static bool npu_detector_init(struct npu_detector *det, const char *model_path, bool use_cpu)
+{
+	memset(det, 0, sizeof(*det));
+	if (!model_path || !model_path[0])
+		return false;
+
+	det->tfl_lib = dlopen("libtensorflow-lite.so", RTLD_LAZY);
+	if (!use_cpu)
+		det->teflon_lib = dlopen("/usr/lib/libteflon.so", RTLD_LAZY);
+	if (!det->tfl_lib || (!use_cpu && !det->teflon_lib)) {
+		fprintf(stderr, "WARN: TFLite/Teflon dlopen failed (%s)\n", dlerror());
+		return false;
+	}
+
+	typedef void *(*fn_model_create)(const char *);
+	typedef void *(*fn_opts_create)(void);
+	typedef void (*fn_opts_threads)(void *, int);
+	typedef void (*fn_opts_add_del)(void *, void *);
+	typedef void *(*fn_interp_create)(void *, void *);
+	typedef int (*fn_alloc)(void *);
+	typedef void *(*fn_create_del)(char **, char **, size_t, void (*)(const char *));
+
+	fn_model_create model_create = (fn_model_create)dlsym(det->tfl_lib, "TfLiteModelCreateFromFile");
+	fn_opts_create opts_create = (fn_opts_create)dlsym(det->tfl_lib, "TfLiteInterpreterOptionsCreate");
+	fn_opts_threads opts_threads = (fn_opts_threads)dlsym(det->tfl_lib, "TfLiteInterpreterOptionsSetNumThreads");
+	fn_opts_add_del opts_add_del = (fn_opts_add_del)dlsym(det->tfl_lib, "TfLiteInterpreterOptionsAddDelegate");
+	fn_interp_create interp_create = (fn_interp_create)dlsym(det->tfl_lib, "TfLiteInterpreterCreate");
+	fn_alloc alloc_tensors = (fn_alloc)dlsym(det->tfl_lib, "TfLiteInterpreterAllocateTensors");
+	det->get_input = (void *(*)(void *, int))dlsym(det->tfl_lib, "TfLiteInterpreterGetInputTensor");
+	det->get_output = (const void *(*)(const void *, int))dlsym(det->tfl_lib, "TfLiteInterpreterGetOutputTensor");
+	det->tensor_data = (void *(*)(const void *))dlsym(det->tfl_lib, "TfLiteTensorData");
+	det->invoke = (int (*)(void *))dlsym(det->tfl_lib, "TfLiteInterpreterInvoke");
+	fn_create_del create_del = det->teflon_lib ? (fn_create_del)dlsym(det->teflon_lib, "tflite_plugin_create_delegate") : NULL;
+	det->destroy_delegate = det->teflon_lib ? (void (*)(void *))dlsym(det->teflon_lib, "tflite_plugin_destroy_delegate") : NULL;
+
+	if (!model_create || !opts_create || !interp_create || !alloc_tensors ||
+	    !det->get_input || !det->get_output || !det->tensor_data || !det->invoke) {
+		fprintf(stderr, "WARN: TFLite dlsym missing\n");
+		return false;
+	}
+
+	det->model = model_create(model_path);
+	if (!det->model) {
+		fprintf(stderr, "WARN: failed to load model %s\n", model_path);
+		return false;
+	}
+	det->opts = opts_create();
+	if (opts_threads)
+		opts_threads(det->opts, use_cpu ? 4 : 2);
+	if (!use_cpu && create_del) {
+		det->delegate = create_del(NULL, NULL, 0, NULL);
+		if (det->delegate && opts_add_del)
+			opts_add_del(det->opts, det->delegate);
+	}
+	det->interp = interp_create(det->model, det->opts);
+	if (!det->interp || alloc_tensors(det->interp) != 0) {
+		fprintf(stderr, "WARN: TFLite interpreter init failed\n");
+		return false;
+	}
+	fprintf(stderr, "SSD-MobileNetV1 loaded (%s): %s\n", use_cpu ? "CPU 4T" : "NPU libteflon.so", model_path);
+	return true;
+}
+
+static void nv12_to_rgb300(const uint8_t *nv12, uint32_t w, uint32_t h, uint8_t *rgb)
+{
+	const uint8_t *uv_plane = nv12 + (size_t)w * h;
+	for (uint32_t y = 0; y < 300; y++) {
+		uint32_t sy = (y * h) / 300;
+		const uint8_t *y_row = nv12 + (size_t)sy * w;
+		const uint8_t *uv_row = uv_plane + (size_t)(sy >> 1) * w;
+		for (uint32_t x = 0; x < 300; x++) {
+			uint32_t sx = (x * w) / 300;
+			int Y = y_row[sx];
+			int U = (int)uv_row[(sx & ~1u)] - 128;
+			int V = (int)uv_row[(sx & ~1u) + 1u] - 128;
+			int R = Y + ((359 * V) >> 8);
+			int G = Y - ((88 * U + 183 * V) >> 8);
+			int B = Y + ((454 * U) >> 8);
+			if (R < 0) R = 0; else if (R > 255) R = 255;
+			if (G < 0) G = 0; else if (G > 255) G = 255;
+			if (B < 0) B = 0; else if (B > 255) B = 255;
+			size_t idx = ((size_t)y * 300u + x) * 3u;
+			rgb[idx] = (uint8_t)R;
+			rgb[idx + 1u] = (uint8_t)G;
+			rgb[idx + 2u] = (uint8_t)B;
+		}
+	}
+}
+
+static void npu_run_and_send(struct npu_detector *det, int cli, uint8_t cam_id,
+			     uint64_t seq, uint64_t ts_us,
+			     const uint8_t *nv12, uint32_t w, uint32_t h)
+{
+	nv12_to_rgb300(nv12, w, h, det->rgb300);
+	void *in_t = det->get_input(det->interp, 0);
+	memcpy(det->tensor_data(in_t), det->rgb300, sizeof(det->rgb300));
+
+	uint64_t t0 = monotonic_us();
+	if (det->invoke(det->interp) != 0)
+		return;
+	double infer_ms = (double)(monotonic_us() - t0) / 1000.0;
+
+	const float *boxes = (const float *)det->tensor_data(det->get_output(det->interp, 0));
+	const float *classes = (const float *)det->tensor_data(det->get_output(det->interp, 1));
+	const float *scores = (const float *)det->tensor_data(det->get_output(det->interp, 2));
+	const float *count_f = (const float *)det->tensor_data(det->get_output(det->interp, 3));
+	int n = count_f ? (int)(*count_f) : 0;
+	if (n > 10)
+		n = 10;
+
+	struct cubv_detection dets[10];
+	size_t ndets = 0;
+	for (int i = 0; i < n; i++) {
+		if (scores[i] < 0.40f)
+			continue;
+		int cid = (int)classes[i];
+		dets[ndets].y1 = boxes[i * 4 + 0];
+		dets[ndets].x1 = boxes[i * 4 + 1];
+		dets[ndets].y2 = boxes[i * 4 + 2];
+		dets[ndets].x2 = boxes[i * 4 + 3];
+		dets[ndets].score = scores[i];
+		dets[ndets].class_id = cid;
+		dets[ndets].label = coco_label(cid);
+		ndets++;
+	}
+	cubv_send_detections(cli, cam_id, CUBV_FLAG_NONE, seq, ts_us, infer_ms, dets, ndets);
+}
+
 static int run_board_stream(const struct stream_cfg *cfg)
 {
+	const bool is_raw_nv12 = strcmp(cfg->codec_name, "nv12") == 0;
 	const bool is_hevc = strcmp(cfg->codec_name, "h265") == 0;
 	const uint32_t v4l2_codec = is_hevc ? V4L2_PIX_FMT_HEVC : V4L2_PIX_FMT_H264;
-	const uint32_t cubv_codec = is_hevc ? CUBV_CODEC_H265_ANNEXB : CUBV_CODEC_H264_ANNEXB;
+	const uint32_t cubv_codec = is_raw_nv12
+		? CUBV_CODEC_NV12_RAW
+		: (is_hevc ? CUBV_CODEC_H265_ANNEXB : CUBV_CODEC_H264_ANNEXB);
 
 	int cap_fd = open(cfg->cap_dev, O_RDWR);
 	if (cap_fd < 0) {
@@ -392,18 +793,22 @@ static int run_board_stream(const struct stream_cfg *cfg)
 			cfg->cap_dev, strerror(errno));
 		return 1;
 	}
-	int enc_fd = open(cfg->enc_dev, O_RDWR);
-	if (enc_fd < 0) {
-		fprintf(stderr, "ERROR: open encoder device %s failed: %s\n",
-			cfg->enc_dev, strerror(errno));
-		close(cap_fd);
-		return 1;
+	int enc_fd = -1;
+	if (!is_raw_nv12) {
+		enc_fd = open(cfg->enc_dev, O_RDWR);
+		if (enc_fd < 0) {
+			fprintf(stderr, "ERROR: open encoder device %s failed: %s\n",
+				cfg->enc_dev, strerror(errno));
+			close(cap_fd);
+			return 1;
+		}
 	}
 	int heap_fd = open("/dev/dma_heap/default_cma_region", O_RDWR);
 	if (heap_fd < 0) {
 		fprintf(stderr, "ERROR: open /dev/dma_heap/default_cma_region failed: %s\n",
 			strerror(errno));
-		close(enc_fd);
+		if (enc_fd >= 0)
+			close(enc_fd);
 		close(cap_fd);
 		return 1;
 	}
@@ -412,6 +817,7 @@ static int run_board_stream(const struct stream_cfg *cfg)
 	const size_t nv12_size = (size_t)cfg->width * cfg->height * 3 / 2;
 	const size_t buf_size = ((nv12_size + 4095u) & ~4095u);
 	int buf_fds[NUM_BUFS];
+	uint8_t *buf_maps[NUM_BUFS];
 
 	for (int i = 0; i < NUM_BUFS; i++) {
 		struct dma_heap_allocation_data alloc = {
@@ -423,6 +829,7 @@ static int run_board_stream(const struct stream_cfg *cfg)
 			return 1;
 		}
 		buf_fds[i] = (int)alloc.fd;
+		buf_maps[i] = mmap(NULL, buf_size, PROT_READ, MAP_SHARED, buf_fds[i], 0);
 	}
 	close(heap_fd);
 
@@ -448,83 +855,105 @@ static int run_board_stream(const struct stream_cfg *cfg)
 		return 1;
 	}
 
-	struct v4l2_format enc_out_fmt = {
-		.type = V4L2_BUF_TYPE_VIDEO_OUTPUT,
-		.fmt.pix.width = cfg->width,
-		.fmt.pix.height = cfg->height,
-		.fmt.pix.pixelformat = V4L2_PIX_FMT_NV12,
-		.fmt.pix.field = V4L2_FIELD_NONE,
-	};
-	if (xioctl(enc_fd, VIDIOC_S_FMT, &enc_out_fmt) < 0) {
-		perror("encoder out VIDIOC_S_FMT");
-		return 1;
-	}
-
-	struct v4l2_format enc_cap_fmt = {
-		.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
-		.fmt.pix.pixelformat = v4l2_codec,
-	};
-	if (xioctl(enc_fd, VIDIOC_S_FMT, &enc_cap_fmt) < 0) {
-		perror("encoder cap VIDIOC_S_FMT");
-		return 1;
-	}
-
-	struct v4l2_control ctrl = {
-		.id = V4L2_CID_MPEG_VIDEO_BITRATE,
-		.value = (int32_t)(cfg->bitrate_kbps * 1000u),
-	};
-	xioctl(enc_fd, VIDIOC_S_CTRL, &ctrl);
-
-	ctrl.id = V4L2_CID_MPEG_VIDEO_GOP_SIZE;
-	ctrl.value = (int32_t)cfg->gop;
-	xioctl(enc_fd, VIDIOC_S_CTRL, &ctrl);
-
-	struct v4l2_requestbuffers enc_out_req = {
-		.count = NUM_BUFS,
-		.type = V4L2_BUF_TYPE_VIDEO_OUTPUT,
-		.memory = V4L2_MEMORY_DMABUF,
-	};
-	if (xioctl(enc_fd, VIDIOC_REQBUFS, &enc_out_req) < 0) {
-		perror("encoder out VIDIOC_REQBUFS");
-		return 1;
-	}
-
-	struct v4l2_requestbuffers enc_cap_req = {
-		.count = NUM_BUFS,
-		.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
-		.memory = V4L2_MEMORY_MMAP,
-	};
-	if (xioctl(enc_fd, VIDIOC_REQBUFS, &enc_cap_req) < 0) {
-		perror("encoder cap VIDIOC_REQBUFS");
-		return 1;
-	}
-
 	struct {
 		void *start;
 		size_t length;
 	} enc_cap_bufs[NUM_BUFS];
+	memset(enc_cap_bufs, 0, sizeof(enc_cap_bufs));
 
-	for (int i = 0; i < NUM_BUFS; i++) {
-		struct v4l2_buffer b = {
+	if (!is_raw_nv12) {
+		struct v4l2_format enc_out_fmt = {
+			.type = V4L2_BUF_TYPE_VIDEO_OUTPUT,
+			.fmt.pix.width = cfg->width,
+			.fmt.pix.height = cfg->height,
+			.fmt.pix.pixelformat = V4L2_PIX_FMT_NV12,
+			.fmt.pix.field = V4L2_FIELD_NONE,
+		};
+		if (xioctl(enc_fd, VIDIOC_S_FMT, &enc_out_fmt) < 0) {
+			perror("encoder out VIDIOC_S_FMT");
+			return 1;
+		}
+
+		struct v4l2_format enc_cap_fmt = {
+			.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
+			.fmt.pix.pixelformat = v4l2_codec,
+		};
+		if (xioctl(enc_fd, VIDIOC_S_FMT, &enc_cap_fmt) < 0) {
+			perror("encoder cap VIDIOC_S_FMT");
+			return 1;
+		}
+
+		struct v4l2_control ctrl = {
+			.id = V4L2_CID_MPEG_VIDEO_BITRATE,
+			.value = (int32_t)(cfg->bitrate_kbps * 1000u),
+		};
+		xioctl(enc_fd, VIDIOC_S_CTRL, &ctrl);
+
+		ctrl.id = V4L2_CID_MPEG_VIDEO_GOP_SIZE;
+		ctrl.value = (int32_t)cfg->gop;
+		xioctl(enc_fd, VIDIOC_S_CTRL, &ctrl);
+
+		const int qp = (cfg->qp >= 10 && cfg->qp <= 45) ? cfg->qp : 18;
+		const struct { uint32_t id; int32_t val; } enc_ctrls[] = {
+			{ V4L2_CID_MPEG_VIDEO_H264_I_FRAME_QP, qp },
+			{ V4L2_CID_MPEG_VIDEO_H264_P_FRAME_QP, qp + 2 },
+			{ V4L2_CID_MPEG_VIDEO_H264_CHROMA_QP_INDEX_OFFSET, 0 },
+			{ V4L2_CID_MPEG_VIDEO_H264_ENTROPY_MODE, V4L2_MPEG_VIDEO_H264_ENTROPY_MODE_CABAC },
+			{ V4L2_CID_MPEG_VIDEO_HEVC_I_FRAME_QP, qp + 2 },
+			{ V4L2_CID_MPEG_VIDEO_HEVC_P_FRAME_QP, qp + 4 },
+			{ V4L2_CID_MPEG_VIDEO_PREPEND_SPSPPS_TO_IDR, 1 },
+		};
+		for (size_t c = 0; c < sizeof(enc_ctrls) / sizeof(enc_ctrls[0]); c++) {
+			ctrl.id = enc_ctrls[c].id;
+			ctrl.value = enc_ctrls[c].val;
+			xioctl(enc_fd, VIDIOC_S_CTRL, &ctrl);
+		}
+
+		struct v4l2_requestbuffers enc_out_req = {
+			.count = NUM_BUFS,
+			.type = V4L2_BUF_TYPE_VIDEO_OUTPUT,
+			.memory = V4L2_MEMORY_DMABUF,
+		};
+		if (xioctl(enc_fd, VIDIOC_REQBUFS, &enc_out_req) < 0) {
+			perror("encoder out VIDIOC_REQBUFS");
+			return 1;
+		}
+
+		struct v4l2_requestbuffers enc_cap_req = {
+			.count = NUM_BUFS,
 			.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
 			.memory = V4L2_MEMORY_MMAP,
-			.index = (uint32_t)i,
 		};
-		if (xioctl(enc_fd, VIDIOC_QUERYBUF, &b) < 0) {
-			perror("encoder VIDIOC_QUERYBUF");
+		if (xioctl(enc_fd, VIDIOC_REQBUFS, &enc_cap_req) < 0) {
+			perror("encoder cap VIDIOC_REQBUFS");
 			return 1;
 		}
-		enc_cap_bufs[i].length = b.length;
-		enc_cap_bufs[i].start = mmap(NULL, b.length, PROT_READ, MAP_SHARED, enc_fd, b.m.offset);
-		if (enc_cap_bufs[i].start == MAP_FAILED) {
-			perror("mmap encoder cap");
-			return 1;
-		}
-		if (xioctl(enc_fd, VIDIOC_QBUF, &b) < 0) {
-			perror("encoder cap VIDIOC_QBUF");
-			return 1;
+
+		for (int i = 0; i < NUM_BUFS; i++) {
+			struct v4l2_buffer b = {
+				.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
+				.memory = V4L2_MEMORY_MMAP,
+				.index = (uint32_t)i,
+			};
+			if (xioctl(enc_fd, VIDIOC_QUERYBUF, &b) < 0) {
+				perror("encoder VIDIOC_QUERYBUF");
+				return 1;
+			}
+			enc_cap_bufs[i].length = b.length;
+			enc_cap_bufs[i].start = mmap(NULL, b.length, PROT_READ, MAP_SHARED, enc_fd, b.m.offset);
+			if (enc_cap_bufs[i].start == MAP_FAILED) {
+				perror("mmap encoder cap");
+				return 1;
+			}
+			if (xioctl(enc_fd, VIDIOC_QBUF, &b) < 0) {
+				perror("encoder cap VIDIOC_QBUF");
+				return 1;
+			}
 		}
 	}
+
+	struct npu_detector det;
+	bool npu_ok = npu_detector_init(&det, cfg->npu_model, cfg->detect_cpu);
 
 	for (int i = 0; i < NUM_BUFS; i++) {
 		struct v4l2_buffer b = {
@@ -567,23 +996,31 @@ static int run_board_stream(const struct stream_cfg *cfg)
 		perror("capture STREAMON");
 		return 1;
 	}
-	type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
-	if (xioctl(enc_fd, VIDIOC_STREAMON, &type) < 0) {
-		perror("encoder out STREAMON");
-		return 1;
-	}
-	type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-	if (xioctl(enc_fd, VIDIOC_STREAMON, &type) < 0) {
-		perror("encoder cap STREAMON");
-		return 1;
+	if (!is_raw_nv12) {
+		type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
+		if (xioctl(enc_fd, VIDIOC_STREAMON, &type) < 0) {
+			perror("encoder out STREAMON");
+			return 1;
+		}
+		type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+		if (xioctl(enc_fd, VIDIOC_STREAMON, &type) < 0) {
+			perror("encoder cap STREAMON");
+			return 1;
+		}
 	}
 
-	if (cubv_send_hello(cli, CUBV_FLAG_NONE, "v4l2-cedrus", cfg) < 0) {
+	/* Auto-apply BLC(-264) + indoor neutral WB + sRGB CCM on stream start */
+	apply_isp_and_sensor(cfg->isp_params_dev, cfg->sensor_subdev,
+			     264, 1.05, 1.0, 2.65, 36000, 1.5);
+
+	if (cubv_send_hello(cli, CUBV_FLAG_NONE, is_raw_nv12 ? "v4l2-raw" : "v4l2-cedrus", cfg) < 0) {
 		perror("cubv_send_hello");
 		return 1;
 	}
 
 	for (uint64_t seq = 0; cfg->max_frames <= 0 || seq < (uint64_t)cfg->max_frames; seq++) {
+		poll_client_isp_params(cli, cfg);
+
 		struct v4l2_buffer cap_b = {
 			.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
 			.memory = V4L2_MEMORY_DMABUF,
@@ -591,34 +1028,57 @@ static int run_board_stream(const struct stream_cfg *cfg)
 		if (xioctl(cap_fd, VIDIOC_DQBUF, &cap_b) < 0)
 			break;
 
-		struct v4l2_buffer enc_out_b = {
-			.type = V4L2_BUF_TYPE_VIDEO_OUTPUT,
-			.memory = V4L2_MEMORY_DMABUF,
-			.index = cap_b.index,
-			.m.fd = buf_fds[cap_b.index],
-			.length = (uint32_t)buf_size,
-			.bytesused = (uint32_t)nv12_size,
-			.timestamp = cap_b.timestamp,
-		};
-		if (xioctl(enc_fd, VIDIOC_QBUF, &enc_out_b) < 0)
-			break;
-
-		struct v4l2_buffer enc_cap_b = {
-			.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
-			.memory = V4L2_MEMORY_MMAP,
-		};
-		if (xioctl(enc_fd, VIDIOC_DQBUF, &enc_cap_b) < 0)
-			break;
-
-		uint8_t flags = (enc_cap_b.flags & V4L2_BUF_FLAG_KEYFRAME) ? CUBV_FLAG_KEYFRAME : 0;
 		uint64_t ts_us = monotonic_us();
-		int rc = cubv_send_packet(cli, CUBV_MSG_VIDEO_FRAME, cfg->cam_id, flags, seq, ts_us,
-					  cubv_codec,
-					  enc_cap_bufs[enc_cap_b.index].start,
-					  enc_cap_b.bytesused);
+		int rc = 0;
 
-		xioctl(enc_fd, VIDIOC_QBUF, &enc_cap_b);
-		xioctl(enc_fd, VIDIOC_DQBUF, &enc_out_b);
+		if (is_raw_nv12) {
+			struct dma_buf_sync sync = { .flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ };
+			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
+			rc = cubv_send_packet(cli, CUBV_MSG_VIDEO_FRAME, cfg->cam_id,
+					      CUBV_FLAG_KEYFRAME, seq, ts_us,
+					      cubv_codec, buf_maps[cap_b.index],
+					      (uint32_t)nv12_size);
+			sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
+			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
+		} else {
+			struct v4l2_buffer enc_out_b = {
+				.type = V4L2_BUF_TYPE_VIDEO_OUTPUT,
+				.memory = V4L2_MEMORY_DMABUF,
+				.index = cap_b.index,
+				.m.fd = buf_fds[cap_b.index],
+				.length = (uint32_t)buf_size,
+				.bytesused = (uint32_t)nv12_size,
+				.timestamp = cap_b.timestamp,
+			};
+			if (xioctl(enc_fd, VIDIOC_QBUF, &enc_out_b) < 0)
+				break;
+
+			struct v4l2_buffer enc_cap_b = {
+				.type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
+				.memory = V4L2_MEMORY_MMAP,
+			};
+			if (xioctl(enc_fd, VIDIOC_DQBUF, &enc_cap_b) < 0)
+				break;
+
+			uint8_t flags = (enc_cap_b.flags & V4L2_BUF_FLAG_KEYFRAME) ? CUBV_FLAG_KEYFRAME : 0;
+			rc = cubv_send_packet(cli, CUBV_MSG_VIDEO_FRAME, cfg->cam_id, flags, seq, ts_us,
+					      cubv_codec,
+					      enc_cap_bufs[enc_cap_b.index].start,
+					      enc_cap_b.bytesused);
+
+			xioctl(enc_fd, VIDIOC_QBUF, &enc_cap_b);
+			xioctl(enc_fd, VIDIOC_DQBUF, &enc_out_b);
+		}
+
+		if (rc == 0 && npu_ok && (seq % 4u == 0u) && buf_maps[cap_b.index] != MAP_FAILED) {
+			struct dma_buf_sync sync = { .flags = DMA_BUF_SYNC_START | DMA_BUF_SYNC_READ };
+			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
+			npu_run_and_send(&det, cli, cfg->cam_id, seq, ts_us,
+					 buf_maps[cap_b.index], cfg->width, cfg->height);
+			sync.flags = DMA_BUF_SYNC_END | DMA_BUF_SYNC_READ;
+			ioctl(buf_fds[cap_b.index], DMA_BUF_IOCTL_SYNC, &sync);
+		}
+
 		cap_b.m.fd = buf_fds[cap_b.index];
 		cap_b.length = (uint32_t)buf_size;
 		xioctl(cap_fd, VIDIOC_QBUF, &cap_b);
@@ -653,7 +1113,16 @@ int main(int argc, char **argv)
 		.cam_name = "CSI-R",
 		.position = "right",
 		.cap_dev = "/dev/video0",
-		.enc_dev = "/dev/video4",
+		.cap_dev2 = NULL,
+		.enc_dev = "/dev/video6",
+		.isp_params_dev = "/dev/video2",
+		.isp_params_dev2 = "/dev/video4",
+		.sensor_subdev = "/dev/v4l-subdev7",
+		.sensor_subdev2 = "/dev/v4l-subdev3",
+		.vcm_i2c = "/dev/i2c-3",
+		.vcm_i2c2 = "/dev/i2c-4",
+		.npu_model = NULL,
+		.detect_cpu = false,
 		.cam_id = 0,
 		.port = 5555,
 		.width = 1920,
@@ -661,6 +1130,7 @@ int main(int argc, char **argv)
 		.fps = 30,
 		.bitrate_kbps = 2000,
 		.gop = 30,
+		.qp = 18,
 		.max_frames = 0,
 	};
 
@@ -692,6 +1162,18 @@ int main(int argc, char **argv)
 			cfg.cap_dev = argv[++i];
 		} else if (strcmp(argv[i], "--enc") == 0 && i + 1 < argc) {
 			cfg.enc_dev = argv[++i];
+		} else if (strcmp(argv[i], "--isp-params") == 0 && i + 1 < argc) {
+			cfg.isp_params_dev = argv[++i];
+		} else if (strcmp(argv[i], "--sensor-subdev") == 0 && i + 1 < argc) {
+			cfg.sensor_subdev = argv[++i];
+		} else if (strcmp(argv[i], "--vcm-i2c") == 0 && i + 1 < argc) {
+			cfg.vcm_i2c = argv[++i];
+		} else if (strcmp(argv[i], "--npu-model") == 0 && i + 1 < argc) {
+			cfg.npu_model = argv[++i];
+		} else if (strcmp(argv[i], "--detect-cpu") == 0) {
+			cfg.detect_cpu = true;
+		} else if (strcmp(argv[i], "--qp") == 0 && i + 1 < argc) {
+			cfg.qp = atoi(argv[++i]);
 		} else if (strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
 			cfg.port = (uint16_t)atoi(argv[++i]);
 		} else if (strcmp(argv[i], "--width") == 0 && i + 1 < argc) {
@@ -712,8 +1194,9 @@ int main(int argc, char **argv)
 		}
 	}
 
-	if (strcmp(cfg.codec_name, "h264") != 0 && strcmp(cfg.codec_name, "h265") != 0) {
-		fprintf(stderr, "ERROR: unsupported --codec %s (expected h264 or h265)\n",
+	if (strcmp(cfg.codec_name, "h264") != 0 && strcmp(cfg.codec_name, "h265") != 0 &&
+	    strcmp(cfg.codec_name, "nv12") != 0) {
+		fprintf(stderr, "ERROR: unsupported --codec %s (expected h264, h265, or nv12)\n",
 			cfg.codec_name);
 		return 2;
 	}

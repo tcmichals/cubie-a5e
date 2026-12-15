@@ -158,6 +158,7 @@ class IspParams:
     ae_enable: bool = True
     awb_enable: bool = True
     hist_enable: bool = True
+    focus: int = 0
 
     def clamp(self) -> "IspParams":
         return IspParams(
@@ -171,6 +172,7 @@ class IspParams:
             ae_enable=bool(self.ae_enable),
             awb_enable=bool(self.awb_enable),
             hist_enable=bool(self.hist_enable),
+            focus=max(0, min(1023, int(self.focus))),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -189,6 +191,7 @@ class IspParams:
             ae_enable=bool(data.get("ae_enable", True)),
             awb_enable=bool(data.get("awb_enable", True)),
             hist_enable=bool(data.get("hist_enable", True)),
+            focus=int(data.get("focus", 0)),
         ).clamp()
 
 
