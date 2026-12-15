@@ -114,6 +114,8 @@ class CameraMetrics:
     bitrate_hist: deque[float] = field(default_factory=lambda: deque(maxlen=120))
     latency_hist: deque[float] = field(default_factory=lambda: deque(maxlen=120))
     infer_hist: deque[float] = field(default_factory=lambda: deque(maxlen=120))
+    cpu_hist: deque[float] = field(default_factory=lambda: deque(maxlen=120))
+    temp_hist: deque[float] = field(default_factory=lambda: deque(maxlen=120))
 
     @property
     def fps(self) -> float:
@@ -558,6 +560,10 @@ class CameraPipeline:
     def push_stats(self, obj: dict[str, Any]) -> None:
         with self.lock:
             self.metrics.board_stats = dict(obj)
+            if "cpu_pct" in obj:
+                self.metrics.cpu_hist.append(float(obj["cpu_pct"]))
+            if "temp_c" in obj:
+                self.metrics.temp_hist.append(float(obj["temp_c"]))
 
     def push_isp_stats(self, obj: dict[str, Any]) -> None:
         with self.lock:
@@ -1276,8 +1282,8 @@ def run_imgui_gui(
         right_w = avail.x - left_w - 10.0
 
         imgui.begin_child("telemetry_plots", imgui.ImVec2(left_w, bottom_h), True)
-        plot_half = (left_w - 24.0) * 0.5
-        if implot.begin_plot("Wi-Fi Bitrate (kbps)", imgui.ImVec2(plot_half, bottom_h - 20.0)):
+        plot_third = (left_w - 32.0) / 3.0
+        if implot.begin_plot("Wi-Fi Bitrate (kbps)", imgui.ImVec2(plot_third, bottom_h - 20.0)):
             implot.setup_axes("Sample", "kbps", implot.AxisFlags_.auto_fit, implot.AxisFlags_.auto_fit)
             for cam in cams:
                 with cam.lock:
@@ -1286,7 +1292,7 @@ def run_imgui_gui(
                     implot.plot_line(cam.name, np.asarray(vals, dtype=np.float64))
             implot.end_plot()
         imgui.same_line()
-        if implot.begin_plot("Decode Latency & NPU ms", imgui.ImVec2(plot_half, bottom_h - 20.0)):
+        if implot.begin_plot("Latency & NPU (ms)", imgui.ImVec2(plot_third, bottom_h - 20.0)):
             implot.setup_axes("Frame", "ms", implot.AxisFlags_.auto_fit, implot.AxisFlags_.auto_fit)
             for cam in cams:
                 with cam.lock:
@@ -1296,6 +1302,23 @@ def run_imgui_gui(
                     implot.plot_line(f"{cam.name} lat", np.asarray(lat_vals, dtype=np.float64))
                 if inf_vals:
                     implot.plot_line(f"{cam.name} npu", np.asarray(inf_vals, dtype=np.float64))
+            implot.end_plot()
+        imgui.same_line()
+        if implot.begin_plot("Board CPU % & Temp C", imgui.ImVec2(plot_third, bottom_h - 20.0)):
+            implot.setup_axes("Sec", "% / C", implot.AxisFlags_.auto_fit, 0)
+            implot.setup_axis_limits(implot.ImAxis_.y1, 0.0, 100.0, imgui.Cond_.always)
+            cpu_vals: list[float] = []
+            temp_vals: list[float] = []
+            for cam in cams:
+                with cam.lock:
+                    if cam.metrics.cpu_hist:
+                        cpu_vals = list(cam.metrics.cpu_hist)
+                        temp_vals = list(cam.metrics.temp_hist)
+                        break
+            if cpu_vals:
+                implot.plot_line("CPU %", np.asarray(cpu_vals, dtype=np.float64))
+            if temp_vals:
+                implot.plot_line("Temp C", np.asarray(temp_vals, dtype=np.float64))
             implot.end_plot()
         imgui.end_child()
 
