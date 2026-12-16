@@ -7,7 +7,7 @@ The **one** NPU reference document (owner, 2026-12-11: one guide, replacing the 
 | Everything about the NPU stack | this guide |
 | What the bench expects per op/model/board (machine-readable) | [`testing/npu_matrix.json`](../../testing/npu_matrix.json), kept in step with §4.1 |
 | Measured results | `logs/npu-sweep-<board>-<date>/report.md`; baselines in `testing/baselines/` |
-| Open tasks | [TODO.md](../../TODO.md) Part III §2 (A733 NPU) only |
+| Open tasks | [TODO.md](../../TODO.md) Part II §2 (A733 NPU) only |
 | Dated bring-up history | [CUBIE_A7A_DEBUG_LOG.md](../platforms/CUBIE_A7A_DEBUG_LOG.md) §14–§18 |
 | Articles (published, not kept up to date) | `docs/articles/hackster_a733_vip9000_npu_etnaviv_teflon.md`, `part6`, `part7` |
 
@@ -74,10 +74,7 @@ In this Buildroot tree (`project-cubie-a5e`):
 
 | Patch | What it does | A7A / A7Z image (`cubie_a7a_defconfig`) | A5E (`cubie_a5e_defconfig`) |
 | :--- | :--- | :--- | :--- |
-| `0001` hwdb | Allwinner `0x9000` feature database (`0x8303`, `0x9003`, `0x9113`, `0x9202`) | applied | applied since 2026-12-08 (`BR2_GLOBAL_PATCH_DIR` added) |
-| `0002` HW_V83 / no TP | `TP_ENGINE = 0` CPU fallback for transpose/detranspose/reshuffle, slice strides, `FP_INIMAGE_POST_SCALE`, ADD/SUB declined on ext-cmd cores | applied | not applied |
-| `0003` HW_V83 ext cmd | 192-byte NN descriptor and NN config for `HW_V83` | applied | not applied |
-| `0004` NEON TP | cached NEON 8×8 CPU transpose for the `0002` fallback | applied | not applied |
+| **`tcmichals/mesa-cubie`** (`cubie-npu-26.1`) | Replaces deleted patch series `0001`–`0015` via Buildroot `MESA3D_OVERRIDE_SRCDIR = $(TOPDIR)/../mesa-npu`; adds Allwinner hwdb (`0x8303`, `0x9003`, `0x9113`, `0x9202`), `HW_V83` 192-byte NN descriptors, native per-channel INT8, `NN` `ADD`/`SUB` & overlap planning, `AVERAGE_POOL_2D`, NEON staging, `NN+SP` 256-entry `FP21` LUT fused `CONV+SiLU`, and PPU `ETNA_JOB_TYPE_SH` shaders (`LUT`/`COPY`) | used by both `cubie_a7a_defconfig` and `cubie_a5e_defconfig` | built; A733 verified, T527 sweep pending |
 
   **A5E finding (2026-12-08), fixed 2026-12-08: `cubie_a5e_defconfig` now sets `BR2_GLOBAL_PATCH_DIR`; `bld.a5e` Mesa rebuilt with `0001` (hwdb present, `/usr/lib/libteflon.so` built). Not yet on the board (unreachable); the kernel is unchanged (v4 series untouched). `0002`-`0004` are not applied on the A5E (they target `HW_V83` / no TP).
 
@@ -157,8 +154,8 @@ Placement: **NPU** = Teflon claims it and the NPU raises IRQs; **CLAIMED** = cla
 
 | TFLite op | Probe | (1) Teflon | (2) etnaviv gate | A733 `0x9202` | T527 `0x9003` | Models that need it | Unit that should run it / next step |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `CONV_2D` (incl. fused ReLU/ReLU6, 1×1, stride 2, int8) | `conv2d_*` | yes | yes (per-tensor quant, no dilation) | **NPU**, bit-exact (probes; MobileNet, Inception) | ? | all CNNs | NN. Dilation declined; per-channel: §10.3 G1 |
-| `DEPTHWISE_CONV_2D` | `dwconv_*` | yes | yes | **NPU** (probes, MobileNetV1/V2; max diff 1) | ? | MobileNet, YOLO-lite | NN |
+| `CONV_2D` (incl. fused ReLU/ReLU6, per-channel INT8, fused SiLU LUT, 1×1, stride 2, int8) | `conv2d_*` | yes | yes (per-tensor & native `HW_V83` per-channel; no dilation) | **NPU**, exact (`cos 0.999986–1.0`; `yolov8n_int8` 57× SiLUs on `NN+SP`) | ? | all CNNs, YOLOv8n | done (A733) |
+| `DEPTHWISE_CONV_2D` | `dwconv_*` | yes | yes (incl. native `HW_V83` per-channel) | **NPU** (`cos 0.99913–1.0`, max diff 1) | ? | MobileNet, YOLO-lite | done (A733) |
 | `FULLY_CONNECTED` | `fully_connected_64x16` | yes (u8/i8) | input channels < 1280 | **NPU**, bit-exact | ? | classifier heads | NN |
 | `ADD` / `SUB` (incl. fused ReLU/ReLU6, residual) | `add`, `add_relu`, `add_relu6`, `sub`, `residual_conv_add`, `add_alias` | yes (activation checked since `0005`) | v8: conv lowering (`0005`); v7 with ext cmd: declined; `x + x` declined | **NPU**, bit-exact, since `0005` (CPU with `0001`–`0004`); `x + x` CPU | ? | MobileNetV2, ResNet, YOLOv8 `C2f`, MobileCLIP | done (A733) |
 | `MUL` | `mul` | **no case** | — | CPU | CPU | YOLOv8/v11 SiLU, attention | Frontend case + NN elementwise or PPU |
@@ -167,11 +164,11 @@ Placement: **NPU** = Teflon claims it and the NPU raises IRQs; **CLAIMED** = cla
 | `PAD` | `pad_1` | yes (zero pad, no batch pad) | needs a TP core | CPU | ? | MobileNetV2 stride 2 | A733: PPU or fold into the next conv's padding |
 | `STRIDED_SLICE` | `strided_slice_ch` | yes | **no case** | CPU | CPU | YOLO split | TP (T527), PPU or NN slice (A733) |
 | `MAX_POOL_2D` | `maxpool_2x2_s2`, `maxpool_5x5_s1_same` | yes | **no case** | CPU | CPU | Inception, YOLO `SPPF` (5×5 s1) | NN pooling (vendor NN engine has it) / TP |
-| `AVERAGE_POOL_2D` | `avgpool_2x2_s2` | yes | **no case** | CPU | CPU | MobileNet GAP | NN pooling / TP |
+| `AVERAGE_POOL_2D` | `avgpool_2x2_s2` | yes | v8 depthwise conv when valid-padded | VALID-padded (MobileNetV1/V2, InceptionV1) **NPU**; SAME-padded probe **CPU** | ? | MobileNet GAP | Gate 3c (`SAME` pad / PPU pool) |
 | `RESIZE_NEAREST_NEIGHBOR` | `resize_nearest_2x` | yes | **no case** | CPU | CPU | YOLO FPN 2× upsample | TP (T527), PPU (A733) |
 | `RELU` (standalone) | `relu` | yes | needs a TP core | CPU | ? | rare (usually fused) | fuse into the previous NN op |
 | `RELU6` (standalone) | `relu6` | **no case** | — | CPU | CPU | rare | fuse |
-| `LOGISTIC` | `logistic` | yes | needs a TP core | CPU | ? | YOLO heads, SiLU | TP LUT (T527), PPU 256-entry LUT (A733) |
+| `LOGISTIC` / `SiLU` (`LOGISTIC+MUL`) / `QUANTIZE` (q8→q8) | `logistic`, `silu` | yes (Teflon LUT + `CONV+LUT` fusion) | `NN+SP` 256-entry `FP21` LUT when preceded by `CONV_2D`; PPU `ETNA_JOB_TYPE_SH` standalone (`0.12 ms`) | **NPU**, bit-exact (`probe_logistic`/`probe_silu` `cos 1.0`, `0.12–0.14 ms`) | ? | YOLO heads & SiLU | done (A733); `t527` via TP LUT |
 | `TANH` | `tanh` | **no case** | — | CPU | CPU | MobileCLIP, transformers | TP/PPU LUT |
 | `ABS` | `abs_int8` | yes | needs a TP core | CPU | ? | rare | TP/PPU LUT |
 | `LEAKY_RELU` | `leaky_relu` | **no case** | — | CPU | CPU | YOLOv3/v4-tiny | TP/PPU LUT |
@@ -409,29 +406,37 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 
 ---
 
-## 9. Vendor stack comparison
+## 9. Vendor Stack & Competitor Comparison (Allwinner VIPLite vs. Mesa Teflon vs. NXP i.MX8MP)
 
-| | Vendor (Radxa 5.15 / Armbian / AWNPU Model Zoo) | Mainline (this project) |
-| :--- | :--- | :--- |
-| Kernel driver | out-of-tree `vipcore` (VIPLite 2.0.3.x, `/dev/vipcore`); older BSPs `sunxi-galcore` (`/dev/galcore`) | in-tree `etnaviv` DRM (`/dev/dri/renderD128`) |
-| Model format | `.nb` network binary, compiled offline per SoC by Acuity | standard `.tflite`, compiled on the board at load time by Teflon |
-| Op mapping | done **offline**: each op is assigned to NN, TP or a PPU shader kernel when the `.nb` is built, so the whole graph stays on the NPU | done **at runtime**: NN (and TP on T527); every op Teflon cannot place runs on the CPU |
-| Portability | a `.nb` built for the T527 does not run on the A733 | the same `.tflite` runs on both |
-| Kernel upgrades | the out-of-tree driver breaks on new kernels (Kbuild `EXTRA_CFLAGS`, `in_irq()`, `MAX_ORDER`, `.remove` returning `void` since 6.11, `-Werror=missing-prototypes`); dropped for that reason | in-tree, follows mainline |
+| Layer / Metric | Allwinner Vendor BSP (Linux 5.15 / VIPLite `.nb`) | Mainline Linux 7.1 `etnaviv` + Mesa Teflon (`tcmichals/mesa-cubie`) | NXP i.MX8M Plus (`VIP8000` / Mesa Teflon reference) |
+| :--- | :--- | :--- | :--- |
+| **Kernel driver** | Out-of-tree `vipcore` (`VIPLite 2.0.3.x`, `/dev/vipcore`) | In-tree `etnaviv` DRM (`/dev/dri/renderD128`) | In-tree `etnaviv` DRM |
+| **Model format** | Offline `.nb` compiled per SoC by ACUITY Docker | Standard `.tflite` compiled on-board at load time | Standard `.tflite` |
+| **Portability** | `.nb` locked per SoC (`T527` ≠ `A733`) | Single `.tflite` runs across A733, T527, i.MX8MP | Upstream Mesa target |
+| **Kernel maintenance** | Breaks across kernel upgrades (removed Kbuild/IRQ APIs) | Follows mainline Linux | Follows mainline Linux |
+| **Zero-copy camera** | Proprietary `AW_VIP` / vendor ION | Standard V4L2/CMA `dma-buf` PRIME | `dma-buf` PRIME |
 
-Vendor placement on the A733 (Allwinner `NPU_算子支持列表` v1.5, §3 "MR536/T536/A733/T736", in `tina-source/docs/Software 软件类文档/SDK模块开发指南/NPU模块开发指南/`; checked 2026-12-08): for i8/u8/i16, conv/fc, add, subtract, multiply, concat, pad, permute, slice, strided_slice, pool and the activations run on the **NN** engine; resize and upsample run on the **PPU** for every data type; float runs on the PPU. The A733 has no TP because its NN v8 engine took over the TP work. On the T527 (§2 of the same list) activations, concat, pad, permute and slice run on the TP.
+### 9.1 Head-to-Head Inference Latency Table (Pinned CPU 7 on Cubie A7Z `0x9202`, Gate 3a, 2026-12-15)
 
-Vendor A733 inference times (published by Radxa for the AWNPU Model Zoo, `docs.radxa.com/en/cubie/a7a/app-dev/npu-dev/model-zoo/`; per frame, NPU only): MobileNetV1 uint8 **1.8 ms**, MobileNetV2 per-channel 2.0 ms, ResNet50 (TFLite) 7.3 ms, SqueezeNet 2.5 ms, YOLOv8n 640 **12.6 ms**, YOLOv5s 640 20.1 ms (+32 ms CPU post-processing), RetinaFace-R50 15.7 ms. T527: MobileNetV1 3.8 ms, YOLOv8n 31.0 ms. These are the targets for §10.
+| Model (Quantized INT8/UINT8) | Mainline Mesa Teflon (`A733`, Gate 3a) | Allwinner VIPLite `.nb` (`A733`, Radxa Zoo) | NXP i.MX8MP Mesa Teflon (`VIP8000`, Freescale) | Primary Gap vs. Allwinner `A733` |
+| :--- | ---: | ---: | ---: | :--- |
+| **MobileNetV1 (224×224)** | **5.25 ms** (`Cosine 0.999958`) | **1.80 ms** | ~7.90 ms (`1.5×` slower) | 512 KB VIP SRAM `NO_CACHE`, CPU NEON transpose, per-invoke sign flip (`~3.4 ms` fixed overhead) |
+| **MobileNetV2 (224×224)** | **5.33 ms** (`Cosine 0.999863`) | **2.00 ms** | — | Same (`0` ops on CPU) |
+| **SSD-MobileNetV1 (300×300)** | **13.43 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | VIP SRAM `FULL_CACHE` + NN/PPU transpose |
+| **InceptionV1 (224×224)** | **20.54 ms** (`Cosine 0.999578`) | — | — | `13× MAX_POOL_2D` still on CPU (Gate 3c) |
+| **YOLOv8n (640×640 INT8)** | **95.24 ms** (`Cosine 0.999518`, down from `162.2 ms`) | **12.60 ms** | ~33 ms (`YOLOX` reference) | 21 subgraph splits (`PAD×7`, `STRIDED_SLICE×20`, `RESIZE×2`, `MAX_POOL×3`), CPU reshuffle, `NO_CACHE` |
 
-How the vendor gets a zoo model running (zoo v0.9.0 scripts, Radxa and Banana Pi BPI-M8 guides): ACUITY in the vendor Docker image (A733 `ubuntu-npu:v2.0.10.2`) runs `pegasus import` (ONNX/TFLite/Caffe/…), `pegasus quantize` (uint8 asymmetric, int8 per-channel "pcq", int16, bf16; 12 calibration images), `pegasus export ovxlib --pack-nbg-unify --optimize VIP9000NANODI_PLUS_PID0X1000003B` (T527: `VIP9000NANOSI_PLUS_PID0X10000016`) into a target-specific `.nb`, which VIPLite 2.0.3 loads through `/dev/vipcore`. The YOLO head is cut off before export (`onnx_extract.py`): sigmoid/DFL decode, NMS and letterbox run on the CPU, because 8-bit quantization of the head loses accuracy. To do the same on this stack: take the same cut ONNX, convert with onnx2tf to full-int8 per-channel TFLite (`-oiqt -qt per-channel`), run it through Teflon and reuse the same CPU post-processing. Vendor per-layer placement can be dumped on the host (`VIV_VX_DEBUG_LEVEL=1 VSIMULATOR_DEBUG=4 VIV_VX_ENABLE_GRAPH_TRANSFORM=-Dump` with `pegasus export`) and on the board (`vpm_run --layer_profile_dump 1`).
+*(Vendor A733 zoo times from `docs.radxa.com` for NPU-only frames: MobileNetV1 1.8 ms, MobileNetV2 2.0 ms, ResNet50 7.3 ms, YOLOv8n 640 12.6 ms, YOLOv5s 640 20.1 ms + 32 ms CPU post-process. Matching Radxa Linux 5.15 VIPLite CPU % via `npu_perf_compare.py --compare` remains on the roadmap. i.MX8MP Mesa Teflon numbers are from public upstream Mesa/Linumiz/Phoronix benchmarks.)*
 
-Biggest YOLO gap (op counts of the zoo ONNX: yolov5s/yolov8n each have 57 Sigmoid + 57 Mul = SiLU, plus 3 MaxPool 5×5 s1, 2 Resize, 6-7 Add, 13 Concat): Teflon has no MUL, so every SiLU splits the graph; the vendor runs SiLU as one activation on NN (A733) / TP (T527). Vendor NN pool limits: max pool ≤ 3×3 stride ≤ 2, average pool ≤ 15, so SPPF 5×5 s1 needs decomposing (two 3×3) on the NPU.
+### 9.2 Why Mainline Currently Trails Allwinner on YOLOv8n — and the Parity Plan
 
-Note: the vendor op list and the Vivante app note carry confidentiality marks; this document only summarises them.
-
-Vendor speed reference (Allwinner `T527_NPU_常见网络性能_测试报告`, VIPLite, T527, uint8): MobileNetV1 1.0 347.58 FPS (2.88 ms) at 696 MHz, DRAM read 4.36 MB and write 1.29 MB per frame; MobileNetV2 348.43 FPS; ssd_mobilenet_v1 155.35 FPS. Not yet measured on the A733 with VIPLite.
-
-How to be faster than the vendor: put on the **NN** engine everything the A733 NN v8 engine can do (ADD/SUB/MUL, pooling, concat/slice/pad, transpose, activations), use **PPU shaders** only for resize/upsample (and float), keep whole graphs in one submit, cut per-invoke CPU work, and feed input zero-copy through `dma-buf`. See §10 for the ranked plan.
+| Gate | Status | Change in `tcmichals/mesa-cubie` | Measured / Target Impact |
+| :--- | :--- | :--- | :--- |
+| **Gate 1 + Pool** | **DONE** (2026-12-13) | Native `HW_V83` per-channel INT8 (`per_channel_post_mul=1`, v4 cache), `AVERAGE_POOL_2D`, NEON staging | `YOLOv8n` moves off CPU (`162.2 ms`), `MobileNetV1`/`V2` `5.1–5.3 ms` |
+| **Gate 3a** | **DONE** (2026-12-15) | `NN+SP` 256-entry `FP21` LUT fused `CONV+SiLU` (57×), PPU `ETNA_JOB_TYPE_SH` (`LUT`/`COPY`), `ADD+CONCAT` isolation | `YOLOv8n`: `162.2 ms → 95.24 ms` (`Cosine 0.999518`, 0 hangs); `probe_logistic`/`probe_silu` `0.12 ms` (`cos 1.0`) |
+| **Gate 3b** | **Next** | Fold `PAD(1,1,1,1) + CONV_2D(VALID, 3×3, s=2)` and native `HW_V83` stride-2 (`w20` bit 30) | Drops 7 `PAD` subgraph splits + CPU reshuffles in `YOLOv8n` |
+| **Gate 3c** | Planned | PPU `SH` kernels for `STRIDED_SLICE`, `RESIZE_NEAREST_NEIGHBOR` 2×, and `MAX_POOL_2D` (`5×5 s1` + general `k×k`) | Collapses `YOLOv8n` from **21 subgraphs → 1–2 NPU submits** and offloads `InceptionV1`'s 13 MaxPools |
+| **Gate 3d–3e** | Planned | `512 KB` VIP SRAM `FULL_CACHE` weight/activation reuse, PPU/NN boundary transpose, zero-copy `dma-buf` Teflon input | Cuts the ~3.4 ms fixed CPU/DRAM overhead on MobileNet (`→ ~1.8–2.5 ms`) and drives `YOLOv8n` toward `~12–18 ms` |
 
 ---
 
@@ -445,7 +450,7 @@ Speed reference: vendor A733 MobileNetV1 uint8 **1.8 ms** (Radxa model zoo page)
 
 | # | Gap | Evidence | Impact | Fix (layer) | Effort |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| G1 | Per-channel quantization | src: `etnaviv_ml.c:640-647` requires `scales == NULL`; hwdb 0x9202 has `NN_PER_CHANNEL_QUANT(_ASYM)` | **Speed, critical**: TF/Ultralytics int8 exports are per-channel, so every conv of those models runs on the CPU (our MobileNet test models are per-tensor) | per-channel scales in the NN descriptor (Mesa) | M–L |
+| G1 | Per-channel quantization | **DONE 2026-12-13** (`tcmichals/mesa-cubie` Gate 1): native `HW_V83` `per_channel_post_mul=1`, per-superblock zero points, v4 coeff cache | **Done**: `conv2d_3x3_int8_perchannel` (`cos 1.0`), `dwconv_3x3_int8_perchannel` (`cos 0.99913`), unlocks full `yolov8n_int8` on NPU | Fixed in Mesa | **DONE** |
 | G2 | A733 op placement on NN | src: §4.1/§4.2; vendor list §3 | **Speed**: graph splits and CPU work in MobileNetV2, ResNet, YOLO | ADD/SUB (`etna_ml_lower_add_v8`), pool, concat/slice/pad, transpose (`NN_TRANSPOSE`), activations (Mesa) | L total |
 | G3 | TP-class ops with TP = 0 | src: `etnaviv_ml.c:945-962` + `0002`/`0004`: flush, wait, CPU NEON per op | Speed: one submit/wait round trip per op, at least two layout changes per invoke | NN transpose instead of CPU (Mesa) | M |
 | G4 | Per-invoke CPU overhead | src: `tfl_device.c:619,665` create/destroy a pipe context every invoke; `etnaviv_ml.c:903-915` per-byte sign loop for int8 | Speed: fixed cost per frame | cache the context per delegate; fold the sign flip into the zero point (Teflon/Mesa) | S–M |
@@ -453,7 +458,7 @@ Speed reference: vendor A733 MobileNetV1 uint8 **1.8 ms** (Radxa model zoo page)
 | G6 | VIP SRAM planning / coefficient preload | inf: vendor `vpmdPRELOAD_COEFF 2` and 4.36 MB/frame DRAM read | speed/bandwidth | measure DRAM bandwidth first (MC counters) | L |
 | G7 | PPU kernels for resize/upsample/float | vendor list §3; PPU proven by `npu-ppu-test` | speed for YOLO necks | Mesa PPU shader path | L |
 | G8 | Zero-copy input into Teflon | src: TFLite tensors are CPU memory; kernel PRIME works | camera → NPU copy | Teflon custom option for a dma-buf input | M |
-| G9 | SiLU = LOGISTIC + MUL (57× per Ultralytics YOLO) | src: Teflon has no MUL case; A733 LOGISTIC needs TP; zoo ONNX op counts | **Speed, critical for YOLO**: ~60 graph splits per invoke | fuse LOGISTIC+MUL into one NN activation (Teflon pattern + Mesa) | M–L |
+| G9 | SiLU = LOGISTIC + MUL (57× per Ultralytics YOLO) | **DONE 2026-12-15** (`tcmichals/mesa-cubie` Gate 3a): Pass 1 `LOGISTIC+MUL` -> `LUT`, Pass 2 `CONV+LUT` -> native `HW_V83` `NN+SP` (`256-entry FP21` LUT), plus PPU `ETNA_JOB_TYPE_SH` for standalone `LUT`/`COPY` | **Done**: subgraphs `51 → 21`, `YOLOv8n` `162.2 ms → 95.24 ms` (`cos 0.999518`), `silu`/`logistic` `0.12 ms` (`cos 1.0`) | Fixed in Mesa | **DONE** |
 | R1 | Hang check 500 ms | src: `etnaviv_sched.c:34-70,150`; vendor 20 s | robustness: a long NN job may be judged hung (inf) | count NN busy as progress or a longer NPU timeout (kernel) | S–M |
 | R2 | No priority / cancel | src: none in the etnaviv submit path; hwdb `NN_JOB_CANCELATION` | flight work cannot preempt background NPU work | drm_sched priorities (kernel) | M |
 | R3 | `rmmod`/`insmod` re-probe | known: `GC0, revision: 0` | robustness | vendor clock/reset order (kernel) | M |
