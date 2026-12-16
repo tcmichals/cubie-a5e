@@ -434,9 +434,13 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | :--- | :--- | :--- | :--- |
 | **Gate 1 + Pool** | **DONE** (2026-12-13) | Native `HW_V83` per-channel INT8 (`per_channel_post_mul=1`, v4 cache), `AVERAGE_POOL_2D`, NEON staging | `YOLOv8n` moves off CPU (`162.2 ms`), `MobileNetV1`/`V2` `5.1–5.3 ms` |
 | **Gate 3a** | **DONE** (2026-12-15) | `NN+SP` 256-entry `FP21` LUT fused `CONV+SiLU` (57×), PPU `ETNA_JOB_TYPE_SH` (`LUT`/`COPY`), `ADD+CONCAT` isolation | `YOLOv8n`: `162.2 ms → 95.24 ms` (`Cosine 0.999518`, 0 hangs); `probe_logistic`/`probe_silu` `0.12 ms` (`cos 1.0`) |
-| **Gate 3b** | **Next** | Fold `PAD(1,1,1,1) + CONV_2D(VALID, 3×3, s=2)` and native `HW_V83` stride-2 (`w20` bit 30) | Drops 7 `PAD` subgraph splits + CPU reshuffles in `YOLOv8n` |
+| **Gate 3b** | **Next** | V8 VIP SRAM `FULL_CACHE` (`[0x18000..0x80000)`), native `HW_V83` stride-2 (`w[20]` b30 = `0x40000000`, `unused9=0x1e`), and `PAD + CONV_2D` folding | Drops 7 `PAD` splits + CPU stride-2 reshuffles and targets the ~3.4 ms MobileNet DRAM/cache gap |
 | **Gate 3c** | Planned | PPU `SH` kernels for `STRIDED_SLICE`, `RESIZE_NEAREST_NEIGHBOR` 2×, and `MAX_POOL_2D` (`5×5 s1` + general `k×k`) | Collapses `YOLOv8n` from **21 subgraphs → 1–2 NPU submits** and offloads `InceptionV1`'s 13 MaxPools |
-| **Gate 3d–3e** | Planned | `512 KB` VIP SRAM `FULL_CACHE` weight/activation reuse, PPU/NN boundary transpose, zero-copy `dma-buf` Teflon input | Cuts the ~3.4 ms fixed CPU/DRAM overhead on MobileNet (`→ ~1.8–2.5 ms`) and drives `YOLOv8n` toward `~12–18 ms` |
+| **Gate 3d–3e** | Planned | PPU/NN boundary transpose, safe `NN+SP` overlap (`sp_start += 7`, `w[28]`), zero-copy `dma-buf` Teflon input | Cuts fixed per-invoke CPU copy/sign-flip overhead (`→ ~1.8–2.5 ms` MobileNet, `→ ~12–18 ms` YOLOv8n) |
+
+#### Verified `HW_V83` Hardware Spec (`yolov5s_rt_uint8_a733.nb`, 2026-12-16)
+- **VIP SRAM `FULL_CACHE` window**: `0x18000..0x80000` (`416 KB`; `[0x00000..0x18000)` reserved by `HW_V83`). `image_cache` occupies `[0x18000..img_end]` (`0x200`-aligned) with `image_caching_mode = 1`; `kernel_cache` occupies `[img_end..kern_end]` (`0x200`-aligned) with `kernel_caching_mode = 1`, `kpat = (0, 0, 0)`. Falls back to `NO_CACHE` if sizes exceed `0x80000`. Notice that E902 runs separately in System SRAM A2 (`0x00040000`), so it never shares the NPU's 512 KB VIP SRAM on A733.
+- **Native `HW_V83` stride-2 (`CONV_2D`)**: `w[20]` bit 30 = `1` (`unused9 = 0x1e` vs. stride-1 `0x0e`), `pooling = ETNA_NN_POOLING_NON (0)`, `pooling_xy_size = 1`, `out_image_x_size = out_w * 2`, `out_image_y_size = out_h * 2`, `out_image_x_stride = out_w`, `out_image_y_stride = out_w * out_h` (high bits in `further1`), even `tile_x`/`tile_y`, signed 4-bit `in_image_x/y_offset` (`-pad_left`/`-pad_top`, `unused7_2/3 = 1` when negative), and un-reshuffled original weights (`needs_reshuffle()`/`strided_to_normal()` skipped).
 
 ---
 

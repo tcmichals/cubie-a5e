@@ -52,15 +52,20 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 
 ## 2. Priority 1 — NPU Allwinner VIPLite Parity Roadmap (`tcmichals/mesa-cubie`)
 
-Goal: close the remaining latency and op gap vs. Allwinner VIPLite `.nb` (`MobileNetV1 1.8 ms`, `YOLOv8n 12.6 ms`) and measure head-to-head CPU % on Radxa Linux 5.15 (`npu_perf_compare.py --compare`). See [`docs/common/NPU_ACCELERATION_GUIDE.md`](docs/common/NPU_ACCELERATION_GUIDE.md) §9–§10.
+* **Handoff state (2026-12-16)**: `mesa-npu` (`cubie-npu-26.1`) is clean and pushed at `3090cc0`; `cubie-a5e` (`main`) is synced; target `root@192.168.1.11` (`/usr/lib/libteflon.so`) has Gate 3a deployed. Goal: close the remaining latency and op gap vs. Allwinner VIPLite `.nb` (`MobileNetV1 1.8 ms`, `YOLOv8n 12.6 ms`) and measure head-to-head CPU % on Radxa Linux 5.15 (`npu_perf_compare.py --compare`). See [`docs/common/NPU_ACCELERATION_GUIDE.md`](docs/common/NPU_ACCELERATION_GUIDE.md) §9–§10.
 
-- [ ] **Gate 3b — `PAD` Fold + Native `HW_V83` Stride-2 (`YOLOv8n` drops 7 CPU splits)**:
-  - Fold `PAD(1,1,1,1) + CONV_2D(VALID, 3×3, s=2)` in `tfl_device.c`.
-  - Honor explicit `padding_top`/`padding_left` on `HW_V83` `NN` and `etnaviv_ml_tp.c` reshuffle (or native stride-2 `w20` bit 30).
-- [ ] **Gate 3c — PPU `ETNA_JOB_TYPE_SH` Ops (`YOLOv8n` 21 subgraphs → 1–2 NPU submits; `InceptionV1` pools off CPU)**:
-  - Implement PPU shaders for `STRIDED_SLICE` (channel slice copy), `RESIZE_NEAREST_NEIGHBOR` (2× FPN upsample), and `MAX_POOL_2D` (`5×5 s1` SPPF + general `k×k` for InceptionV1's 13 MaxPools); evaluate `AVERAGE_POOL_2D` `SAME` padding (`avgpool_2x2_s2`).
-- [ ] **Gate 3d–3e — VIP SRAM `FULL_CACHE`, PPU Transpose & Zero-Copy `dma-buf` Input**:
-  - Enable `512 KB` VIP SRAM `FULL_CACHE` weight/activation caching on `HW_V83`, move boundary `NHWC↔NCHW` transposes onto PPU/NN, investigate safe consecutive `NN+SP` overlap, and add Teflon `dma-buf` direct input to eliminate CPU copy/sign-flip overhead (`G4`/`G5`/`G8`).
+- [ ] **Gate 3b-1 — V8 VIP SRAM `FULL_CACHE` (`etnaviv_ml_nn.c:1341-1345`)**:
+  - Replace the hardcoded `nn_core_version == 8` `NO_CACHE` override using the verified layout decoded from `yolov5s_rt_uint8_a733.nb`: usable window **`[0x18000 .. 0x80000)`** (`416 KB`; first 96 KB `[0x00000..0x18000)` reserved by `HW_V83`), `image_cache` first (`[0x18000 .. img_end]`, `0x200`-aligned), `kernel_cache` immediately after (`[img_end .. kern_end]`, `0x200`-aligned), `SRAM_CACHE_MODE_FULL_CACHE (1)`, `kpat = (0,0,0)`, falling back to kernel-only or `NO_CACHE` (`0x0..0x0`) if `image_cache_size + coef_cache_size` exceeds `0x80000`.
+  - Gate with `ETNA_ML_V8_CACHE=both|kern|none` for A/B silicon verification on `192.168.1.11` (`MobileNetV1/V2`, `SSD`, `InceptionV1`, `YOLOv8n`).
+- [ ] **Gate 3b-2 — Native `HW_V83` Stride-2 (`etnaviv_ml.c`, `etnaviv_ml_nn.c`, `etnaviv_ml_nn_v8.c`)**:
+  - Implement decoded `HW_V83` native stride-2 from all 7 stride-2 layers in `yolov5s_rt_uint8_a733.nb`: `w[20]` bit 30 = `1` (`unused9 = 0x1e` vs stride-1 `0x0e`), `pooling = ETNA_NN_POOLING_NON (0)`, `pooling_xy_size = 1`, `out_image_x_size = out_w * 2`, `out_image_y_size = out_h * 2`, `out_image_x_stride = out_w`, `out_image_y_stride = out_w * out_h` (high bits in `further1`), even `tile_x`/`tile_y`, signed 4-bit `in_image_x/y_offset` (`-pad_left/-pad_top`, `unused7_2/3=1` when negative), original un-reshuffled `3×3` weights (skip `needs_reshuffle()` and `strided_to_normal()`), and bump `ETNA_ML_CACHE_VERSION` to `6u`.
+  - Gate with `ETNA_ML_NO_NATIVE_S2=1` for A/B silicon verification (removes CPU stride-2 reshuffles across YOLOv8n, MobileNetV1/V2, SSD, and InceptionV1).
+- [ ] **Gate 3b-3 — `PAD + CONV_2D` / `DEPTHWISE_CONV_2D` Fusion (`tfl_device.c`)**:
+  - Add `match_pad_conv_pair()` + `check_pad_conv_support()` in `PrepareDelegate()`, and fold single-consumer spatial-only `PAD` (`0..3` border) + `CONV_2D(VALID)` in `partition_init()` before Pass 2 (`CONV+LUT`) so `PAD + CONV + SiLU` collapses into one `CONV+LUT` op (eliminates all 7 `PAD` CPU splits in `YOLOv8n`).
+- [ ] **Gate 3c — PPU `ETNA_JOB_TYPE_SH` Ops (`etnaviv_ml_sh.c`, `etnaviv_ml.c`, `tfl_device.c`, collapses `YOLOv8n` 21 → 1–2 submits & moves `InceptionV1` pools off CPU)**:
+  - Implement PPU shaders for `STRIDED_SLICE` (axis-3 channel slice copy), `RESIZE_NEAREST_NEIGHBOR` (2× FPN upsample), and `MAX_POOL_2D` (`5×5 s1` SPPF + general `k×k` for InceptionV1's 13 MaxPools); evaluate `AVERAGE_POOL_2D` `SAME` padding (`avgpool_2x2_s2`).
+- [ ] **Gate 3d–3e — Boundary PPU Transpose, Safe `NN+SP` Overlap & Zero-Copy `dma-buf` Input**:
+  - Move boundary `NHWC↔NCHW` transposes onto PPU/NN, investigate safe consecutive `NN+SP` overlap (`sp_start += 7`, `w[28] = 0x80000000`), and add Teflon `dma-buf` direct input to eliminate per-invoke CPU copy/sign-flip overhead (`G4`/`G5`/`G8`).
 - [ ] **Head-to-Head Vendor 5.15 Capture & Upstream Prep**:
   - Capture matching Radxa 5.15 VIPLite `.nb` latency + CPU % via `tools/npu_perf_compare.py --compare`.
   - Test `linux-cubie` `deefe70613fd` (`etnaviv_gpu_hw_resume()` non-Cedrus `sync_state` fix) on live board (`CEDRUS=m` + `--repeat 3`).
