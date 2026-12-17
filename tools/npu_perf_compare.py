@@ -480,11 +480,12 @@ class TFLiteRuntime:
         return outputs, out_types
 
     def run(self, model_bytes, use_teflon, num_threads=1, warmup=5, iters=50, record_invokes=True,
-            patterns=1):
+            patterns=1, inputs=None):
         """Run warmup + iters invokes. With record_invokes, "invoke_outputs" holds
         the outputs of every invoke (warmup first), identical ones as one object.
         With patterns > 1, invoke n gets input pattern n % patterns: with one input,
-        a job that reads its input too early finds the right data of the invoke before."""
+        a job that reads its input too early finds the right data of the invoke before. inputs: bytes of every
+        model input, instead of the pattern."""
         t = self.tflite
         if use_teflon and self.teflon is None:
             raise RuntimeError("libteflon.so not loaded")
@@ -521,7 +522,7 @@ class TFLiteRuntime:
                     nbytes = t.TfLiteTensorByteSize(tensor)
                     # Fast deterministic pattern matching npu-smoke-test (periodic over 64 bytes).
                     tile = bytes([((i * 13 + idx * 17 + 10 + variant * 29) % 64) + 16 + variant * 80 for i in range(64)])
-                    pattern = (tile * ((nbytes // 64) + 1))[:nbytes]
+                    pattern = inputs[idx] if inputs else (tile * ((nbytes // 64) + 1))[:nbytes]
                     in_buf = ctypes.create_string_buffer(pattern, nbytes)
                     if t.TfLiteTensorCopyFromBuffer(tensor, in_buf, nbytes) != 0:
                         raise RuntimeError("TfLiteTensorCopyFromBuffer failed")
