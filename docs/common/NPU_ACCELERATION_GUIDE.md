@@ -442,17 +442,20 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | **Kernel maintenance** | Breaks across kernel upgrades (removed Kbuild/IRQ APIs) | Follows mainline Linux | Follows mainline Linux |
 | **Zero-copy camera** | Proprietary `AW_VIP` / vendor ION | Standard V4L2/CMA `dma-buf` PRIME | `dma-buf` PRIME |
 
-### 9.1 Head-to-Head Inference Latency Table (Pinned CPU 7 on Cubie A7Z `0x9202`, Gate 3b, 2026-12-16)
+### 9.1 Head-to-Head Inference Latency Table (Pinned CPU 7 on Cubie A7Z `0x9202`, Gate 3c, 2026-12-17)
 
-| Model (Quantized INT8/UINT8) | Mainline Mesa Teflon (`A733`, Gate 3b) | Allwinner VIPLite `.nb` (`A733`, Radxa Zoo) | NXP i.MX8MP Mesa Teflon (`VIP8000`, Freescale) | Primary Gap vs. Allwinner `A733` |
+| Model (Quantized INT8/UINT8) | Mainline Mesa Teflon (`A733`, Gate 3c) | Allwinner VIPLite `.nb` (`A733`, Radxa Zoo) | NXP i.MX8MP Mesa Teflon (`VIP8000`, Freescale) | Primary Gap vs. Allwinner `A733` |
 | :--- | ---: | ---: | ---: | :--- |
 | **MobileNetV1 (224×224)** | **3.5 ms** (`Cosine 0.999958`) | 1.80 ms | ~7.90 ms | Fixed CPU work per invoke: input copy, sign flip, NHWC↔NCHW transpose (Gate 3d–3e) |
 | **MobileNetV2 (224×224)** | **4.2 ms** (`Cosine 0.999863`) | 2.00 ms | — | Same (`0` ops on the CPU) |
 | **SSD-MobileNetV1 (300×300)** | **10.7 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | 6 `CONV_2D` declined, boundary transposes |
 | **InceptionV1 (224×224)** | **12.0 ms** (`Cosine 0.999999`) | — | — | `MAX_POOL_2D`: 4 on the NN engine, 9 as CPU steps inside the NPU graph |
-| **YOLOv8n (640×640 INT8)** | **31.2 ms** (right detections on a photo; the earlier 59.39 ms was for wrong output) | 12.60 ms | ~33 ms (`YOLOX` reference) | `RESIZE×2` and `MAX_POOL×3` as CPU steps inside the NPU graph; box decoding at the end on the CPU |
+| **YOLOv8n (640×640 INT8), network only** | **~20.3 ms** | 12.60 ms | ~33 ms (`YOLOX` reference) | SiLU as separate jobs (up to ~9 ms; the vendor fuses it, with per-tensor weights); `RESIZE×2` and `MAX_POOL×3` as CPU steps inside the NPU graph |
+| **YOLOv8n with box decoding on the CPU** | **28.6 ms** (right detections on a photo) | — | — | Decoding of all 8400 candidate boxes, ~8 ms |
 
 *(Vendor A733 zoo times from `docs.radxa.com` for NPU-only frames: MobileNetV1 1.8 ms, MobileNetV2 2.0 ms, ResNet50 7.3 ms, YOLOv8n 640 12.6 ms, YOLOv5s 640 20.1 ms + 32 ms CPU post-process. Matching Radxa Linux 5.15 VIPLite CPU % via `npu_perf_compare.py --compare` remains on the roadmap. i.MX8MP Mesa Teflon numbers are from public upstream Mesa/Linumiz/Phoronix benchmarks.)*
+
+The vendor times are published by Radxa and were not measured on this board. The vendor's YOLOv8n time is for the NPU part only; whether its network is cut at the same point as ours is not known.
 
 ### 9.2 Why Mainline Currently Trails Allwinner on YOLOv8n — and the Parity Plan
 
@@ -461,7 +464,7 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | **Gate 1 + Pool** | **DONE** (2026-12-13) | Native `HW_V83` per-channel INT8 (`per_channel_post_mul=1`, v4 cache), `AVERAGE_POOL_2D`, NEON staging | `YOLOv8n` moves off CPU (`162.2 ms`), `MobileNetV1`/`V2` `5.1–5.3 ms` |
 | **Gate 3a** | **DONE**, corrected 2026-12-16 | `NN+SP` 256-entry `FP21` LUT fused `CONV+SiLU` (57×), PPU `ETNA_JOB_TYPE_SH` (`LUT`/`COPY`), `ADD+CONCAT` isolation | `YOLOv8n` time withdrawn (fused LUT did not run, see below); `probe_logistic`/`probe_silu` `0.12 ms` (`cos 1.0`) |
 | **Gate 3b** | **DONE** (2026-12-16) | VIP SRAM `FULL_CACHE` (`f717c65`), native stride 2 (`4605643`), `PAD`+`CONV` fold (`1846648`) | `YOLOv8n` time withdrawn, `MobileNetV1` `5.22 → 3.94 ms`, `SSD` `13.4 → 11.6 ms`; per-step table below |
-| **Gate 3c** | First step **DONE** (2026-12-16), rest next | Whole model on the NPU: Concat by placement, `RESIZE_NEAREST_NEIGHBOR` 2× as an NN job, `MAX_POOL_2D` on NN pooling/PPU, `STRIDED_SLICE` as an address offset | First step: channel slices are offsets without a job; max pooling and 2× resize are CPU steps inside the graph on channels-first data (`etnaviv_ml_tp.c`). `YOLOv8n` 65.2 → 45.3 ms (15 → 4 subgraphs), `InceptionV1` 19.3 → 15.2 ms, output byte-identical to before. Switches: `ETNA_ML_NO_SLICE`, `ETNA_ML_NO_MAX_POOL`, `ETNA_ML_NO_RESIZE`. Sweep: `logs/npu-sweep-a733-20261216-224131`. Then all LUTs and tensor copies as NN jobs with 4 channels instead of shader jobs: `YOLOv8n` 33.7 ms, output byte-identical |
+| **Gate 3c** | First step **DONE** (2026-12-16), rest next | Whole model on the NPU: Concat by placement, `RESIZE_NEAREST_NEIGHBOR` 2× as an NN job, `MAX_POOL_2D` on NN pooling/PPU, `STRIDED_SLICE` as an address offset | First step: channel slices are offsets without a job; max pooling and 2× resize are CPU steps inside the graph on channels-first data (`etnaviv_ml_tp.c`). `YOLOv8n` 65.2 → 45.3 ms (15 → 4 subgraphs), `InceptionV1` 19.3 → 15.2 ms, output byte-identical to before. Switches: `ETNA_ML_NO_SLICE`, `ETNA_ML_NO_MAX_POOL`, `ETNA_ML_NO_RESIZE`. Sweep: `logs/npu-sweep-a733-20261216-224131`. Then all LUTs and tensor copies as NN jobs with 4 channels instead of shader jobs: `YOLOv8n` 33.7 ms, output byte-identical. 2026-12-17: tile size per layer, stride-2 max pooling on the NN engine, small parts left to the CPU: `YOLOv8n` 28.6 ms, `InceptionV1` 12.0 ms |
 | **Gate 3d** | Planned | Boundary transposes as NN jobs, zero-copy `dma-buf` Teflon input | Cuts the fixed per-invoke CPU copy/sign-flip/transpose time |
 | **Gate 3e** | Planned | Kernels per core, larger tiles, tensors in VIP SRAM, safe `NN+SP` overlap | Target with 3c–3d: `~1.8–2.5 ms` MobileNet, `~12–18 ms` YOLOv8n |
 
@@ -471,11 +474,18 @@ Word 20 bits 27-29 of the descriptor select the ALU function. The vendor's NN+SP
 
 YOLOv8n on a street photo (`npu_exact_check.py --image`): the NPU, the CPU and exact arithmetic find the same four people and one bus, scores within 0.05; in 33 checked layers the NPU is on average closer to exact than the CPU.
 
+#### Small graph parts stay on the CPU (2026-12-17, `93b82d3`)
+
+TFLite cuts the graph at every operator Teflon declines, and each part copies its inputs to the NPU and its outputs back. At the end of YOLOv8n (box decoding) this gave three small parts: one with a `RESHAPE`, `LOGISTIC` and `QUANTIZE`, and two with a single `RESHAPE`. The first took 3.4 ms of copies for 0.8 ms of NPU work. `drop_small_partitions()` in `tfl_device.c` now leaves a part to TFLite if it has no convolution, fully connected, pooling or resize operator and another part of the model has one. A model with only small parts is delegated as before. A part with a `CONCATENATION` always stays on the NPU: a convolution in another part may write its input in the scale of the concat output, which TFLite would misread. The first version missed this and gave wrong output on 1 of 1300 random graphs (r27441, now in the default suite); YOLOv8n was not affected.
+
+YOLOv8n, old and new build run alternately, 6 pairs: 31.2 to 28.6 ms (median), faster in all 6, output byte-identical for two inputs. The NPU part alone takes 20.3 ms (mean of 200 invokes); the other ~8 ms are the box decoding. `TEFLON_KEEP_SMALL_PARTITIONS=1` gives the old behaviour; use it to test these operators on the NPU inside larger graphs.
+
 #### How the output is checked (2026-12-16)
 
 One cosine over a whole model hid the LUT bug and a race. Before every Mesa NPU commit:
 
 1. `testing/npu_graph_check.py --board root@<ip>`: 88 fused variants and 300 random graphs, judged on the largest difference of each output. Two inputs alternate, because with one input a job that reads too early finds the right data of the invoke before. Add fresh seeds with `--suite random --first N --count M`.
+   A graph that is out of tolerance against the CPU is calculated again with exact arithmetic on the same inputs (2026-12-17). It passes, with a `NOTE` line, only if the NPU is in tolerance of the exact values and the CPU is further away. First case: r26145, NPU 1 step off, CPU 4.
 2. `testing/npu_exact_check.py --board root@<ip> MODEL.tflite`: every layer against exact arithmetic (per-tensor uint8). **TFLite's CPU kernels are not an exact reference**: the optimized depthwise kernel rounds twice and is off by one in 11-14 % of the values of the first depthwise layer of MobileNetV1/V2, which grows to 31 of 255 at the MobileNetV1 output.
 3. `testing/npu_sweep.py` and the unit tests.
 
@@ -529,7 +539,7 @@ Sources: ACUITY/OpenVX compiler libraries 6.4.15.3 and VIPLite 1.13/2.0 from the
 - **Op placement**: Concat has no job (producers write into the final buffer); Resize 2× is one NN job (2×2 conv + depth-to-space, word 28 bit 29, word 36 `0x4000`); MaxPool 5×5 is three PPU jobs; MaxPool 3×3 stride 2 uses NN pooling; transposes are NN jobs (word 0 `0x80000000`, tile and kernel 0). No sample shows a channel split.
 - **Kernels per core**: `32 / ceil(ceil(tile_w × tile_h / stride²) / 64)`, split evenly; matches all 175 normal convs. Mesa's rule matches 86.
 - **Tile limits measured on the A733 (2026-12-16, corrected 2026-12-17)**: the input of a tile, (width + k − 1) × (height + k − 1), is at most 640 pixels (9 lines of 72 less 8; one less per side with native stride 2). 648 was wrong: it came from 1×1 and 3×3 kernels, and 5×5 and 7×7 give wrong output from 644 on, and a core takes at most 16 kernels at a time. Breaking either gives wrong output, no hang. Full-width tiles are the fastest; LUT and copy jobs are the fastest with 64×3.
-- **Max pooling on the NN engine (2026-12-17)**: word 0 bits 27-28 = 1, bit 29 = 1 for a 3×3 window and 0 for 2×2, stride 2 only. The output size is the one before the pooling, odd for 3×3. Mesa puts it behind a 3×3 depthwise convolution that passes its input through; a 1×1 depthwise job hangs. The pooling unit takes few kernels per core: with 3×3 and a 64×4 tile 6 work and 8 hang. Mesa uses one per core with 64×6, as fast as four, and the vendor's 40×6 tile for images wider than 64.
+- **Max pooling on the NN engine (2026-12-17)**: word 0 bits 27-28 = 1, bit 29 = 1 for a 3×3 window and 0 for 2×2, stride 2 only. The output size is the one before the pooling, odd for 3×3. Mesa puts it behind a 3×3 depthwise convolution that passes its input through; a 1×1 depthwise job hangs. The pooling unit takes few kernels per core: with 3×3 and a 64×4 tile 6 work and 8 hang. Mesa uses one per core with 64×6, as fast as four, and the vendor's 40×6 tile for images wider than 64. Only with a multiple of 8 channels (`713b3c6`): a 66×40×3 image with a 3×3 window, where five of the eight cores get no kernel, hangs the NPU (2 random graphs, recovered); with 24 channels it works. Why is not known.
 - **Measure pinned to a Cortex-A76** (the bench uses CPU 7): on a Cortex-A55 the CPU steps make the models 2 to 3 times slower.
 - **SiLU in the vendor models**: all 57 are fused into their convolution, with per-tensor weights (both A733 YOLOv5 files).
 - **Tile width**: up to 255. Bit 7 of the width is word 28 bit 31; without it 128 is written as 0, which fits the hang seen with 128-wide tiles (not tested).
@@ -546,7 +556,7 @@ The work that follows from this is in `TODO.md` §2 (Gates 3b follow-ups to 3e).
 
 **Is the NPU fully used? No.** On the A733 Teflon runs only CONV / DEPTHWISE_CONV / FULLY_CONNECTED on the NN engine (plus concat/reshape bookkeeping). The vendor runs nearly every quantized op on NN. The PPU is idle in Teflon. Everything below is from source and vendor documents; the bench (§11) has not yet run on silicon, so placements and costs are to be confirmed by measurement. "src" = checked in source (file:line), "inf" = inferred.
 
-Speed reference: vendor A733 MobileNetV1 uint8 **1.8 ms** (Radxa model zoo page); ours 4.92 ms (measured, debug log §16): **2.7× behind** on the one model that is fully on the NPU. YOLOv8n: vendor 12.6 ms; ours not measured yet (needs MUL/SiLU first, see G9).
+Speed reference: vendor A733 MobileNetV1 uint8 **1.8 ms** (Radxa model zoo page); ours 4.92 ms (measured, debug log §16): **2.7× behind** on the one model that is fully on the NPU. YOLOv8n: vendor 12.6 ms; ours not measured yet (needs MUL/SiLU first, see G9). (State of 2026-12-08; current times are in §9.1.)
 
 ### 10.1 Gaps (vendor has it, we do not)
 

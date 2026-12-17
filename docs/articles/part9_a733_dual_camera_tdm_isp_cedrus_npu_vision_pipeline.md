@@ -116,6 +116,8 @@ We track every model honestly against both CPU-4T TFLite and Radxa's published v
 | **SSD-MobileNetV1 300×300** | — | **12.67 ms** (**78.9 FPS**, `13.8%` CPU, **PASS** in `npu_sweep.py`) | **21.8 ms** (`45.8 FPS`) |
 | **YOLOv8n 640 INT8** | **12.6 ms** | **~475 ms** *(0 GPU hangs; graph splits on per-channel quant G1 + SiLU G9)* | ~500 ms |
 
+*(Update 2026-12-17: YOLOv8n now takes 28.6 ms and MobileNetV1 3.5 ms on Mesa Teflon; current table in the [NPU guide](../common/NPU_ACCELERATION_GUIDE.md) §9.1.)*
+
 **Takeaway**: Vendor `.nb` is still ~2.7× faster on MobileNet and ~35× faster on YOLOv8n because Acuity compiles offline with per-channel INT8 quant, fused SiLU/pooling/pad on NN, and VIP SRAM coefficient preload. Meanwhile, Mainline `etnaviv` + Mesa Teflon already delivers **78–203 FPS** on MobileNet/SSD directly from standard `.tflite` files on Linux 7.1 `PREEMPT_RT` with zero proprietary blobs — and closing G1 (per-channel quant) and G9 (fused SiLU `LOGISTIC+MUL`) in Mesa will close the YOLO gap next. *(Head-to-head CPU % on Radxa's Vendor 5.15 image is not yet measured and remains on our benchmark roadmap.)*
 
 ---

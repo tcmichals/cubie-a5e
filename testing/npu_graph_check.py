@@ -17,9 +17,14 @@ Suites: fused  = CONV_2D + LOGISTIC / SiLU over channels, kernels, strides, weig
                  per-channel weights and SiLU; from 20000 on also channel
                  slices, max pooling and 2x resize
 Exit 0 only if every graph ran, was the same on every invoke and stayed in tolerance.
+TFLite's CPU kernels round twice, and their error grows over several layers. A graph
+that is out of tolerance only against the CPU is therefore calculated again with exact
+arithmetic, on the same inputs (needs numpy). It passes only if every NPU output is in
+tolerance of the exact values and the CPU is further from them; a NOTE line names it.
 It stops at the first new "recover hung" in the kernel log.
 """
 import argparse
+import base64
 import json
 import math
 import os
@@ -47,6 +52,11 @@ for i,t in enumerate(a['output_types']):
         x=memoryview(A[n%2][i]).cast(f); y=memoryview(inv[i]).cast(f); span=max(span,max(x)-min(x)); e=[abs(q-r) for q,r in zip(x,y)]; md=max(md,max(e)); ne=max(ne,sum(v>0 for v in e))
     o.append([md,round(1-ne/len(x),4),span])
 print('RESULT '+json.dumps(dict(out=o,same=all(v==B[n%2] for n,v in enumerate(B)),irq=b['irq_delta'],ms=round(min(b['latencies_ms']),3))))
+"""
+BOARD_RAW = r"""
+import sys,json,base64; sys.path.insert(0,'/tmp/npu-sweep'); import npu_perf_compare as p
+rt=p.TFLiteRuntime('/usr/lib/libtensorflow-lite.so',sys.argv[2]); d=open(sys.argv[1],'rb').read()
+print('RAW '+json.dumps([[[base64.b64encode(bytes(t)).decode() for t in o] for o in rt.run(d,use_teflon=u,warmup=0,iters=2,patterns=2)['invoke_outputs']] for u in (True,False)]))
 """
 BOARD_ALL = r"""
 import sys,os,subprocess
@@ -111,7 +121,10 @@ def suite_pool():
     """MAX_POOL_2D alone. It does not round, so every byte has to be right."""
     shapes = [((112, 112), 64), ((56, 56), 192), ((28, 28), 480), ((14, 14), 832), ((16, 16), 8), ((15, 15), 8),
               ((4, 4), 16), ((5, 5), 3), ((3, 3), 24), ((40, 56), 24), ((56, 40), 24), ((17, 9), 40), ((8, 33), 5),
-              ((64, 64), 16), ((66, 66), 16), ((80, 80), 2), ((160, 160), 16), ((130, 130), 12), ((16, 16), 1)]
+              ((64, 64), 16), ((66, 66), 16), ((80, 80), 2), ((160, 160), 16), ((130, 130), 12), ((16, 16), 1),
+              # 66x40x3 hung the NPU (2026-12-17); around it, with one and more kernels per core
+              ((66, 40), 3), ((66, 40), 8), ((66, 40), 24), ((66, 41), 8), ((72, 20), 16), ((80, 48), 8),
+              ((90, 34), 24), ((100, 100), 8), ((120, 68), 8), ((160, 48), 8)]
     for k, s in ((3, 2), (2, 2), (3, 1), (5, 1)):
         for hw, c in shapes:
             for same in (True, False):
@@ -228,6 +241,45 @@ def judge(line, tol):
     return not bad, "; ".join(bad) or f"max_diff {max(o[0] for o in r['out'])} irq {r['irq']} {r['ms']} ms"
 
 
+def judge_exact(model, npu, cpu, tol):
+    """Outputs of both invokes against exact arithmetic -> (ok, text)."""
+    import numpy as np
+    import npu_exact_check as X
+    worst = [0, 0]
+    for variant in (0, 1):
+        m = X.Model(model)
+        shape, dtype = m.shape(m.inp), m.dtype(m.inp)
+        # The input of npu_perf_compare.run(patterns=2).
+        raw = random.Random(1000 * variant).randbytes(math.prod(shape))
+        m.v[m.inp] = np.frombuffer(raw, dtype).astype(np.int64).reshape(shape)
+        for k in range(len(m.ops)):
+            if not m.step(k):
+                return False, f"no exact result: {m.ops[k]['op']} is not known"
+        for i, t in enumerate(m.fb.ints(m.sg, 2)):
+            for who, o in enumerate((npu, cpu)):
+                e = np.abs(np.frombuffer(o[variant][i], m.dtype(t)).astype(int) - m.v[t].ravel())
+                worst[who] = max(worst[who], int(e.max()))
+    return worst[0] <= tol and worst[0] < worst[1], f"against exact arithmetic: NPU max_diff {worst[0]}, CPU {worst[1]}"
+
+
+def recheck(a, name, model, tol):
+    """judge_exact() of a graph that is still on the board."""
+    cmd = " ".join(a.env) + f" python3 {REMOTE}/gc_raw.py {REMOTE}/gc/{name}.tflite {a.lib}"
+    out = subprocess.run(["ssh", a.board, cmd], capture_output=True, text=True).stdout
+    raw = [x for x in out.splitlines() if x.startswith("RAW ")]
+    if not raw:
+        return False, "no output in the exact check"
+    npu, cpu = ([[base64.b64decode(t) for t in o] for o in u] for u in json.loads(raw[0][4:]))
+    try:
+        return judge_exact(model, npu, cpu, tol)
+    except Exception as e:  # an operator form the exact interpreter cannot do: stays a failure
+        return False, f"no exact result: {type(e).__name__} {e}"
+
+
+def only_out_of_tolerance(line):
+    return bool(line) and not line.startswith("ERROR") and json.loads(line)["same"]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--board", required=True, help="user@host")
@@ -247,6 +299,8 @@ def main():
     if a.suite in ("random", "all"):
         if a.first is None:
             graphs += list(suite_random(0, 150)) + list(suite_random(1000, 150)) + list(suite_random(20000, 300))
+            # 27441: a concat alone in its graph part, its input written in the scale of its output
+            graphs += list(suite_random(27441, 1))
         else:
             graphs += list(suite_random(a.first, a.count or 100))
     if a.only:
@@ -256,7 +310,8 @@ def main():
         for n, model, _, _ in graphs:
             with open(f"{d}/gc/{n}.tflite", "wb") as f:
                 f.write(model)
-        for n, t in (("gc/list", "\n".join(g[0] for g in graphs)), ("gc_one.py", BOARD_ONE), ("gc_all.py", BOARD_ALL)):
+        for n, t in (("gc/list", "\n".join(g[0] for g in graphs)), ("gc_one.py", BOARD_ONE), ("gc_raw.py", BOARD_RAW),
+                     ("gc_all.py", BOARD_ALL)):
             with open(f"{d}/{n}", "w") as f:
                 f.write(t)
         subprocess.run(["cp", os.path.join(HERE, "../tools/npu_perf_compare.py"), d], check=True)
@@ -268,6 +323,11 @@ def main():
     failed = weak = 0
     for n, model, tol, desc in graphs:
         ok, text = judge(res.get(n), tol)
+        if ok is False and only_out_of_tolerance(res.get(n)):
+            ok, exact = recheck(a, n, model, tol)
+            text += "; " + exact
+            if ok:
+                print(f"NOTE {n}: the CPU reference is off: {text}  [{desc}]")
         if ok is None:
             weak += 1
         elif not ok:
