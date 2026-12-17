@@ -131,14 +131,14 @@ Mainline `etnaviv` + [Mesa Teflon (`tcmichals/mesa-cubie`)](https://github.com/t
 | **MobileNetV1 (224×224)** | **3.94 ms** (`Cosine 0.999958`) | 1.80 ms | ~7.90 ms | Fixed CPU work per invoke: input copy, sign flip, NHWC↔NCHW transpose (Gate 3d–3e) |
 | **MobileNetV2 (224×224)** | **4.71 ms** (`Cosine 0.999863`) | 2.00 ms | — | Same (`0` ops on the CPU) |
 | **SSD-MobileNetV1 (300×300)** | **11.59 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | 6 `CONV_2D` declined, boundary transposes |
-| **InceptionV1 (224×224)** | **19.29 ms** (`Cosine 0.999999`) | — | — | `13× MAX_POOL_2D` on the CPU (Gate 3c) |
-| **YOLOv8n (640×640 INT8)** | **65.2 ms** (right detections on a photo; the earlier 59.39 ms was for wrong output) | 12.60 ms | ~33 ms (`YOLOX` reference) | Graph split by `STRIDED_SLICE×20`, `RESIZE×2`, `MAX_POOL×3` on the CPU (Gate 3c) |
+| **InceptionV1 (224×224)** | **15.2 ms** (`Cosine 0.999999`) | — | — | `13× MAX_POOL_2D` as CPU steps inside the NPU graph |
+| **YOLOv8n (640×640 INT8)** | **33.7 ms** (right detections on a photo; the earlier 59.39 ms was for wrong output) | 12.60 ms | ~33 ms (`YOLOX` reference) | `RESIZE×2` and `MAX_POOL×3` as CPU steps inside the NPU graph; box decoding at the end on the CPU |
 
 ### Parity Roadmap to Allwinner VIPLite Speed ([`tcmichals/mesa-cubie`](https://github.com/tcmichals/mesa-cubie))
 
 1. **Gate 3a (Done, corrected 2026-12-16)**: Native `HW_V83` per-channel INT8 + `AVERAGE_POOL_2D` + 57× YOLOv8n SiLUs fused into `NN+SP` (`256-entry FP21` LUT) + `ETNA_JOB_TYPE_SH` PPU shaders (`LUT`/`COPY`) (correction 2026-12-16: the fused LUT did not run, so the YOLOv8n times of Gates 3a and 3b are withdrawn).
 2. **Gate 3b (Done — Silicon Verified 2026-12-16)**: 512 KB VIP SRAM `FULL_CACHE`, native `HW_V83` stride 2 without the CPU reshuffle, and `PAD` folded into the next convolution (`YOLOv8n` time withdrawn, see Gate 3a; `MobileNetV1`: `5.2 → 3.9 ms`).
-3. **Gate 3c (Whole Model on the NPU)**: Concat without a job, 2× nearest resize as one NN job, MaxPool on NN pooling/PPU, and channel slices as address offsets, collapsing YOLOv8n from **15 subgraphs to 1–2 NPU submits** and moving InceptionV1's 13 MaxPools onto the NPU.
+3. **Gate 3c (first step done 2026-12-16: YOLOv8n 65.2 → 33.7 ms, 15 → 4 subgraphs; max pooling and resize still run on the CPU, inside the graph)**: Concat without a job, 2× nearest resize as one NN job, MaxPool on NN pooling/PPU, and channel slices as address offsets, collapsing YOLOv8n from **15 subgraphs to 1–2 NPU submits** and moving InceptionV1's 13 MaxPools onto the NPU.
 4. **Gate 3d–3e (NN Transposes, `dma-buf` Input, Vendor-Style Planning)**: Boundary `NHWC↔NCHW` transposes as NN jobs, direct `dma-buf` input, then larger tiles and intermediate tensors in VIP SRAM — targeting **~1.8–2.5 ms MobileNetV1/V2** and **~12–18 ms YOLOv8n**.
 - **Automated Regression Bench**: [`testing/npu_sweep.py`](testing/npu_sweep.py) validates every invoke (cosine + determinism), model switching, leak checks, and kernel logs against [`testing/npu_matrix.json`](testing/npu_matrix.json).
 - **`etnaviv.ko` `rmmod` / `insmod` Reload (`PD_NPU`)**: Built-in load works cleanly (with `etnaviv_open` NULL guard in place); unloading `etnaviv` powers off `PD_NPU`, requiring `PD_NPU` re-init on module reload.

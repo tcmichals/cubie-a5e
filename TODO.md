@@ -66,7 +66,9 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 - [x] **Gate 3c, first step (2026-12-16)**: channel slices as an offset without a job; max pooling and 2x resize as CPU steps inside the NPU graph, on channels-first data. YOLOv8n 65.2 to 45.3 ms, InceptionV1 19.3 to 15.2 ms, same output. Off switches: `ETNA_ML_NO_SLICE`, `ETNA_ML_NO_MAX_POOL`, `ETNA_ML_NO_RESIZE`.
   - [ ] Resize on the NN engine as the vendor does (2x2 convolution and depth-to-space); copy the complete job settings, no bit scans.
   - [ ] Max pooling on the shader: measure against the CPU step, keep the faster one.
-  - [ ] Profile where the remaining YOLOv8n time goes before choosing the next piece.
+  - [x] Profile (`ETNA_ML_PROFILE=1`, 2026-12-16): all LUTs and tensor copies moved from the shader to the NN engine, YOLOv8n 45.3 to 33.7 ms, output byte-identical.
+  - [ ] Cost table and table-driven choice of tile size and unit (owner, 2026-12-16): keep it light so that load time stays short. Measure again after it, before any work on a planner for the 512 KB SRAM.
+  - SiLU: the vendor fuses all 57 into their convolutions (NN+SP), always with per-tensor weights (both A733 YOLOv5 files). Per-channel models cannot do this, their SiLU jobs cost about 11 ms in YOLOv8n.
 * **Plan from here (2026-12-16)**: do in Mesa what the vendor's offline compiler does. The vendor's on-board `.so` files only replay a `.nb` whose tiling, SRAM use and op placement were already chosen by the compiler (static analysis, guide §9.2). Every step keeps an A/B toggle and the Gate 3b pass criteria. Gains are estimates until measured.
 
 - [x] **Mesa correctness audit — DONE 2026-12-16** (`b139c66` `350e718` `e7e963d`): about 260 single-op shapes against the CPU. Wrong, hanging and crashing shapes are fixed or declined (table in guide §9.2); 11 regression probes added to the bench.

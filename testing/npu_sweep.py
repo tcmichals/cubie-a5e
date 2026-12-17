@@ -873,6 +873,9 @@ def overall(report):
     failed |= bool(report.get("kernel_errors"))
     failed |= bool(report.get("regressions"))
     failed |= gem_leaked(report)
+    # a filter that matches nothing must not read as a pass
+    if report.get("only") and {"ops", "models"} & set(report.get("stages", [])):
+        failed |= not (report.get("ops") or report.get("models"))
     if failed:
         return "FAIL"
     return "INCOMPLETE" if incomplete_reasons(report) else "PASS"

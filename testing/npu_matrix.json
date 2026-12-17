@@ -56,11 +56,11 @@
     {"name": "concat_axis1",          "op": "CONCATENATION",      "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: only axis 3 / -1"}},
     {"name": "pad_1",                 "op": "PAD",                "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"a733": "mesa: PAD needs a TP core (tp_core_count == 0)"}},
     {"name": "pad_conv_s2",           "op": "PAD+CONV_2D",        "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
-    {"name": "strided_slice_ch",      "op": "STRIDED_SLICE",      "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: etna_ml_operation_supported() has no STRIDED_SLICE case"}},
-    {"name": "maxpool_2x2_s2",        "op": "MAX_POOL_2D",        "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: etna_ml_operation_supported() has no POOLING case"}},
-    {"name": "maxpool_5x5_s1_same",   "op": "MAX_POOL_2D",        "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: no POOLING case (YOLO SPPF)"}},
+    {"name": "strided_slice_ch",      "op": "STRIDED_SLICE",      "expect": {"a733": "claimed", "t527": "unknown"},     "declined_by": null},
+    {"name": "maxpool_2x2_s2",        "op": "MAX_POOL_2D",        "expect": {"a733": "claimed", "t527": "unknown"},     "declined_by": null},
+    {"name": "maxpool_5x5_s1_same",   "op": "MAX_POOL_2D",        "expect": {"a733": "claimed", "t527": "unknown"},     "declined_by": null},
     {"name": "avgpool_2x2_s2",        "op": "AVERAGE_POOL_2D",    "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: no POOLING case"}},
-    {"name": "resize_nearest_2x",     "op": "RESIZE_NEAREST_NEIGHBOR", "expect": {"a733": "cpu", "t527": "cpu"}, "declined_by": {"all": "mesa: etna_ml_operation_supported() has no RESIZE case"}},
+    {"name": "resize_nearest_2x",     "op": "RESIZE_NEAREST_NEIGHBOR", "expect": {"a733": "claimed", "t527": "unknown"}, "declined_by": null},
     {"name": "relu",                  "op": "RELU",               "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"a733": "mesa: RELU needs a TP core"}},
     {"name": "relu6",                 "op": "RELU6",              "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "teflon: no standalone RELU6 case"}},
     {"name": "logistic",              "op": "LOGISTIC",           "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
@@ -127,7 +127,7 @@
       "boards": ["a733", "t527"],
       "expect": "npu",
       "min_cosine": 0.999,
-      "max_latency_ms": {"a733": 22.0},
+      "max_latency_ms": {"a733": 18.0},
       "features": ["CONV_2D", "MAX_POOL_2D", "CONCATENATION", "AVERAGE_POOL_2D"]
     },
     {
@@ -137,7 +137,7 @@
       "boards": ["a733", "t527"],
       "expect": "partial",
       "min_cosine": 0.999,
-      "max_latency_ms": {"a733": 75.0},
+      "max_latency_ms": {"a733": 39.0},
       "features": ["CONV_2D", "LOGISTIC", "MUL", "ADD", "RESIZE_NEAREST_NEIGHBOR", "MAX_POOL_2D", "CONCATENATION", "STRIDED_SLICE"]
     }
   ],

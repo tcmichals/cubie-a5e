@@ -514,6 +514,11 @@ class HonestVerdicts(unittest.TestCase):
         r["preflight"]["ok"] = False
         self.assertEqual(npu_sweep.overall(r), "FAIL")
 
+    def test_filter_without_a_match_fails(self):
+        r = self.base()
+        r.update(only="add,sub", stages=["ops", "models"], ops=[], models=[])
+        self.assertEqual(npu_sweep.overall(r), "FAIL")
+
     def test_baseline_entries_missing_from_run(self):
         base = {"ops": [{"name": "add", "placement": "NPU"}, {"name": "sub", "placement": "NPU"}],
                 "models": [{"name": "m", "verdict": "PASS", "runs": []}]}

@@ -188,10 +188,10 @@ Placement: **NPU** = Teflon claims it and the NPU raises IRQs; **CLAIMED** = cla
 | `CONCATENATION` axis 3 | `concat_axis3` | yes | yes (axis 3 / −1 only) | CLAIMED (no IRQ), exact | ? | Inception, YOLO neck | NN (output offsets) |
 | `CONCATENATION` other axis | `concat_axis1` | yes | no | CPU | CPU | some detectors | layout change + NN |
 | `PAD` | `pad_1`, `pad_conv_s2` | yes (zero pad, no batch pad) | folded into the next `CONV_2D`/`DEPTHWISE_CONV_2D` (VALID, ≤ 3 pixels, only user); alone it needs a TP core | before a conv: **NPU**, bit-exact; alone: CPU | ? | YOLOv8n (7×), PyTorch exports | done (A733) |
-| `STRIDED_SLICE` | `strided_slice_ch` | yes | **no case** | CPU | CPU | YOLO split | TP (T527), PPU or NN slice (A733) |
-| `MAX_POOL_2D` | `maxpool_2x2_s2`, `maxpool_5x5_s1_same` | yes | **no case** | CPU | CPU | Inception, YOLO `SPPF` (5×5 s1) | NN pooling (vendor NN engine has it) / TP |
+| `STRIDED_SLICE` | `strided_slice_ch` | yes | whole channels, stride 1, no TP cores | CLAIMED (offset, no job), exact | ? | YOLO split | done (A733) |
+| `MAX_POOL_2D` | `maxpool_2x2_s2`, `maxpool_5x5_s1_same` | yes | equal strides, same quantization, no TP cores | CLAIMED (CPU step in the graph), exact | ? | Inception, YOLO `SPPF` (5×5 s1) | NN pooling (vendor NN engine has it) / TP |
 | `AVERAGE_POOL_2D` | `avgpool_2x2_s2` | yes | v8 depthwise conv when valid-padded | VALID-padded (MobileNetV1/V2, InceptionV1) **NPU**; SAME-padded probe **CPU** | ? | MobileNet GAP | Gate 3c (`SAME` pad / PPU pool) |
-| `RESIZE_NEAREST_NEIGHBOR` | `resize_nearest_2x` | yes | **no case** | CPU | CPU | YOLO FPN 2× upsample | TP (T527), PPU (A733) |
+| `RESIZE_NEAREST_NEIGHBOR` | `resize_nearest_2x` | yes | exactly 2×, no TP cores | CLAIMED (CPU step in the graph), exact | ? | YOLO FPN 2× upsample | NN job as the vendor does |
 | `RELU` (standalone) | `relu` | yes | needs a TP core | CPU | ? | rare (usually fused) | fuse into the previous NN op |
 | `RELU6` (standalone) | `relu6` | **no case** | — | CPU | CPU | rare | fuse |
 | `LOGISTIC` / `SiLU` (`LOGISTIC+MUL`) / `QUANTIZE` (q8→q8) | `logistic`, `silu` | yes (Teflon LUT + `CONV+LUT` fusion) | `NN+SP` 256-entry `FP21` LUT when preceded by `CONV_2D`; PPU `ETNA_JOB_TYPE_SH` standalone (`0.12 ms`) | **NPU**, bit-exact (`probe_logistic`/`probe_silu` `cos 1.0`, `0.12–0.14 ms`) | ? | YOLO heads & SiLU | done (A733); `t527` via TP LUT |
@@ -449,8 +449,8 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | **MobileNetV1 (224×224)** | **3.94 ms** (`Cosine 0.999958`) | 1.80 ms | ~7.90 ms | Fixed CPU work per invoke: input copy, sign flip, NHWC↔NCHW transpose (Gate 3d–3e) |
 | **MobileNetV2 (224×224)** | **4.71 ms** (`Cosine 0.999863`) | 2.00 ms | — | Same (`0` ops on the CPU) |
 | **SSD-MobileNetV1 (300×300)** | **11.59 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | 6 `CONV_2D` declined, boundary transposes |
-| **InceptionV1 (224×224)** | **19.29 ms** (`Cosine 0.999999`) | — | — | `13× MAX_POOL_2D` on the CPU (Gate 3c) |
-| **YOLOv8n (640×640 INT8)** | **65.2 ms** (right detections on a photo; the earlier 59.39 ms was for wrong output) | 12.60 ms | ~33 ms (`YOLOX` reference) | Graph split by `STRIDED_SLICE×20`, `RESIZE×2`, `MAX_POOL×3` on the CPU (Gate 3c) |
+| **InceptionV1 (224×224)** | **15.2 ms** (`Cosine 0.999999`) | — | — | `13× MAX_POOL_2D` as CPU steps inside the NPU graph |
+| **YOLOv8n (640×640 INT8)** | **33.7 ms** (right detections on a photo; the earlier 59.39 ms was for wrong output) | 12.60 ms | ~33 ms (`YOLOX` reference) | `RESIZE×2` and `MAX_POOL×3` as CPU steps inside the NPU graph; box decoding at the end on the CPU |
 
 *(Vendor A733 zoo times from `docs.radxa.com` for NPU-only frames: MobileNetV1 1.8 ms, MobileNetV2 2.0 ms, ResNet50 7.3 ms, YOLOv8n 640 12.6 ms, YOLOv5s 640 20.1 ms + 32 ms CPU post-process. Matching Radxa Linux 5.15 VIPLite CPU % via `npu_perf_compare.py --compare` remains on the roadmap. i.MX8MP Mesa Teflon numbers are from public upstream Mesa/Linumiz/Phoronix benchmarks.)*
 
@@ -461,7 +461,7 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | **Gate 1 + Pool** | **DONE** (2026-12-13) | Native `HW_V83` per-channel INT8 (`per_channel_post_mul=1`, v4 cache), `AVERAGE_POOL_2D`, NEON staging | `YOLOv8n` moves off CPU (`162.2 ms`), `MobileNetV1`/`V2` `5.1–5.3 ms` |
 | **Gate 3a** | **DONE**, corrected 2026-12-16 | `NN+SP` 256-entry `FP21` LUT fused `CONV+SiLU` (57×), PPU `ETNA_JOB_TYPE_SH` (`LUT`/`COPY`), `ADD+CONCAT` isolation | `YOLOv8n` time withdrawn (fused LUT did not run, see below); `probe_logistic`/`probe_silu` `0.12 ms` (`cos 1.0`) |
 | **Gate 3b** | **DONE** (2026-12-16) | VIP SRAM `FULL_CACHE` (`f717c65`), native stride 2 (`4605643`), `PAD`+`CONV` fold (`1846648`) | `YOLOv8n` time withdrawn, `MobileNetV1` `5.22 → 3.94 ms`, `SSD` `13.4 → 11.6 ms`; per-step table below |
-| **Gate 3c** | **Next** | Whole model on the NPU: Concat by placement, `RESIZE_NEAREST_NEIGHBOR` 2× as an NN job, `MAX_POOL_2D` on NN pooling/PPU, `STRIDED_SLICE` as an address offset | Collapses `YOLOv8n` from **15 subgraphs → 1–2 NPU submits** and offloads `InceptionV1`'s 13 MaxPools |
+| **Gate 3c** | First step **DONE** (2026-12-16), rest next | Whole model on the NPU: Concat by placement, `RESIZE_NEAREST_NEIGHBOR` 2× as an NN job, `MAX_POOL_2D` on NN pooling/PPU, `STRIDED_SLICE` as an address offset | First step: channel slices are offsets without a job; max pooling and 2× resize are CPU steps inside the graph on channels-first data (`etnaviv_ml_tp.c`). `YOLOv8n` 65.2 → 45.3 ms (15 → 4 subgraphs), `InceptionV1` 19.3 → 15.2 ms, output byte-identical to before. Switches: `ETNA_ML_NO_SLICE`, `ETNA_ML_NO_MAX_POOL`, `ETNA_ML_NO_RESIZE`. Sweep: `logs/npu-sweep-a733-20261216-224131`. Then all LUTs and tensor copies as NN jobs with 4 channels instead of shader jobs: `YOLOv8n` 33.7 ms, output byte-identical |
 | **Gate 3d** | Planned | Boundary transposes as NN jobs, zero-copy `dma-buf` Teflon input | Cuts the fixed per-invoke CPU copy/sign-flip/transpose time |
 | **Gate 3e** | Planned | Kernels per core, larger tiles, tensors in VIP SRAM, safe `NN+SP` overlap | Target with 3c–3d: `~1.8–2.5 ms` MobileNet, `~12–18 ms` YOLOv8n |
 
