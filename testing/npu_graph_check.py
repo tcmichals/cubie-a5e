@@ -11,6 +11,8 @@ invoke before is not taken for a right result. Run it before every Mesa NPU comm
   python3 testing/npu_graph_check.py --board ... --lib /tmp/npu-sweep/libteflon.so --env ETNA_ML_NO_SP_LUT=1
 
 Suites: fused  = CONV_2D + LOGISTIC / SiLU over channels, kernels, strides, weight types
+        pool   = MAX_POOL_2D over windows, strides, paddings and sizes, every byte equal
+        tiles  = convolutions of many lines, for the tile size the driver picks
         random = random graphs, reproducible from the seed; from seed 1000 on also
                  per-channel weights and SiLU; from 20000 on also channel
                  slices, max pooling and 2x resize
@@ -22,6 +24,7 @@ import json
 import math
 import os
 import random
+import re
 import struct
 import subprocess
 import sys
@@ -73,8 +76,11 @@ def fused_graph(k=3, s=1, hw=(16, 16), cin=8, cout=64, mz=0, ms=0.04, f="log", p
     m = N.act(g, "m", shape, dt, ms, mz)
     ops = [dict(op="CONV_2D", inputs=[x, w, b], outputs=[m], opt="Conv2DOptions", vectors=(),
                 fields=[(0, "B", N.SAME), (1, "i", s), (2, "i", s), (3, "B", 0), (4, "i", 1), (5, "i", 1)])]
-    y = N.act(g, "l", shape, dt, 1 / 256, -128)
-    ops.append(dict(op="LOGISTIC", inputs=[m], outputs=[y], opt=None, fields=[], vectors=()))
+    y = N.act(g, "l", shape, dt, 1 / 256, -128) if f else None
+    if f:
+        ops.append(dict(op="LOGISTIC", inputs=[m], outputs=[y], opt=None, fields=[], vectors=()))
+    else:
+        y = m
     if f == "silu":
         l, y = y, N.act(g, "y", shape, dt, ms * .55, -118)
         ops.append(dict(op="MUL", inputs=[m, l], outputs=[y], opt="MulOptions", fields=[(0, "B", 0)], vectors=()))
@@ -90,6 +96,43 @@ def suite_fused():
             for v in var:
                 n = "_".join([f, "pc" if pc else "pt"] + [k + str(x).replace(", ", "x").strip("()") for k, x in v.items()])
                 yield n.replace(".", "p").replace("-", "m"), fused_graph(f=f, pc=pc, **v), 2, n
+
+
+def pool_graph(k, s, hw, c, same, dt):
+    g = N.Graph()
+    x = N.act(g, "input", [1, *hw, c], dt)
+    o = [(i + s - 1) // s if same else (i - k) // s + 1 for i in hw]
+    y = N.act(g, "output", [1, *o, c], dt)
+    return g.build("MAX_POOL_2D", [x], [y], "Pool2DOptions",
+                   [(0, "B", N.SAME if same else N.VALID), (1, "i", s), (2, "i", s), (3, "i", k), (4, "i", k), (5, "B", 0)])
+
+
+def suite_pool():
+    """MAX_POOL_2D alone. It does not round, so every byte has to be right."""
+    shapes = [((112, 112), 64), ((56, 56), 192), ((28, 28), 480), ((14, 14), 832), ((16, 16), 8), ((15, 15), 8),
+              ((4, 4), 16), ((5, 5), 3), ((3, 3), 24), ((40, 56), 24), ((56, 40), 24), ((17, 9), 40), ((8, 33), 5),
+              ((80, 80), 2), ((160, 160), 16), ((130, 130), 12), ((16, 16), 1)]
+    for k, s in ((3, 2), (2, 2), (3, 1), (5, 1)):
+        for hw, c in shapes:
+            for same in (True, False):
+                if min(hw) < k or (c * hw[0] > 8000 and not same):
+                    continue
+                dt = N.INT8 if c % 3 else N.UINT8
+                n = f"max{k}s{s}_{hw[0]}x{hw[1]}x{c}_{'same' if same else 'valid'}"
+                yield n, pool_graph(k, s, hw, c, same, dt), 0, n
+
+
+def suite_tiles():
+    """Convolutions of many lines, where the driver picks the tallest tile it may. Its
+    tiles are w pixels wide along the first dimension of the image.
+
+    A tile over the size of the input buffer gives wrong output only with enough rows
+    and some widths: 644 of at most 640 pixels passed 432 smaller cases (2026-12-17)."""
+    for s, ks in ((1, (3, 5, 7)), (2, (2, 3, 5, 7))):
+        for k in ks:
+            for w in (20, 24, 28, 32, 36, 40, 44, 48, 56, 64, 80):
+                n = f"tile_k{k}s{s}_w{w}"
+                yield n, fused_graph(k=k, s=s, hw=(w * s, 72 * s), cin=16, cout=16, ms=0.04 * k / 3, f=None), 3, n
 
 
 def gen(seed):
@@ -189,18 +232,25 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--board", required=True, help="user@host")
     ap.add_argument("--lib", default="/usr/lib/libteflon.so", help="path on the board")
-    ap.add_argument("--suite", choices=("fused", "random", "all"), default="all")
+    ap.add_argument("--suite", choices=("fused", "pool", "tiles", "random", "all"), default="all")
+    ap.add_argument("--only", help="regular expression on the graph name")
     ap.add_argument("--first", type=int)
     ap.add_argument("--count", type=int)
     ap.add_argument("--env", action="append", default=[], metavar="NAME=VALUE")
     ap.add_argument("--keep", help="directory to keep the failing models in")
     a = ap.parse_args()
-    graphs = list(suite_fused()) if a.suite != "random" else []
-    if a.suite != "fused":
+    graphs = list(suite_fused()) if a.suite in ("fused", "all") else []
+    if a.suite in ("pool", "all"):
+        graphs += suite_pool()
+    if a.suite in ("tiles", "all"):
+        graphs += suite_tiles()
+    if a.suite in ("random", "all"):
         if a.first is None:
             graphs += list(suite_random(0, 150)) + list(suite_random(1000, 150)) + list(suite_random(20000, 300))
         else:
             graphs += list(suite_random(a.first, a.count or 100))
+    if a.only:
+        graphs = [g for g in graphs if re.search(a.only, g[0])]
     with tempfile.TemporaryDirectory() as d:
         os.mkdir(d + "/gc")
         for n, model, _, _ in graphs:

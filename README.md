@@ -131,7 +131,7 @@ Mainline `etnaviv` + [Mesa Teflon (`tcmichals/mesa-cubie`)](https://github.com/t
 | **MobileNetV1 (224×224)** | **3.5 ms** (`Cosine 0.999958`) | 1.80 ms | ~7.90 ms | Fixed CPU work per invoke: input copy, sign flip, NHWC↔NCHW transpose (Gate 3d–3e) |
 | **MobileNetV2 (224×224)** | **4.2 ms** (`Cosine 0.999863`) | 2.00 ms | — | Same (`0` ops on the CPU) |
 | **SSD-MobileNetV1 (300×300)** | **10.7 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | 6 `CONV_2D` declined, boundary transposes |
-| **InceptionV1 (224×224)** | **13.9 ms** (`Cosine 0.999999`) | — | — | `13× MAX_POOL_2D` as CPU steps inside the NPU graph |
+| **InceptionV1 (224×224)** | **12.1 ms** (`Cosine 0.999999`) | — | — | `MAX_POOL_2D`: 3 on the NN engine, 10 as CPU steps inside the NPU graph |
 | **YOLOv8n (640×640 INT8)** | **31.2 ms** (right detections on a photo; the earlier 59.39 ms was for wrong output) | 12.60 ms | ~33 ms (`YOLOX` reference) | `RESIZE×2` and `MAX_POOL×3` as CPU steps inside the NPU graph; box decoding at the end on the CPU |
 
 ### Parity Roadmap to Allwinner VIPLite Speed ([`tcmichals/mesa-cubie`](https://github.com/tcmichals/mesa-cubie))

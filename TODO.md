@@ -65,9 +65,13 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 - [ ] **Solid before new features** (owner, 2026-12-16): exact check for per-channel int8 models (done); A733 only, no T527 run (owner); then small Mesa fixes can be proposed upstream (owner decides). The kernel NPU patches need their own review before posting.
 - [x] **Gate 3c, first step (2026-12-16)**: channel slices as an offset without a job; max pooling and 2x resize as CPU steps inside the NPU graph, on channels-first data. YOLOv8n 65.2 to 45.3 ms, InceptionV1 19.3 to 15.2 ms, same output. Off switches: `ETNA_ML_NO_SLICE`, `ETNA_ML_NO_MAX_POOL`, `ETNA_ML_NO_RESIZE`.
   - [ ] Resize on the NN engine as the vendor does (2x2 convolution and depth-to-space); copy the complete job settings, no bit scans.
-  - [ ] Max pooling on the shader: measure against the CPU step, keep the faster one.
+  - [x] Max pooling 2x2 and 3x3 with stride 2 on the NN engine (2026-12-17, `fcdf160`), up to 64 pixels wide: 4 to 5 times faster than the CPU step, InceptionV1 13.9 to 12.1 ms (sweep), output byte-identical. Off switch `ETNA_ML_NO_NN_MAX_POOL`.
+  - [ ] Max pooling wider than 64 pixels (InceptionV1 112x112x64, 1.5 ms on the CPU). The first try, with more kernels per core than the pooling unit takes, took the whole A7Z down (power cycle). Retry with one kernel per core and the vendor's 40x6 tile, only with the owner at the board.
+  - [ ] Max pooling with stride 1 (9 in InceptionV1, 6.1 ms of CPU time; 3 in YOLOv8n, 1.0 ms): no vendor file does it on the NN engine. Measure the shader against the CPU step.
+  - A 1x1 depthwise job hangs the NPU, with or without pooling.
   - [x] Profile (`ETNA_ML_PROFILE=1`, 2026-12-16): all LUTs and tensor copies moved from the shader to the NN engine, YOLOv8n 45.3 to 33.7 ms, output byte-identical.
   - [x] Tile size and kernel groups from a small rule per layer (2026-12-16, `calculate_tiling_v83()`): YOLOv8n 33.7 to 31.2 ms (sweep), InceptionV1 15.2 to 13.9, MobileNetV1 4.0 to 3.5, V2 4.8 to 4.2, output byte-identical. From 432 measured layer and tile combinations; within 4 % of the best choice. Off switch `ETNA_ML_NO_BIG_TILES`.
+  - [x] **Wrong output with 5x5 and 7x7 kernels (2026-12-17, fixed in `d74555d`)**: the tile rule of `72d0b0e` allowed 648 input pixels, measured with 1x1 and 3x3 kernels only. The limit is 640. The benchmark models were not affected. Found by a random graph; the graph check now has a `tiles` suite that fails with the old limit.
   - [ ] Unit choice (NN, shader, CPU) for resize, max pooling and transposes, then measure again before any work on a planner for the 512 KB SRAM (owner).
   - The remaining CPU steps make the time depend on the core: on a Cortex-A55 InceptionV1 takes 46-50 ms instead of 13.9 and YOLOv8n 63 instead of 30.
   - [ ] The weight cache in `~/.cache/mesa_teflon_nn` has no size limit: 14,874 files (173 MB) filled the rootfs of the A7Z. Needs a limit before a release.

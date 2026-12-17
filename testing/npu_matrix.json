@@ -127,7 +127,7 @@
       "boards": ["a733", "t527"],
       "expect": "npu",
       "min_cosine": 0.999,
-      "max_latency_ms": {"a733": 16.0},
+      "max_latency_ms": {"a733": 14.0},
       "features": ["CONV_2D", "MAX_POOL_2D", "CONCATENATION", "AVERAGE_POOL_2D"]
     },
     {
