@@ -155,7 +155,7 @@ Mesa:       .tflite → Teflon + etnaviv in libteflon.so on the board (optimize,
 | :--- | :--- | :--- |
 | Fuse layers | activation, PAD, concat | SiLU, PAD, ReLU, concat scale (`tfl_device.c`) |
 | Choose the engine | whole model stays on the NPU | unsupported ops go back to the CPU and split the model |
-| Kernels per core, tile size | cost model, tiles up to 255 wide | fixed rule, tiles up to 64×4 (`etna_ml_calculate_tiling_v8()`) |
+| Kernels per core, tile size | cost model, tiles up to 255 wide | rule per layer, tiles up to 80 wide (`calculate_tiling_v83()`) |
 | On-chip SRAM | caches and intermediate tensors | caches only (`plan_sram_cache_v8()`) |
 | Layout (NHWC/NCHW) | NN transpose jobs | CPU |
 | Encode weights, write descriptors | offline | at load, cached on disk (`etnaviv_ml_nn_v8.c`) |
@@ -446,11 +446,11 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 
 | Model (Quantized INT8/UINT8) | Mainline Mesa Teflon (`A733`, Gate 3b) | Allwinner VIPLite `.nb` (`A733`, Radxa Zoo) | NXP i.MX8MP Mesa Teflon (`VIP8000`, Freescale) | Primary Gap vs. Allwinner `A733` |
 | :--- | ---: | ---: | ---: | :--- |
-| **MobileNetV1 (224×224)** | **3.94 ms** (`Cosine 0.999958`) | 1.80 ms | ~7.90 ms | Fixed CPU work per invoke: input copy, sign flip, NHWC↔NCHW transpose (Gate 3d–3e) |
-| **MobileNetV2 (224×224)** | **4.71 ms** (`Cosine 0.999863`) | 2.00 ms | — | Same (`0` ops on the CPU) |
-| **SSD-MobileNetV1 (300×300)** | **11.59 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | 6 `CONV_2D` declined, boundary transposes |
-| **InceptionV1 (224×224)** | **15.2 ms** (`Cosine 0.999999`) | — | — | `13× MAX_POOL_2D` as CPU steps inside the NPU graph |
-| **YOLOv8n (640×640 INT8)** | **33.7 ms** (right detections on a photo; the earlier 59.39 ms was for wrong output) | 12.60 ms | ~33 ms (`YOLOX` reference) | `RESIZE×2` and `MAX_POOL×3` as CPU steps inside the NPU graph; box decoding at the end on the CPU |
+| **MobileNetV1 (224×224)** | **3.5 ms** (`Cosine 0.999958`) | 1.80 ms | ~7.90 ms | Fixed CPU work per invoke: input copy, sign flip, NHWC↔NCHW transpose (Gate 3d–3e) |
+| **MobileNetV2 (224×224)** | **4.2 ms** (`Cosine 0.999863`) | 2.00 ms | — | Same (`0` ops on the CPU) |
+| **SSD-MobileNetV1 (300×300)** | **10.7 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | 6 `CONV_2D` declined, boundary transposes |
+| **InceptionV1 (224×224)** | **13.9 ms** (`Cosine 0.999999`) | — | — | `13× MAX_POOL_2D` as CPU steps inside the NPU graph |
+| **YOLOv8n (640×640 INT8)** | **31.2 ms** (right detections on a photo; the earlier 59.39 ms was for wrong output) | 12.60 ms | ~33 ms (`YOLOX` reference) | `RESIZE×2` and `MAX_POOL×3` as CPU steps inside the NPU graph; box decoding at the end on the CPU |
 
 *(Vendor A733 zoo times from `docs.radxa.com` for NPU-only frames: MobileNetV1 1.8 ms, MobileNetV2 2.0 ms, ResNet50 7.3 ms, YOLOv8n 640 12.6 ms, YOLOv5s 640 20.1 ms + 32 ms CPU post-process. Matching Radxa Linux 5.15 VIPLite CPU % via `npu_perf_compare.py --compare` remains on the roadmap. i.MX8MP Mesa Teflon numbers are from public upstream Mesa/Linumiz/Phoronix benchmarks.)*
 
@@ -528,6 +528,9 @@ Sources: ACUITY/OpenVX compiler libraries 6.4.15.3 and VIPLite 1.13/2.0 from the
 - **The speed comes from the offline compiler, not the on-board `.so` files**: the runtime loads ready-made descriptors, and in yolov5s patches only address words. Both sides run the NPU at 1008 MHz.
 - **Op placement**: Concat has no job (producers write into the final buffer); Resize 2× is one NN job (2×2 conv + depth-to-space, word 28 bit 29, word 36 `0x4000`); MaxPool 5×5 is three PPU jobs; MaxPool 3×3 stride 2 uses NN pooling; transposes are NN jobs (word 0 `0x80000000`, tile and kernel 0). No sample shows a channel split.
 - **Kernels per core**: `32 / ceil(ceil(tile_w × tile_h / stride²) / 64)`, split evenly; matches all 175 normal convs. Mesa's rule matches 86.
+- **Tile limits measured on the A733 (2026-12-16, 432 layer and tile combinations, all predicted)**: the input of a tile, (width + k − 1) × (height + k − 1), is at most 648 pixels (9 lines of 72; one less per side with native stride 2), and a core takes at most 16 kernels at a time. Breaking either gives wrong output, no hang. Full-width tiles are the fastest; LUT and copy jobs are the fastest with 64×3.
+- **Measure pinned to a Cortex-A76** (the bench uses CPU 7): on a Cortex-A55 the CPU steps make the models 2 to 3 times slower.
+- **SiLU in the vendor models**: all 57 are fused into their convolution, with per-tensor weights (both A733 YOLOv5 files).
 - **Tile width**: up to 255. Bit 7 of the width is word 28 bit 31; without it 128 is written as 0, which fits the hang seen with 128-wide tiles (not tested).
 - **Word 20**: bits 27–29 are the ALU function, bit 30 is stride 2. `0x0e`/`0x1e` select a job with a Stream Processor program, probably why they hang jobs without one.
 - **Word 27 bits 12–17**: AXI IDs of input, output and kernel (vendor 1, 1, 2; Mesa 1, 1, 1 on non-SP jobs; lenet also uses 1, 1, 1).

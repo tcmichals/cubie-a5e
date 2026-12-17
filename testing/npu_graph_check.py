@@ -47,7 +47,7 @@ print('RESULT '+json.dumps(dict(out=o,same=all(v==B[n%2] for n,v in enumerate(B)
 """
 BOARD_ALL = r"""
 import sys,os,subprocess
-os.sched_setaffinity(0,{max(os.sched_getaffinity(0))}); hung=lambda: subprocess.run(['dmesg'],capture_output=True,text=True).stdout.count('recover hung')
+os.sched_setaffinity(0,{max(os.sched_getaffinity(0))}); hung=lambda: subprocess.run(['dmesg'],capture_output=True,text=True,errors='replace').stdout.count('recover hung')
 h=hung()
 for m in open('/tmp/npu-sweep/gc/list').read().split():
     try:
@@ -212,7 +212,7 @@ def main():
         subprocess.run(["cp", os.path.join(HERE, "../tools/npu_perf_compare.py"), d], check=True)
         tar = subprocess.run(["tar", "-C", d, "-cf", "-", "."], check=True, capture_output=True).stdout
         subprocess.run(["ssh", a.board, f"mkdir -p {REMOTE}; rm -f {REMOTE}/gc/*; tar -C {REMOTE} -xf -"], input=tar, check=True)
-    out = subprocess.run(["ssh", a.board, " ".join(a.env) + f" python3 {REMOTE}/gc_all.py {a.lib}"],
+    out = subprocess.run(["ssh", a.board, f"rm -f {REMOTE}/cache/*; ETNA_ML_CACHE_DIR={REMOTE}/cache " + " ".join(a.env) + f" python3 {REMOTE}/gc_all.py {a.lib}"],
                          capture_output=True, text=True).stdout
     res = dict(x.split(" ", 1) for x in out.splitlines() if " " in x)
     failed = weak = 0

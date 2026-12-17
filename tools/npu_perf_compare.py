@@ -22,6 +22,7 @@ import json
 import math
 import os
 import platform
+import random
 import re
 import socket
 import struct
@@ -523,6 +524,10 @@ class TFLiteRuntime:
                     # Fast deterministic pattern matching npu-smoke-test (periodic over 64 bytes).
                     tile = bytes([((i * 13 + idx * 17 + 10 + variant * 29) % 64) + 16 + variant * 80 for i in range(64)])
                     pattern = inputs[idx] if inputs else (tile * ((nbytes // 64) + 1))[:nbytes]
+                    if patterns > 1 and not inputs:
+                        # The tile gives every pixel the same values when the channels
+                        # divide 64, which hides data taken from the wrong position.
+                        pattern = random.Random(1000 * variant + idx).randbytes(nbytes)
                     in_buf = ctypes.create_string_buffer(pattern, nbytes)
                     if t.TfLiteTensorCopyFromBuffer(tensor, in_buf, nbytes) != 0:
                         raise RuntimeError("TfLiteTensorCopyFromBuffer failed")

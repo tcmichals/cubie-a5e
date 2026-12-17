@@ -632,7 +632,7 @@ class Bench:
                f"python3 {REMOTE_DIR}/npu_perf_compare.py",
                "--backends teflon,cpu", "--cpu-threads 1", "--no-synthetic",
                f"--teflon-lib {self.teflon_lib}",
-               f"--pin-cpu {self.args.pin_cpu}" if self.args.pin_cpu is not None else "",
+               f"--pin-cpu {self.args.pin_cpu}" if self.args.pin_cpu is not None and self.args.pin_cpu >= 0 else "",
                f"--iters {iters}", f"--warmup {warmup}", f"--label {shlex.quote(tag)}",
                f"--out {remote_json}"]
         for mp in model_paths:
@@ -1001,9 +1001,9 @@ def main(argv=None):
     ap.add_argument("--save-baseline", default=None)
     ap.add_argument("--out-dir", default=None)
     ap.add_argument("--force", action="store_true", help="continue after a failed preflight")
-    ap.add_argument("--pin-cpu", type=int, default=None,
-                    help="pin every on-board run to this CPU (A733: 6 or 7 = Cortex-A76; T527: 4-7 = "
-                         "Cortex-A55 big cluster); recorded in the report. Unpinned latency is not comparable.")
+    ap.add_argument("--pin-cpu", type=int, default=7,
+                    help="run on this CPU core (default 7, a Cortex-A76 on the A733); -1 = do not pin. "
+                         "On a Cortex-A55 the models are 2 to 3 times slower, so without it the times vary")
     ap.add_argument("--env", action="append", default=[], metavar="KEY=VALUE",
                     help="extra environment for every on-board run, e.g. TEFLON_PER_CHANNEL=requant "
                          "or ETNA_MESA_DEBUG=ml_msgs (repeatable; recorded in the report)")

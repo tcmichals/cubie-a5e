@@ -67,7 +67,11 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
   - [ ] Resize on the NN engine as the vendor does (2x2 convolution and depth-to-space); copy the complete job settings, no bit scans.
   - [ ] Max pooling on the shader: measure against the CPU step, keep the faster one.
   - [x] Profile (`ETNA_ML_PROFILE=1`, 2026-12-16): all LUTs and tensor copies moved from the shader to the NN engine, YOLOv8n 45.3 to 33.7 ms, output byte-identical.
-  - [ ] Cost table and table-driven choice of tile size and unit (owner, 2026-12-16): keep it light so that load time stays short. Measure again after it, before any work on a planner for the 512 KB SRAM.
+  - [x] Tile size and kernel groups from a small rule per layer (2026-12-16, `calculate_tiling_v83()`): YOLOv8n 33.7 to 31.2 ms (sweep), InceptionV1 15.2 to 13.9, MobileNetV1 4.0 to 3.5, V2 4.8 to 4.2, output byte-identical. From 432 measured layer and tile combinations; within 4 % of the best choice. Off switch `ETNA_ML_NO_BIG_TILES`.
+  - [ ] Unit choice (NN, shader, CPU) for resize, max pooling and transposes, then measure again before any work on a planner for the 512 KB SRAM (owner).
+  - The remaining CPU steps make the time depend on the core: on a Cortex-A55 InceptionV1 takes 46-50 ms instead of 13.9 and YOLOv8n 63 instead of 30.
+  - [ ] The weight cache in `~/.cache/mesa_teflon_nn` has no size limit: 14,874 files (173 MB) filled the rootfs of the A7Z. Needs a limit before a release.
+  - [ ] Try a YOLOv8n export with per-tensor weights: the SiLU can then be fused. Compare speed and detections.
   - SiLU: the vendor fuses all 57 into their convolutions (NN+SP), always with per-tensor weights (both A733 YOLOv5 files). Per-channel models cannot do this, their SiLU jobs cost about 11 ms in YOLOv8n.
 * **Plan from here (2026-12-16)**: do in Mesa what the vendor's offline compiler does. The vendor's on-board `.so` files only replay a `.nb` whose tiling, SRAM use and op placement were already chosen by the compiler (static analysis, guide §9.2). Every step keeps an A/B toggle and the Gate 3b pass criteria. Gains are estimates until measured.
 
