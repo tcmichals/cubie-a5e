@@ -2184,4 +2184,14 @@ Board: A7Z v2, pinned to CPU 7. Mesa `cubie-npu-26.1` at `93b82d3`. Details: NPU
 
 **Final checks.** 982 standard and 1800 random graphs on unused seeds, 0 failures; MobileNetV1/V2 and YOLOv8n layers not worse than the CPU; sweep PASS (`MobileNetV1` 3.52, `V2` 4.20, `InceptionV1` 12.00, `YOLOv8n` 28.63 ms); no new hangs.
 
-**Vendor stack.** The Radxa image `radxa-a733_bullseye_kde_r6` boots on the A7Z from a second card: Debian 11, kernel `5.15.147-21-a733`, `vipcore` loaded, `/dev/vipcore` present. No NPU userspace libraries are installed. Next: time the A733 `.nb` files on it with `vpm_run`. All Allwinner times in our documents are still published ones.
+**Vendor stack.** The Radxa image `radxa-a733_bullseye_kde_r6` boots on the A7Z from a second card: Debian 11, kernel `5.15.147-21-a733`, `vipcore` loaded, `/dev/vipcore` present. No NPU userspace libraries are installed. Files were sent over the serial console (1.5 Mbaud, checksums equal).
+
+First Allwinner times measured here: `vpm_run`, VIPLite 2.0.3.4, NPU 1008 MHz, pinned to CPU 7, random input, 100 runs, median, input copy not included:
+
+| Model (`.nb` for the A733) | Whole run | NPU only | Published by Radxa |
+| :--- | ---: | ---: | ---: |
+| YOLOv5s 640 uint8 | 20.57 ms | 20.05 ms | 20.1 ms |
+| ResNet50 224 | 8.09 ms | 7.61 ms | 7.3 ms |
+| LeNet | 0.15 ms | 0.07 ms | |
+
+No A733 `.nb` of MobileNet or YOLOv8n is public; comparing the same models needs the ACUITY compiler (see `TODO.md` for its licence).

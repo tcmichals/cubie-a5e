@@ -135,7 +135,7 @@ Mainline `etnaviv` + [Mesa Teflon (`tcmichals/mesa-cubie`)](https://github.com/t
 | **YOLOv8n (640×640 INT8), network only** | **~20.3 ms** | 12.60 ms | ~33 ms (`YOLOX` reference) | SiLU as separate jobs (up to ~9 ms; the vendor fuses it, with per-tensor weights); `RESIZE×2` and `MAX_POOL×3` as CPU steps inside the NPU graph |
 | **YOLOv8n with box decoding on the CPU** | **28.6 ms** (right detections on a photo) | — | — | Decoding of all 8400 candidate boxes, ~8 ms |
 
-The vendor times are published by Radxa and were not measured on this board. The vendor's YOLOv8n time is for the NPU part only; whether its network is cut at the same point as ours is not known.
+The vendor times in the table are published by Radxa, not measured here. Two of Radxa's other published times were checked on our A7Z with the vendor system (5.15.147, VIPLite 2.0.3.4, NPU at 1008 MHz, CPU 7, 100 runs, median, 2026-12-17) and hold within about 5 %: YOLOv5s 20.05 ms on the NPU and 20.6 ms for the whole run (published 20.1), ResNet50 7.6 and 8.1 ms (published 7.3). The input copy is not in these times. The vendor's YOLOv8n time is for the NPU part only; whether its network is cut at the same point as ours is not known.
 
 ### Parity Roadmap to Allwinner VIPLite Speed ([`tcmichals/mesa-cubie`](https://github.com/tcmichals/mesa-cubie))
 
