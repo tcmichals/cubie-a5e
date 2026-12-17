@@ -309,7 +309,7 @@ def i32_const(g, name, values, shape=None):
 
 
 def conv(kh=3, kw=3, cin=8, cout=16, hw=16, stride=1, padding=SAME, act_fn=ACT_NONE,
-         dtype=UINT8, depthwise=False, per_channel=False):
+         dtype=UINT8, depthwise=False, per_channel=False, out_scale=0.1):
     """per_channel: int8 weights with one scale per output channel (TFLite/Ultralytics
     int8 export style; Mesa etnaviv declines it today, etnaviv_ml.c tensor_quantization_supported())."""
     assert not per_channel or dtype == INT8, "TFLite per-channel quantization is int8 only"
@@ -347,7 +347,7 @@ def conv(kh=3, kw=3, cin=8, cout=16, hw=16, stride=1, padding=SAME, act_fn=ACT_N
                 scale=6.0 / 255 if dtype == UINT8 else 6.0 / 127,
                 zp=0 if dtype == UINT8 else 0)
     else:
-        y = act(g, "output", [1, out_hw, out_hw, cout], dtype, scale=0.1, zp=128 if dtype == UINT8 else 0)
+        y = act(g, "output", [1, out_hw, out_hw, cout], dtype, scale=out_scale, zp=128 if dtype == UINT8 else 0)
     if depthwise:
         return g.build("DEPTHWISE_CONV_2D", [x, w, b], [y], "DepthwiseConv2DOptions",
                        [(0, "B", padding), (1, "i", stride), (2, "i", stride), (3, "i", 1),
@@ -605,9 +605,9 @@ PROBES = {
     "conv2d_3x3_s3":           ("CONV_2D", lambda: conv(stride=3)),
     "conv2d_1x7_s1":           ("CONV_2D", lambda: conv(kh=1, kw=7)),
     "conv2d_13x13_s1":         ("CONV_2D", lambda: conv(kh=13, kw=13, hw=32)),
-    "dwconv_1x1":              ("DEPTHWISE_CONV_2D", lambda: conv(kh=1, kw=1, depthwise=True)),
+    "dwconv_1x1":              ("DEPTHWISE_CONV_2D", lambda: conv(kh=1, kw=1, depthwise=True, out_scale=0.01)),
     "dwconv_3x3_c3":           ("DEPTHWISE_CONV_2D", lambda: conv(cin=3, depthwise=True)),
-    "fully_connected_relu":    ("FULLY_CONNECTED", lambda: fully_connected(act_fn=ACT_RELU)),
+    "fully_connected_relu":    ("FULLY_CONNECTED", lambda: fully_connected(n_out=64, act_fn=ACT_RELU)),
     "fully_connected_4d":      ("FULLY_CONNECTED", lambda: fully_connected(n_in=512, shape=[1, 4, 4, 32])),
     "add_broadcast":           ("ADD", lambda: binary_broadcast("ADD")),
     "concat_rescale":          ("CONCATENATION", lambda: concat(3, rescale=True)),
