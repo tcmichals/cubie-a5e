@@ -66,7 +66,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 - [x] **Gate 3c, first step (2026-12-16)**: channel slices as an offset without a job; max pooling and 2x resize as CPU steps inside the NPU graph, on channels-first data. YOLOv8n 65.2 to 45.3 ms, InceptionV1 19.3 to 15.2 ms, same output. Off switches: `ETNA_ML_NO_SLICE`, `ETNA_ML_NO_MAX_POOL`, `ETNA_ML_NO_RESIZE`.
   - [ ] Resize on the NN engine as the vendor does (2x2 convolution and depth-to-space); copy the complete job settings, no bit scans.
   - [x] Max pooling 2x2 and 3x3 with stride 2 on the NN engine (2026-12-17, `fcdf160`), up to 64 pixels wide: 4 to 5 times faster than the CPU step, InceptionV1 13.9 to 12.1 ms (sweep), output byte-identical. Off switch `ETNA_ML_NO_NN_MAX_POOL`.
-  - [ ] Max pooling wider than 64 pixels (InceptionV1 112x112x64, 1.5 ms on the CPU). The first try, with more kernels per core than the pooling unit takes, took the whole A7Z down (power cycle). Retry with one kernel per core and the vendor's 40x6 tile, only with the owner at the board.
+  - [x] Max pooling wider than 64 pixels (2026-12-17, `ef86bf4`), up to 160, with the vendor's 40x6 tile: InceptionV1 12.3 to 12.0 ms in a side by side run, output byte-identical. The first try, with 8 kernels per core and a 64x4 tile, took the whole A7Z down.
   - [ ] Max pooling with stride 1 (9 in InceptionV1, 6.1 ms of CPU time; 3 in YOLOv8n, 1.0 ms): no vendor file does it on the NN engine. Measure the shader against the CPU step.
   - A 1x1 depthwise job hangs the NPU, with or without pooling.
   - [x] Profile (`ETNA_ML_PROFILE=1`, 2026-12-16): all LUTs and tensor copies moved from the shader to the NN engine, YOLOv8n 45.3 to 33.7 ms, output byte-identical.
