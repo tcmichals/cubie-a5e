@@ -85,6 +85,11 @@
     {"name": "fully_connected_4d", "op": "FULLY_CONNECTED", "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"all": "mesa: FC input must be one vector (was WRONG)"}},
     {"name": "add_broadcast", "op": "ADD", "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"all": "mesa: no broadcasting (was WRONG, read out of bounds)"}},
     {"name": "concat_rescale", "op": "CONCATENATION", "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"all": "mesa: inputs must have the output quantization (was WRONG)"}},
+    {"name": "conv_concat_rescale", "op": "CONV_2D+CONCATENATION", "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "conv_concat_relu", "op": "CONV_2D+CONCATENATION", "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "conv_concat_relu6", "op": "CONV_2D+CONCATENATION", "expect": {"a733": "partial", "t527": "unknown"}, "declined_by": {"all": "teflon: the convolution output cannot take the CONCATENATION's scale"}},
+    {"name": "conv_concat_visible", "op": "CONV_2D+CONCATENATION", "expect": {"a733": "partial", "t527": "unknown"}, "declined_by": {"all": "teflon: the convolution output cannot take the CONCATENATION's scale"}},
+    {"name": "conv_concat_shared", "op": "CONV_2D+CONCATENATION", "expect": {"a733": "partial", "t527": "unknown"}, "declined_by": {"all": "teflon: the convolution output cannot take the CONCATENATION's scale"}},
     {"name": "avgpool_3x3_s1_c5", "op": "AVERAGE_POOL_2D", "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null}
   ],
   "models": [

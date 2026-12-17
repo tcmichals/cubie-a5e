@@ -429,6 +429,27 @@ def pad_conv(p=1):
     ], [y])
 
 
+def conv_concat_rescale(act_fn=ACT_NONE, visible=False, shared=False):
+    """Two 1x1 convolutions with their own output scales into one CONCATENATION, as in InceptionV1.
+    visible: the first convolution's output is also a model output; shared: it is read twice."""
+    g = Graph()
+    x = act(g, "input", [1, 16, 16, 8])
+    ops, mids = [], []
+    for i, scale in enumerate((0.05, 6.0 / 255 if act_fn == ACT_RELU6 else 0.08)):
+        w = g.tensor(f"weights_{i}", [8, 1, 1, 8], UINT8, 0.02, 128, lcg_bytes(64, 7 + i, 100, 156))
+        b = g.tensor(f"bias_{i}", [8], INT32, IN_SCALE * 0.02, 0, struct.pack("<8i", *([3] * 8)))
+        m = act(g, f"mid_{i}", [1, 16, 16, 8], scale=scale, zp=0 if act_fn else 100)
+        ops.append(dict(op="CONV_2D", inputs=[x, w, b], outputs=[m], opt="Conv2DOptions",
+                        fields=[(0, "B", VALID), (1, "i", 1), (2, "i", 1), (3, "B", act_fn),
+                                (4, "i", 1), (5, "i", 1)], vectors=()))
+        mids.append(m)
+    ins = mids + mids[:1] if shared else mids
+    y = act(g, "output", [1, 16, 16, 8 * len(ins)], scale=0.09, zp=0 if act_fn else 120)
+    ops.append(dict(op="CONCATENATION", inputs=ins, outputs=[y], opt="ConcatenationOptions",
+                    fields=[(0, "i", 3), (1, "B", ACT_NONE)], vectors=()))
+    return g.build_ops(ops, [y, mids[0]] if visible else [y])
+
+
 def strided_slice():
     g = Graph()
     x = act(g, "input", [1, 16, 16, 8])
@@ -611,6 +632,11 @@ PROBES = {
     "fully_connected_4d":      ("FULLY_CONNECTED", lambda: fully_connected(n_in=512, shape=[1, 4, 4, 32])),
     "add_broadcast":           ("ADD", lambda: binary_broadcast("ADD")),
     "concat_rescale":          ("CONCATENATION", lambda: concat(3, rescale=True)),
+    "conv_concat_rescale":     ("CONV_2D+CONCATENATION", lambda: conv_concat_rescale()),
+    "conv_concat_relu":        ("CONV_2D+CONCATENATION", lambda: conv_concat_rescale(ACT_RELU)),
+    "conv_concat_relu6":       ("CONV_2D+CONCATENATION", lambda: conv_concat_rescale(ACT_RELU6)),
+    "conv_concat_visible":     ("CONV_2D+CONCATENATION", lambda: conv_concat_rescale(visible=True)),
+    "conv_concat_shared":      ("CONV_2D+CONCATENATION", lambda: conv_concat_rescale(shared=True)),
     "avgpool_3x3_s1_c5":       ("AVERAGE_POOL_2D", lambda: pool("AVERAGE_POOL_2D", 3, 1, channels=5)),
 }
 

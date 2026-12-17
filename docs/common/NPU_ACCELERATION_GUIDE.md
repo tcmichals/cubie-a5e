@@ -140,6 +140,30 @@ Every op Teflon declines stays a normal TFLite node and runs on the Cortex-A. A 
 
 Model switching: each TFLite interpreter gets its own delegate and Mesa context. On the A733, a submit with a different MMU context than the last one makes the kernel end the ring, reset the NPU and run `hw_init` again (`etnaviv_gpu.c`, `etnaviv_gpu_submit()`, source). Switching models therefore costs a full NPU reset per switch. The bench "switch" stage measures this.
 
+### 3.1 How a model is compiled: Mesa and Allwinner
+
+An NPU needs a compiler: something has to turn the model's layers into NPU jobs. Both stacks have one. Allwinner's runs on a PC before deployment, ours on the board when the model loads.
+
+```text
+Allwinner:  model → ACUITY on an x86 PC (optimize, compile) → .nb → VIPLite on the board (load, patch addresses, run)
+Mesa:       .tflite → Teflon + etnaviv in libteflon.so on the board (optimize, compile, run)
+```
+
+| Step | Allwinner (seen in the `.nb` files and the compiler, §9.2) | Mesa |
+| :--- | :--- | :--- |
+| Fuse layers | activation, PAD, concat | SiLU, PAD, ReLU, concat scale (`tfl_device.c`) |
+| Choose the engine | whole model stays on the NPU | unsupported ops go back to the CPU and split the model |
+| Kernels per core, tile size | cost model, tiles up to 255 wide | fixed rule, tiles up to 64×4 (`etna_ml_calculate_tiling_v8()`) |
+| On-chip SRAM | caches and intermediate tensors | caches only (`plan_sram_cache_v8()`) |
+| Layout (NHWC/NCHW) | NN transpose jobs | CPU |
+| Encode weights, write descriptors | offline | at load, cached on disk (`etnaviv_ml_nn_v8.c`) |
+
+The methods are standard compiler work: fuse layers, split them into tiles that fit the on-chip memory, keep data there between layers, avoid CPU round trips. What is not published for this NPU is its descriptor format, limits and costs. Those come from decoding, probes and measurements on the board.
+
+**Decision: extend Mesa, no separate compiler.** Python is used around it: the bench, the probes, the `.nb` decoder and later a tuner that tries tile and SRAM choices on the board (TODO Gate 3e).
+
+**Provenance.** Mesa is MIT. Code for it is written from observed behaviour; no vendor code is copied. Vendor libraries, tools and compiled models stay outside git (`vendor-ref-npu/`).
+
 ---
 
 ---
@@ -423,7 +447,7 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | **MobileNetV1 (224×224)** | **3.94 ms** (`Cosine 0.999958`) | 1.80 ms | ~7.90 ms | Fixed CPU work per invoke: input copy, sign flip, NHWC↔NCHW transpose (Gate 3d–3e) |
 | **MobileNetV2 (224×224)** | **4.71 ms** (`Cosine 0.999863`) | 2.00 ms | — | Same (`0` ops on the CPU) |
 | **SSD-MobileNetV1 (300×300)** | **11.59 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | 6 `CONV_2D` declined, boundary transposes |
-| **InceptionV1 (224×224)** | **22.00 ms** (`Cosine 1.000000`) | — | — | `13× MAX_POOL_2D` and the `CONCATENATION`s with mixed input scales on the CPU (Gate 3c) |
+| **InceptionV1 (224×224)** | **19.29 ms** (`Cosine 0.999999`) | — | — | `13× MAX_POOL_2D` on the CPU (Gate 3c) |
 | **YOLOv8n (640×640 INT8)** | **59.39 ms** (`Cosine 0.999518`) | 12.60 ms | ~33 ms (`YOLOX` reference) | 15 NPU subgraphs, split by `STRIDED_SLICE×20`, `RESIZE×2`, `MAX_POOL×3` on the CPU (Gate 3c) |
 
 *(Vendor A733 zoo times from `docs.radxa.com` for NPU-only frames: MobileNetV1 1.8 ms, MobileNetV2 2.0 ms, ResNet50 7.3 ms, YOLOv8n 640 12.6 ms, YOLOv5s 640 20.1 ms + 32 ms CPU post-process. Matching Radxa Linux 5.15 VIPLite CPU % via `npu_perf_compare.py --compare` remains on the roadmap. i.MX8MP Mesa Teflon numbers are from public upstream Mesa/Linumiz/Phoronix benchmarks.)*
@@ -468,7 +492,7 @@ About 260 single-op models, each compared with the CPU on every invoke. Mesa cla
 | `CONCATENATION` | inputs with a different scale than the output, batch 2 | declined |
 | `AVERAGE_POOL_2D` | 1×1 (hang), non-square windows that are not global | declined |
 
-InceptionV1 went from 19.5 to 22.0 ms and from cosine 0.999584 to 1.000000: its concats have mixed input scales.
+InceptionV1 has concats with mixed input scales. Declining them cost 2.5 ms (19.5 to 22.0 ms); since `d4062fc` the convolutions before a concat write in its scale, which gives 19.3 ms and cosine 0.999999 (was 0.999584). Not done for ReLU6, shared tensors and model outputs (`TEFLON_NO_CONCAT_RESCALE=1` disables it).
 
 #### Verified `HW_V83` Hardware Spec (`yolov5s_rt_uint8_a733.nb` decode + A733 silicon, 2026-12-16)
 - **VIP SRAM `FULL_CACHE`**: window `0x18000..0x80000`; `image_cache` first, `kernel_cache` right after it, mode 1, `kpat = (0, 0, 0)`, otherwise `NO_CACHE` with `0x0..0x0`. The vendor's kernel cache is `align(stream + 0xc0, 0x100)`, at least `0xa00`, without the SP LUT tail (`0x1040` bytes); Mesa uses the same with `0x200` alignment. Its image cache can be smaller than Mesa's bound. `further6` bits 13–14, which Mesa sets with the cache, are the dependency field of the second input (vendor compiler), not an SRAM flag; results were the same without them. E902 runs in System SRAM A2 (`0x00040000`) and never shares the NPU's SRAM.
