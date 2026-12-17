@@ -479,9 +479,12 @@ class TFLiteRuntime:
             out_types.append(ttype)
         return outputs, out_types
 
-    def run(self, model_bytes, use_teflon, num_threads=1, warmup=5, iters=50, record_invokes=True):
+    def run(self, model_bytes, use_teflon, num_threads=1, warmup=5, iters=50, record_invokes=True,
+            patterns=1):
         """Run warmup + iters invokes. With record_invokes, "invoke_outputs" holds
-        the outputs of every invoke (warmup first), identical ones as one object."""
+        the outputs of every invoke (warmup first), identical ones as one object.
+        With patterns > 1, invoke n gets input pattern n % patterns: with one input,
+        a job that reads its input too early finds the right data of the invoke before."""
         t = self.tflite
         if use_teflon and self.teflon is None:
             raise RuntimeError("libteflon.so not loaded")
@@ -511,15 +514,17 @@ class TFLiteRuntime:
                 raise RuntimeError("TfLiteInterpreterAllocateTensors failed")
 
             in_count = t.TfLiteInterpreterGetInputTensorCount(interp)
-            for idx in range(in_count):
-                tensor = t.TfLiteInterpreterGetInputTensor(interp, idx)
-                nbytes = t.TfLiteTensorByteSize(tensor)
-                # Fast deterministic pattern matching npu-smoke-test (periodic over 64 bytes).
-                tile = bytes([((i * 13 + idx * 17 + 10) % 64) + 16 for i in range(64)])
-                pattern = (tile * ((nbytes // 64) + 1))[:nbytes]
-                in_buf = ctypes.create_string_buffer(pattern, nbytes)
-                if t.TfLiteTensorCopyFromBuffer(tensor, in_buf, nbytes) != 0:
-                    raise RuntimeError("TfLiteTensorCopyFromBuffer failed")
+
+            def set_inputs(variant):
+                for idx in range(in_count):
+                    tensor = t.TfLiteInterpreterGetInputTensor(interp, idx)
+                    nbytes = t.TfLiteTensorByteSize(tensor)
+                    # Fast deterministic pattern matching npu-smoke-test (periodic over 64 bytes).
+                    tile = bytes([((i * 13 + idx * 17 + 10 + variant * 29) % 64) + 16 + variant * 80 for i in range(64)])
+                    pattern = (tile * ((nbytes // 64) + 1))[:nbytes]
+                    in_buf = ctypes.create_string_buffer(pattern, nbytes)
+                    if t.TfLiteTensorCopyFromBuffer(tensor, in_buf, nbytes) != 0:
+                        raise RuntimeError("TfLiteTensorCopyFromBuffer failed")
 
             start_zones = read_thermal_zones()
             _, start_max_c = max_thermal(start_zones)
@@ -540,7 +545,10 @@ class TFLiteRuntime:
                 unique_outputs.setdefault(key, outs)
                 invoke_keys.append(key)
 
-            for _ in range(max(0, warmup)):
+            set_inputs(0)
+            for n in range(max(0, warmup)):
+                if patterns > 1:
+                    set_inputs(n % patterns)
                 if t.TfLiteInterpreterInvoke(interp) != 0:
                     raise RuntimeError("TfLiteInterpreterInvoke warmup failed")
                 record()
@@ -549,7 +557,9 @@ class TFLiteRuntime:
             stat_before = read_proc_stat_cpu()
 
             latencies_ms = []
-            for _ in range(max(1, iters)):
+            for n in range(max(1, iters)):
+                if patterns > 1:
+                    set_inputs((max(0, warmup) + n) % patterns)
                 t0 = time.perf_counter()
                 rc = t.TfLiteInterpreterInvoke(interp)
                 dt_ms = (time.perf_counter() - t0) * 1000.0

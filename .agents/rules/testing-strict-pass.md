@@ -32,3 +32,8 @@ description: "Hardware tests never turn a failure, timeout or missing response i
      (`modinfo -F vermagic .../aic8800_fdrv.ko`). If not, do not deploy.
    - Keep the board's previous `Image` and DTBs in `/root/` (not `/boot`, it is too small) so it can be
      restored from the serial console. After boot, check `uname -r`, `eth0` and `wlan0` before testing.
+
+6. **Mesa NPU changes** (2026-12-16: a whole-model cosine hid wrong output):
+   - Before every commit: `testing/npu_graph_check.py` with 0 failures, also on seeds not used before,
+     and `testing/npu_exact_check.py` on MobileNetV1 and V2. See the NPU guide, "How the output is checked".
+   - Judge each output on its largest difference, not on one cosine over the model.

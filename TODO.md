@@ -56,11 +56,13 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 
 - [x] **Gate 3b — DONE 2026-12-16** (`f717c65` VIP SRAM cache, `4605643` native stride 2, `1846648` `PAD` fold): `YOLOv8n` time withdrawn (see the next item), `MobileNetV1` `3.94 ms`, `MobileNetV2` `4.71 ms`, `SSD` `11.59 ms`, `InceptionV1` `19.45 ms`. Per-step numbers, toggles and the corrected hardware spec (`unused9 = 0x10`, not `0x1e`, which hangs): guide §9.2.
 - [ ] **Fused `CONV+LUT` on the A733 is wrong — found 2026-12-16, reopens Gate 3a.** Descriptor word 20 bits 27-29 (ALU function) were 0, so the Stream Processor never ran and the output was the plain convolution. YOLOv8n: box cosine 0.987, all class scores 0 (no detections); the whole-output cosine 0.999518 hid it. Without fusion (`ETNA_ML_NO_SP_LUT=1`): 142.7 ms, box cosine 0.99974, score cosine 0.957.
-  - [ ] Per-tensor weights: setting `unused9 = 0xe` gives exact LOGISTIC and SiLU within 1 step (single-op tests). In the `mesa-npu` working tree, not committed.
-  - [ ] Per-channel weights: still wrong with that fix (SiLU cosine 0.90-0.998, LOGISTIC down to -0.13). The working tree declines the fusion for them; built, not run on the board. Find the per-channel form to get the speed back.
-  - [ ] Check why the score cosine is only 0.957 without fusion.
-  - [ ] Bench: add `CONV+LOGISTIC` and `CONV+SiLU` probes (per-tensor, per-channel) and check YOLOv8n boxes and scores separately.
-  - [ ] Do not flip unknown descriptor bits on the board: the A7Z dropped off the network during such a scan (word 20, 2026-12-16) and needs a power cycle.
+  - [x] Per-tensor weights: fixed (`ce8c7e3`: ALU function 7, LUT on a 64-byte boundary). 88 `CONV+LOGISTIC`/`SiLU` variants within 2 steps.
+  - [x] Per-channel weights: the hardware uses only the scale of the first channel with the LUT, no vendor file shows another form. Fusion declined, output right, YOLOv8n 142 ms.
+  - [ ] **Get the speed back**: run the SiLU of a per-channel convolution as a second NN job (depthwise 1x1 pass-through with the per-tensor LUT) instead of on the shader. First speed job once the stack is solid.
+  - [ ] YOLOv8n on a real photo: right objects found. Only synthetic input so far (score cosine 0.957 against the CPU, where the largest reference score is 12 of 255).
+  - [ ] Do not flip unknown descriptor bits on the board: the A7Z dropped off the network during such a scan (word 20, 2026-12-16) and needed a power cycle.
+- [x] **Random graph failures — DONE 2026-12-16**: memory sharing rewritten (`29968ef`), dependency bit for concat and ADD inputs (`634ffa3`), saturation of rescaled convolutions (`066ab59`). 2088 graphs, 0 failures (was 14 of 150 flagged).
+- [ ] **Solid before new features** (owner, 2026-12-16): exact check for per-channel int8 models and more operators; T527 run on the A5E; then small Mesa fixes can be proposed upstream (owner decides). The kernel NPU patches need their own review before posting.
 * **Plan from here (2026-12-16)**: do in Mesa what the vendor's offline compiler does. The vendor's on-board `.so` files only replay a `.nb` whose tiling, SRAM use and op placement were already chosen by the compiler (static analysis, guide §9.2). Every step keeps an A/B toggle and the Gate 3b pass criteria. Gains are estimates until measured.
 
 - [x] **Mesa correctness audit — DONE 2026-12-16** (`b139c66` `350e718` `e7e963d`): about 260 single-op shapes against the CPU. Wrong, hanging and crashing shapes are fixed or declined (table in guide §9.2); 11 regression probes added to the bench.

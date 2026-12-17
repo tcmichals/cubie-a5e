@@ -465,7 +465,22 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 
 #### Correction 2026-12-16: the fused `CONV+LUT` did not run
 
-Word 20 bits 27-29 of the descriptor select the ALU function. The vendor's NN+SP jobs use 7 (`unused9 = 0xe`, `0x1e` with stride 2); Mesa left 0, so the LUT was never applied and the output was the plain convolution, clamped. Every fused `CONV+LOGISTIC` was wrong and every fused SiLU approximate. In YOLOv8n the boxes had cosine 0.987 and all class scores were 0, while the cosine over the whole output read 0.999518. All YOLOv8n times with fusion (Gates 3a and 3b, including the table below) are for wrong output and are withdrawn. Without fusion (`ETNA_ML_NO_SP_LUT=1`) the model takes 142.7 ms, box cosine 0.99974, score cosine 0.957. With `0xe`, per-tensor weights are right (within 1 step) and per-channel weights are still wrong. Status in TODO.md.
+Word 20 bits 27-29 of the descriptor select the ALU function. The vendor's NN+SP jobs use 7 (`unused9 = 0xe`, `0x1e` with stride 2); Mesa left 0, so the LUT was never applied and the output was the plain convolution, clamped. Every fused `CONV+LOGISTIC` was wrong and every fused SiLU approximate. In YOLOv8n the boxes had cosine 0.987 and all class scores were 0, while the cosine over the whole output read 0.999518. All YOLOv8n times with fusion (Gates 3a and 3b, including the table below) are for wrong output and are withdrawn. Without fusion (`ETNA_ML_NO_SP_LUT=1`) the model takes 142.7 ms, box cosine 0.99974, score cosine 0.957. Fixed in `ce8c7e3` for per-tensor weights; for per-channel weights the hardware uses the scale of the first channel only, so the fusion is declined.
+
+#### How the output is checked (2026-12-16)
+
+One cosine over a whole model hid the LUT bug and a race. Before every Mesa NPU commit:
+
+1. `testing/npu_graph_check.py --board root@<ip>`: 88 fused variants and 300 random graphs, judged on the largest difference of each output. Two inputs alternate, because with one input a job that reads too early finds the right data of the invoke before. Add fresh seeds with `--suite random --first N --count M`.
+2. `testing/npu_exact_check.py --board root@<ip> MODEL.tflite`: every layer against exact arithmetic (per-tensor uint8). **TFLite's CPU kernels are not an exact reference**: the optimized depthwise kernel rounds twice and is off by one in 11-14 % of the values of the first depthwise layer of MobileNetV1/V2, which grows to 31 of 255 at the MobileNetV1 output.
+3. `testing/npu_sweep.py` and the unit tests.
+
+| Model | NPU against exact | CPU against exact |
+| :--- | :--- | :--- |
+| MobileNetV1, 29 layers | every value equal | up to 79 steps in one layer |
+| MobileNetV2, 64 operators | equal up to the first `ADD`, which is off by one in 1.2 % of values; later layers build on that | further from exact than the NPU in every layer where they differ |
+
+The cosines in this guide compare with the TFLite CPU kernels and count 128 as zero, which raises them for outputs that are mostly 0.
 
 #### Gate 3b per step (A7Z `0x9202`, pinned CPU 7, 2026-12-16)
 
