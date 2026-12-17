@@ -12,7 +12,8 @@ invoke before is not taken for a right result. Run it before every Mesa NPU comm
 
 Suites: fused  = CONV_2D + LOGISTIC / SiLU over channels, kernels, strides, weight types
         random = random graphs, reproducible from the seed; from seed 1000 on also
-                 per-channel weights and SiLU
+                 per-channel weights and SiLU; from 20000 on also channel
+                 slices, max pooling and 2x resize
 Exit 0 only if every graph ran, was the same on every invoke and stayed in tolerance.
 It stops at the first new "recover hung" in the kernel log.
 """
@@ -119,6 +120,19 @@ def gen(seed):
         desc.append(f"{'dw' if dw else 'cv'}{kk}s{s}{'r' if relu else ''}{'' if same else 'v'}({t}>{y})"); return y
     for _ in range(R.randrange(2,8)):
         live=list(T); t=R.choice(live[-3:] if R.random()<.7 else live); H,W,C,sd,sc,zp,_u=T[t]; r=R.random()
+        if seed >= 20000 and R.random() < .35:
+            # channel slice, max pooling, 2x nearest resize
+            kind=R.choice("sssmmr")
+            if kind=="s" and C>1:
+                a=R.randrange(0,C-1) if R.random()<.4 else R.choice([0,C//2]); b=R.randrange(a+1,C+1) if R.random()<.4 else (C//2 if a==0 else C)
+                y=act(H,W,b-a,sd,(sc,zp)); n=k[0]
+                ops.append(dict(op="STRIDED_SLICE",inputs=[use(t)]+[N.i32_const(g,f"{q}{n}",v) for q,v in (("sb",[0,0,0,a]),("se",[0,0,0,b]),("ss",[1]*4))],outputs=[y],opt="StridedSliceOptions",fields=[(0,"i",7),(1,"i",7)],vectors=())); desc.append(f"slice{a}:{b}({t}>{y})"); continue
+            if kind=="m":
+                f,s=R.choice([(2,2),(3,1),(3,2),(5,1)]); same=R.random()<.6; o=(lambda i:(i+s-1)//s) if same else (lambda i:(i-f)//s+1)
+                if min(H,W)>=f:
+                    y=act(o(H),o(W),C,sd,(sc,zp)); ops.append(dict(op="MAX_POOL_2D",inputs=[use(t)],outputs=[y],opt="Pool2DOptions",fields=[(0,"B",N.SAME if same else N.VALID),(1,"i",s),(2,"i",s),(3,"i",f),(4,"i",f),(5,"B",0)],vectors=())); desc.append(f"max{f}s{s}{'' if same else 'v'}({t}>{y})"); continue
+            if kind=="r" and max(H,W)<=33:
+                y=act(2*H,2*W,C,sd,(sc,zp)); ops.append(dict(op="RESIZE_NEAREST_NEIGHBOR",inputs=[use(t),N.i32_const(g,f"rs{k[0]}",[2*H,2*W])],outputs=[y],opt="ResizeNearestNeighborOptions",fields=[(0,"B",0),(1,"B",R.choice([0,1]))],vectors=())); desc.append(f"up({t}>{y})"); continue
         mates=[u for u in live if u!=t and T[u][:2]==[H,W]]
         if r<.16 and [u for u in mates if T[u][2]==C]:
             u=R.choice([u for u in mates if T[u][2]==C]); sub=R.random()<.3
@@ -184,7 +198,7 @@ def main():
     graphs = list(suite_fused()) if a.suite != "random" else []
     if a.suite != "fused":
         if a.first is None:
-            graphs += list(suite_random(0, 150)) + list(suite_random(1000, 150))
+            graphs += list(suite_random(0, 150)) + list(suite_random(1000, 150)) + list(suite_random(20000, 300))
         else:
             graphs += list(suite_random(a.first, a.count or 100))
     with tempfile.TemporaryDirectory() as d:

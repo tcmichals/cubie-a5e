@@ -63,6 +63,10 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
   - [ ] Do not flip unknown descriptor bits on the board: the A7Z dropped off the network during such a scan (word 20, 2026-12-16) and needed a power cycle.
 - [x] **Random graph failures — DONE 2026-12-16**: memory sharing rewritten (`29968ef`), dependency bit for concat and ADD inputs (`634ffa3`), saturation of rescaled convolutions (`066ab59`). 2788 graphs, 0 failures (was 14 of 150 flagged).
 - [ ] **Solid before new features** (owner, 2026-12-16): exact check for per-channel int8 models (done); A733 only, no T527 run (owner); then small Mesa fixes can be proposed upstream (owner decides). The kernel NPU patches need their own review before posting.
+- [x] **Gate 3c, first step (2026-12-16)**: channel slices as an offset without a job; max pooling and 2x resize as CPU steps inside the NPU graph, on channels-first data. YOLOv8n 65.2 to 45.3 ms, InceptionV1 19.3 to 15.2 ms, same output. Off switches: `ETNA_ML_NO_SLICE`, `ETNA_ML_NO_MAX_POOL`, `ETNA_ML_NO_RESIZE`.
+  - [ ] Resize on the NN engine as the vendor does (2x2 convolution and depth-to-space); copy the complete job settings, no bit scans.
+  - [ ] Max pooling on the shader: measure against the CPU step, keep the faster one.
+  - [ ] Profile where the remaining YOLOv8n time goes before choosing the next piece.
 * **Plan from here (2026-12-16)**: do in Mesa what the vendor's offline compiler does. The vendor's on-board `.so` files only replay a `.nb` whose tiling, SRAM use and op placement were already chosen by the compiler (static analysis, guide §9.2). Every step keeps an A/B toggle and the Gate 3b pass criteria. Gains are estimates until measured.
 
 - [x] **Mesa correctness audit — DONE 2026-12-16** (`b139c66` `350e718` `e7e963d`): about 260 single-op shapes against the CPU. Wrong, hanging and crashing shapes are fixed or declined (table in guide §9.2); 11 regression probes added to the bench.
