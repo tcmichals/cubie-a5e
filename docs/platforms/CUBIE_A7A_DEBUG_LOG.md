@@ -2162,3 +2162,26 @@ Full disassembly of `vipdrv_hw_trigger` (`0x1bb0`), `mmu_alloc_page_info` (`0xcb
 **Next.** Run `testing/npu_sweep.py --host <a7a>` and save `testing/baselines/a733.json`; same on the A5E after the patch-dir fix; then turn ADD/SUB back on and measure it with the bench.
 
 **2026-12-11, docs.** Owner decision: one NPU guide. `NPU_A733_T527_MAPPING.md` merged into `docs/common/NPU_ACCELERATION_GUIDE.md`; section numbers cited above for the mapping file are now: op map §3 → §4.1, declines §4 → §4.2, kernel/register §5 → §5, Mesa patches §6 → §2.1, vendor §7 → §9, audit §8 → §12, utilization §9 → §10.
+
+## §19. NPU: YOLOv8n 28.6 ms, Two Bugs Found by Random Graphs, Vendor Stack Booted on the A7Z (2026-12-17)
+
+Board: A7Z v2, pinned to CPU 7. Mesa `cubie-npu-26.1` at `93b82d3`. Details: NPU guide §9; open work: `TODO.md`.
+
+**Tile limit (`d74555d`).** The tile rule of 2026-12-16 allowed 648 input pixels per tile, measured with 1x1 and 3x3 kernels. With 5x5 and 7x7 the output is wrong from 644 on. The limit is 640. Found by random graph r23294.
+
+**Max pooling on the NN engine (`fcdf160`, `ef86bf4`).** 2x2 and 3x3, stride 2, up to 160 pixels wide. InceptionV1 13.9 to 12.0 ms. A first version with 8 kernels per core took the whole board down (power cycle); one kernel per core works.
+
+**Small graph parts left to the CPU (`93b82d3`).** At the end of YOLOv8n one part spent 3.4 ms on copies for 0.8 ms of NPU work. YOLOv8n 31.2 to 28.6 ms, builds run alternately, output byte-identical. The network alone takes 20.3 ms.
+
+**Bugs found on the way, both by random graphs:**
+
+| Graph | What happened | Cause | Fix |
+| :--- | :--- | :--- | :--- |
+| r27441 | output off by up to 36 steps | a concat was left to the CPU, but a convolution had already written its input in the scale of the concat output | parts with a concat stay on the NPU (before the commit) |
+| r29171, r30166 | NPU hang, recovered | 3x3 max pooling of a 66x40x3 image; five of eight cores have no kernel. Why this hangs is not known; 24 channels work | NN pooling only with a multiple of 8 channels (`713b3c6`). The hang was in the pushed code for a few hours |
+
+**Test change.** Graph r26145 was out of tolerance against TFLite's CPU kernels, but the CPU was wrong: 4 steps from exact arithmetic, the NPU 1. `npu_graph_check.py` now calculates such graphs again with exact arithmetic on the same inputs. The tolerance is unchanged.
+
+**Final checks.** 982 standard and 1800 random graphs on unused seeds, 0 failures; MobileNetV1/V2 and YOLOv8n layers not worse than the CPU; sweep PASS (`MobileNetV1` 3.52, `V2` 4.20, `InceptionV1` 12.00, `YOLOv8n` 28.63 ms); no new hangs.
+
+**Vendor stack.** The Radxa image `radxa-a733_bullseye_kde_r6` boots on the A7Z from a second card: Debian 11, kernel `5.15.147-21-a733`, `vipcore` loaded, `/dev/vipcore` present. No NPU userspace libraries are installed. Next: time the A733 `.nb` files on it with `vpm_run`. All Allwinner times in our documents are still published ones.
