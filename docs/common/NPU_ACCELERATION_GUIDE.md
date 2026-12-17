@@ -435,8 +435,9 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | **Gate 1 + Pool** | **DONE** (2026-12-13) | Native `HW_V83` per-channel INT8 (`per_channel_post_mul=1`, v4 cache), `AVERAGE_POOL_2D`, NEON staging | `YOLOv8n` moves off CPU (`162.2 ms`), `MobileNetV1`/`V2` `5.1–5.3 ms` |
 | **Gate 3a** | **DONE** (2026-12-15) | `NN+SP` 256-entry `FP21` LUT fused `CONV+SiLU` (57×), PPU `ETNA_JOB_TYPE_SH` (`LUT`/`COPY`), `ADD+CONCAT` isolation | `YOLOv8n`: `162.2 ms → 95.24 ms` (`Cosine 0.999518`, 0 hangs); `probe_logistic`/`probe_silu` `0.12 ms` (`cos 1.0`) |
 | **Gate 3b** | **DONE** (2026-12-16) | VIP SRAM `FULL_CACHE` (`f717c65`), native stride 2 (`4605643`), `PAD`+`CONV` fold (`1846648`) | `YOLOv8n` `95.2 → 59.4 ms` (21 → 15 subgraphs), `MobileNetV1` `5.22 → 3.94 ms`, `SSD` `13.4 → 11.6 ms`; per-step table below |
-| **Gate 3c** | **Next** | PPU `SH` kernels for `STRIDED_SLICE`, `RESIZE_NEAREST_NEIGHBOR` 2×, and `MAX_POOL_2D` (`5×5 s1` + general `k×k`) | Collapses `YOLOv8n` from **15 subgraphs → 1–2 NPU submits** and offloads `InceptionV1`'s 13 MaxPools |
-| **Gate 3d–3e** | Planned | PPU/NN boundary transpose, safe `NN+SP` overlap (`sp_start += 7`, `w[28]`), zero-copy `dma-buf` Teflon input | Cuts fixed per-invoke CPU copy/sign-flip overhead (`→ ~1.8–2.5 ms` MobileNet, `→ ~12–18 ms` YOLOv8n) |
+| **Gate 3c** | **Next** | Whole model on the NPU: Concat by placement, `RESIZE_NEAREST_NEIGHBOR` 2× as an NN job, `MAX_POOL_2D` on NN pooling/PPU, `STRIDED_SLICE` as an address offset | Collapses `YOLOv8n` from **15 subgraphs → 1–2 NPU submits** and offloads `InceptionV1`'s 13 MaxPools |
+| **Gate 3d** | Planned | Boundary transposes as NN jobs, zero-copy `dma-buf` Teflon input | Cuts the fixed per-invoke CPU copy/sign-flip/transpose time |
+| **Gate 3e** | Planned | Kernels per core, larger tiles, tensors in VIP SRAM, safe `NN+SP` overlap | Target with 3c–3d: `~1.8–2.5 ms` MobileNet, `~12–18 ms` YOLOv8n |
 
 #### Gate 3b per step (A7Z `0x9202`, pinned CPU 7, 2026-12-16)
 
@@ -455,10 +456,23 @@ InceptionV1 loses 0.6 ms with native stride 2 because the reshuffle computed its
 Wrong results fixed on the way (single-op probes, now in the bench as `conv2d_7x7_s1`, `conv2d_7x7_s2`, `dwconv_5x5_s2_odd`, `pad_conv_s2`): stride-2 SAME convolutions with 4×4, 6×6, 7×7 and 8×8 kernels; 7×7 stride 1; depthwise 7×7 and odd-sized 5×5 stride 2. Still wrong: stride 2 with kernels of 9×9 and larger (not native, the reshuffle is wrong).
 
 #### Verified `HW_V83` Hardware Spec (`yolov5s_rt_uint8_a733.nb` decode + A733 silicon, 2026-12-16)
-- **VIP SRAM `FULL_CACHE`**: window `0x18000..0x80000`; `image_cache` first, `kernel_cache` right after it, mode 1, `kpat = (0, 0, 0)`, otherwise `NO_CACHE` with `0x0..0x0`. The vendor's kernel cache is `align(stream + 0xc0, 0x100)`, at least `0xa00`, without the SP LUT tail (`0x1040` bytes); Mesa uses the same with `0x200` alignment. Its image cache can be smaller than Mesa's bound. The vendor sets `further6` bits 13–14 on cached convs; results were the same without them, so their meaning is not confirmed. E902 runs in System SRAM A2 (`0x00040000`) and never shares the NPU's SRAM.
+- **VIP SRAM `FULL_CACHE`**: window `0x18000..0x80000`; `image_cache` first, `kernel_cache` right after it, mode 1, `kpat = (0, 0, 0)`, otherwise `NO_CACHE` with `0x0..0x0`. The vendor's kernel cache is `align(stream + 0xc0, 0x100)`, at least `0xa00`, without the SP LUT tail (`0x1040` bytes); Mesa uses the same with `0x200` alignment. Its image cache can be smaller than Mesa's bound. `further6` bits 13–14, which Mesa sets with the cache, are the dependency field of the second input (vendor compiler), not an SRAM flag; results were the same without them. E902 runs in System SRAM A2 (`0x00040000`) and never shares the NPU's SRAM.
 - **Native stride 2 (`CONV_2D`)**: `unused9 = 0x10` (word 20 bit 30 only). **Not `0x1e`**: the vendor also sets `0xe`, on stride-1 convs too, but with Mesa's descriptor that hangs the NPU on every job. `pooling = NON`, `pooling_xy_size = 1`, `out_image_x/y_size = out × 2`, strides of the real output, even tile sizes, original weights. Kernels 2×2 to 8×8 (input buffer depth 9). A tile 128 wide hangs; 6 rows with a 7×7 kernel give wrong, changing output.
 - **Start offset**: 5-bit two's complement `−padding` (3 bits + `in_image_x/y_offset_bit_3` + sign in `unused7_2`/`unused7_3`), for stride 1, first-pixel and native stride 2.
-- **What the vendor still does that Mesa does not** (same decode, 69 NN jobs): 32 jobs read or write an intermediate tensor directly in VIP SRAM instead of DRAM; tiles up to 40 rows high (Mesa caps them at 4); 2 jobs use partial kernel caching; concat costs no job (producers write into the final buffer).
+- **What the vendor still does that Mesa does not** (same decode, 69 NN jobs): 35 jobs read or write an intermediate tensor directly in VIP SRAM instead of DRAM; tiles up to 40 rows high (Mesa caps them at 4); 2 jobs use partial kernel caching; concat costs no job (producers write into the final buffer).
+
+#### Vendor runtime and compiler analysis (static only, 2026-12-16; nothing here is measured on Mesa yet)
+Sources: ACUITY/OpenVX compiler libraries 6.4.15.3 and VIPLite 1.13/2.0 from the public `ZIFENG278/ai-sdk` repo (commit `fc90006`), plus five `.nb` files for this chip. The compiler version may differ from the one that built the `.nb` files.
+- **The speed comes from the offline compiler, not the on-board `.so` files**: the runtime loads ready-made descriptors, and in yolov5s patches only address words. Both sides run the NPU at 1008 MHz.
+- **Op placement**: Concat has no job (producers write into the final buffer); Resize 2× is one NN job (2×2 conv + depth-to-space, word 28 bit 29, word 36 `0x4000`); MaxPool 5×5 is three PPU jobs; MaxPool 3×3 stride 2 uses NN pooling; transposes are NN jobs (word 0 `0x80000000`, tile and kernel 0). No sample shows a channel split.
+- **Kernels per core**: `32 / ceil(ceil(tile_w × tile_h / stride²) / 64)`, split evenly; matches all 175 normal convs. Mesa's rule matches 86.
+- **Tile width**: up to 255. Bit 7 of the width is word 28 bit 31; without it 128 is written as 0, which fits the hang seen with 128-wide tiles (not tested).
+- **Word 20**: bits 27–29 are the ALU function, bit 30 is stride 2. `0x0e`/`0x1e` select a job with a Stream Processor program, probably why they hang jobs without one.
+- **Word 27 bits 12–17**: AXI IDs of input, output and kernel (vendor 1, 1, 2; Mesa 1, 1, 1 on non-SP jobs; lenet also uses 1, 1, 1).
+- **`0x3930`** is computed per model: bit 17 = 16-bit data, bit 21 = model has a two-input op. Mesa's `0x0493e040` equals the vendor's lenet value.
+- **Not found**: why convs need word 31 bit 2, what reserves the first 96 KB of SRAM, the partial kernel cache patterns, the SRAM planner's rules.
+
+The work that follows from this is in `TODO.md` §2 (Gates 3b follow-ups to 3e).
 
 ---
 

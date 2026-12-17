@@ -55,13 +55,26 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 * **Handoff state (2026-12-16)**: `mesa-npu` (`cubie-npu-26.1`) is clean and pushed at `1846648`; `cubie-a5e` (`main`) is synced; target `root@192.168.1.11` (`/usr/lib/libteflon.so`) has Gate 3b deployed (Gate 3a kept as `/root/libteflon.so.gate3a`). Goal: close the remaining latency and op gap vs. Allwinner VIPLite `.nb` (`MobileNetV1 1.8 ms`, `YOLOv8n 12.6 ms`) and measure head-to-head CPU % on Radxa Linux 5.15 (`npu_perf_compare.py --compare`). See [`docs/common/NPU_ACCELERATION_GUIDE.md`](docs/common/NPU_ACCELERATION_GUIDE.md) §9–§10.
 
 - [x] **Gate 3b — DONE 2026-12-16** (`f717c65` VIP SRAM cache, `4605643` native stride 2, `1846648` `PAD` fold): `YOLOv8n` `95.2 → 59.4 ms` (21 → 15 subgraphs), `MobileNetV1` `3.94 ms`, `MobileNetV2` `4.71 ms`, `SSD` `11.59 ms`, `InceptionV1` `19.45 ms`. Per-step numbers, toggles and the corrected hardware spec (`unused9 = 0x10`, not `0x1e`, which hangs): guide §9.2.
-- [ ] **Follow-ups from Gate 3b**:
+* **Plan from here (2026-12-16)**: do in Mesa what the vendor's offline compiler does. The vendor's on-board `.so` files only replay a `.nb` whose tiling, SRAM use and op placement were already chosen by the compiler (static analysis, guide §9.2). Every step keeps an A/B toggle and the Gate 3b pass criteria. Gains are estimates until measured.
+
+- [ ] **Gate 3b follow-ups (small, do first)**:
+  - Separate AXI ID for kernel reads: word 27 `0x25000` on non-SP jobs, with `0x3930` = `0x0491e040` (no two-input op) or `0x04b1e040` (with ADD). Ours, `0x0493e040`, has bit 17 set, the vendor's 16-bit data setting. Estimate 0–10 %, low confidence.
+  - Tile width ≥ 128: set word 28 bit 31 (tile width bit 7), then retest the hang.
+  - Word 31 bits 13–14 are the second input's dependency field, not an SRAM flag: remove `NN_FURTHER6_SRAM` after a repeat run with ADD models shows identical output.
   - Stride 2 with kernels ≥ 9×9 gives wrong output (reshuffle path, not new): fix or decline it in `etna_ml_operation_supported()`.
-  - Keep intermediate tensors in VIP SRAM as the vendor does (32 of 69 NN jobs in `yolov5s`), and try tiles higher than 4 rows now that the image cache is on (`etna_ml_calculate_tiling_v8()`).
-- [ ] **Gate 3c — PPU `ETNA_JOB_TYPE_SH` Ops (`etnaviv_ml_sh.c`, `etnaviv_ml.c`, `tfl_device.c`, collapses `YOLOv8n` 15 → 1–2 submits & moves `InceptionV1` pools off CPU)**:
-  - Implement PPU shaders for `STRIDED_SLICE` (axis-3 channel slice copy), `RESIZE_NEAREST_NEIGHBOR` (2× FPN upsample), and `MAX_POOL_2D` (`5×5 s1` SPPF + general `k×k` for InceptionV1's 13 MaxPools); evaluate `AVERAGE_POOL_2D` `SAME` padding (`avgpool_2x2_s2`).
-- [ ] **Gate 3d–3e — Boundary PPU Transpose, Safe `NN+SP` Overlap & Zero-Copy `dma-buf` Input**:
-  - Move boundary `NHWC↔NCHW` transposes onto PPU/NN, investigate safe consecutive `NN+SP` overlap (`sp_start += 7`, `w[28] = 0x80000000`), and add Teflon `dma-buf` direct input to eliminate per-invoke CPU copy/sign-flip overhead (`G4`/`G5`/`G8`).
+- [ ] **Gate 3c — Keep the Whole Model on the NPU (`etnaviv_ml_nn.c`, `etnaviv_ml_sh.c`, `etnaviv_ml.c`, `tfl_device.c`; `YOLOv8n` 15 → 1–2 submits, the largest gain)**:
+  - `CONCATENATION` without a job: producers write straight into the final buffer. Check which YOLOv8n concats still copy.
+  - `RESIZE_NEAREST_NEIGHBOR` 2×: one NN job (2×2 conv to 4× channels + depth-to-space, word 28 bit 29), as the vendor does.
+  - `MAX_POOL_2D`: 3×3 stride 2 on the NN engine's pooling unit (vendor resnet50), `5×5 s1` (SPPF) and general `k×k` as PPU shaders; covers InceptionV1's 13 pools. Evaluate `AVERAGE_POOL_2D` `SAME` (`avgpool_2x2_s2`).
+  - `STRIDED_SLICE` channel split as an address offset, PPU copy as fallback. Own design: no vendor sample has one.
+- [ ] **Gate 3d — Transposes on the NN Engine + Zero-Copy Input**:
+  - Move boundary `NHWC↔NCHW` transposes from the CPU to NN transpose jobs (vendor: 48 jobs in ShuffleNetV2, 30 in one yolov5s build). Estimate up to ~1 ms on MobileNetV1.
+  - Teflon `dma-buf` direct input to remove the per-invoke CPU copy/sign flip (`G4`/`G5`/`G8`).
+- [ ] **Gate 3e — Compiler-Style Planning (tiles, kernels per core, SRAM)**:
+  - Kernels per core: `32 / ceil(ceil(tile_w * tile_h / stride²) / 64)`, split evenly (matches all 175 normal convs in the vendor files). Change `calc_superblocks()` and the coefficient layout together.
+  - Then larger tiles in `etna_ml_calculate_tiling_v8()`: lift the 4-row cap, widths up to 255, reshape 1×1 convs to fill 64-pixel units. Estimate 5–20 % of NPU time for both.
+  - Keep intermediate tensors in VIP SRAM (vendor: 35 of 69 yolov5s jobs). First check that GPU address `0x400000` works as a tensor address under etnaviv's MMU, then one producer + one consumer, then a planner. Estimate 10–25 % MobileNetV1, 5–10 % YOLO.
+  - Safe overlap of consecutive `NN+SP` jobs (own SP program per job, `sp_start += 7`).
 - [ ] **Head-to-Head Vendor 5.15 Capture & Upstream Prep**:
   - Capture matching Radxa 5.15 VIPLite `.nb` latency + CPU % via `tools/npu_perf_compare.py --compare`.
   - Test `linux-cubie` `deefe70613fd` (`etnaviv_gpu_hw_resume()` non-Cedrus `sync_state` fix) on live board (`CEDRUS=m` + `--repeat 3`).
