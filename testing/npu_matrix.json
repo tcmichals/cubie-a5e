@@ -32,6 +32,8 @@
   "op_probes": [
     {"name": "conv2d_3x3_s1",         "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
     {"name": "conv2d_3x3_s2",         "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "conv2d_7x7_s1",         "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "conv2d_7x7_s2",         "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
     {"name": "conv2d_1x1",            "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
     {"name": "conv2d_3x3_relu6",      "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
     {"name": "conv2d_3x3_valid",      "op": "CONV_2D",            "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
@@ -40,6 +42,7 @@
     {"name": "dwconv_3x3_int8_perchannel", "op": "DEPTHWISE_CONV_2D", "expect": {"a733": "npu", "t527": "cpu"}, "declined_by": {"t527": "mesa-26.1.7 stock (HW_V83 native per-channel validated on A733 via tcmichals/mesa-cubie)"}},
     {"name": "dwconv_3x3_s1",         "op": "DEPTHWISE_CONV_2D",  "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
     {"name": "dwconv_3x3_s2",         "op": "DEPTHWISE_CONV_2D",  "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "dwconv_5x5_s2_odd",     "op": "DEPTHWISE_CONV_2D",  "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
     {"name": "fully_connected_64x16", "op": "FULLY_CONNECTED",    "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
     {"name": "add",                   "op": "ADD",                "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
     {"name": "add_relu6",             "op": "ADD",                "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
@@ -52,6 +55,7 @@
     {"name": "concat_axis3",          "op": "CONCATENATION",      "expect": {"a733": "claimed", "t527": "unknown"}, "declined_by": null},
     {"name": "concat_axis1",          "op": "CONCATENATION",      "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: only axis 3 / -1"}},
     {"name": "pad_1",                 "op": "PAD",                "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"a733": "mesa: PAD needs a TP core (tp_core_count == 0)"}},
+    {"name": "pad_conv_s2",           "op": "PAD+CONV_2D",        "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
     {"name": "strided_slice_ch",      "op": "STRIDED_SLICE",      "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: etna_ml_operation_supported() has no STRIDED_SLICE case"}},
     {"name": "maxpool_2x2_s2",        "op": "MAX_POOL_2D",        "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: etna_ml_operation_supported() has no POOLING case"}},
     {"name": "maxpool_5x5_s1_same",   "op": "MAX_POOL_2D",        "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "mesa: no POOLING case (YOLO SPPF)"}},
@@ -79,7 +83,7 @@
       "boards": ["a733", "t527"],
       "expect": "npu",
       "min_cosine": 0.999,
-      "max_latency_ms": {"a733": 6.6},
+      "max_latency_ms": {"a733": 4.6},
       "features": ["CONV_2D", "DEPTHWISE_CONV_2D", "AVERAGE_POOL_2D", "RESHAPE", "SOFTMAX"]
     },
     {
@@ -88,7 +92,7 @@
       "boards": ["a733", "t527"],
       "expect": "npu",
       "min_cosine": 0.999,
-      "max_latency_ms": {"a733": 6.8},
+      "max_latency_ms": {"a733": 5.4},
       "features": ["CONV_2D", "DEPTHWISE_CONV_2D", "ADD", "AVERAGE_POOL_2D"]
     },
     {
@@ -117,6 +121,7 @@
       "boards": ["a733", "t527"],
       "expect": "partial",
       "min_cosine": 0.999,
+      "max_latency_ms": {"a733": 68.0},
       "features": ["CONV_2D", "LOGISTIC", "MUL", "ADD", "RESIZE_NEAREST_NEIGHBOR", "MAX_POOL_2D", "CONCATENATION", "STRIDED_SLICE"]
     }
   ],

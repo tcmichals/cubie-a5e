@@ -287,6 +287,12 @@ class FakeBoard:
 
 
 class EndToEnd(unittest.TestCase):
+    def test_gem_leak_verdict(self):
+        base = {"preflight": {"ok": True}}
+        self.assertEqual(npu_sweep.overall({**base, "gem_before": 0, "gem_after": 0}), "PASS")
+        self.assertEqual(npu_sweep.overall({**base, "gem_before": 0, "gem_after": 2}), "FAIL")
+        self.assertEqual(npu_sweep.overall({**base, "gem_before": None, "gem_after": None}), "INCOMPLETE")
+
     def test_main_with_fake_board(self):
         out = tempfile.mkdtemp(prefix="npu-sweep-test-", dir=HERE)
         try:

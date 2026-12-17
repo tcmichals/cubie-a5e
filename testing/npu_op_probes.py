@@ -401,6 +401,25 @@ def pad(p=1):
     return g.build("PAD", [x, pads], [y], "PadOptions")
 
 
+def pad_conv(p=1):
+    """PAD + CONV_2D VALID stride 2: how PyTorch exports (YOLOv8) write a padded strided conv."""
+    g = Graph()
+    x = act(g, "input", [1, 32, 32, 8])
+    pads = i32_const(g, "paddings", [0, 0, p, p, p, p, 0, 0], [4, 2])
+    hw = 32 + 2 * p
+    m = act(g, "padded", [1, hw, hw, 8])
+    w = g.tensor("weights", [16, 3, 3, 8], UINT8, 0.02, 128, lcg_bytes(16 * 9 * 8, 7, 120, 136))
+    bias = g.tensor("bias", [16], INT32, IN_SCALE * 0.02, 0, struct.pack("<16i", *range(-8, 8)))
+    out_hw = (hw - 3) // 2 + 1
+    y = act(g, "output", [1, out_hw, out_hw, 16], scale=0.1, zp=128)
+    return g.build_ops([
+        dict(op="PAD", inputs=[x, pads], outputs=[m], opt="PadOptions", fields=[], vectors=()),
+        dict(op="CONV_2D", inputs=[m, w, bias], outputs=[y], opt="Conv2DOptions",
+             fields=[(0, "B", VALID), (1, "i", 2), (2, "i", 2), (3, "B", ACT_NONE), (4, "i", 1), (5, "i", 1)],
+             vectors=()),
+    ], [y])
+
+
 def strided_slice():
     g = Graph()
     x = act(g, "input", [1, 16, 16, 8])
@@ -529,6 +548,8 @@ def conv_then_transpose(perm):
 PROBES = {
     "conv2d_3x3_s1":          ("CONV_2D", lambda: conv()),
     "conv2d_3x3_s2":          ("CONV_2D", lambda: conv(stride=2)),
+    "conv2d_7x7_s1":          ("CONV_2D", lambda: conv(kh=7, kw=7, hw=20)),
+    "conv2d_7x7_s2":          ("CONV_2D", lambda: conv(kh=7, kw=7, hw=64, cin=3, stride=2)),
     "conv2d_1x1":             ("CONV_2D", lambda: conv(kh=1, kw=1)),
     "conv2d_3x3_relu6":       ("CONV_2D", lambda: conv(act_fn=ACT_RELU6)),
     "conv2d_3x3_valid":       ("CONV_2D", lambda: conv(padding=VALID)),
@@ -537,6 +558,7 @@ PROBES = {
     "dwconv_3x3_int8_perchannel": ("DEPTHWISE_CONV_2D", lambda: conv(dtype=INT8, depthwise=True, per_channel=True)),
     "dwconv_3x3_s1":          ("DEPTHWISE_CONV_2D", lambda: conv(depthwise=True)),
     "dwconv_3x3_s2":          ("DEPTHWISE_CONV_2D", lambda: conv(depthwise=True, stride=2)),
+    "dwconv_5x5_s2_odd":      ("DEPTHWISE_CONV_2D", lambda: conv(kh=5, kw=5, hw=17, depthwise=True, stride=2)),
     "fully_connected_64x16":  ("FULLY_CONNECTED", lambda: fully_connected()),
     "add":                    ("ADD", lambda: binary("ADD")),
     "add_relu":               ("ADD", lambda: binary("ADD", ACT_RELU)),
@@ -549,6 +571,7 @@ PROBES = {
     "concat_axis3":           ("CONCATENATION", lambda: concat(3)),
     "concat_axis1":           ("CONCATENATION", lambda: concat(1)),
     "pad_1":                  ("PAD", lambda: pad(1)),
+    "pad_conv_s2":            ("PAD+CONV_2D", lambda: pad_conv()),
     "strided_slice_ch":       ("STRIDED_SLICE", lambda: strided_slice()),
     "maxpool_2x2_s2":         ("MAX_POOL_2D", lambda: pool("MAX_POOL_2D", 2, 2)),
     "maxpool_5x5_s1_same":    ("MAX_POOL_2D", lambda: pool("MAX_POOL_2D", 5, 1, SAME)),

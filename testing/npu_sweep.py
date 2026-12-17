@@ -812,11 +812,12 @@ class Bench:
         return {"cycles": cycles, "verdict": "PASS" if not fails else "FAIL", "details": fails}
 
     def gem_count(self):
-        rc, out, _ = self.t.run("cat /sys/kernel/debug/dri/*/gem 2>/dev/null | wc -l")
-        try:
-            return int(out.strip()) if rc == 0 and out.strip() else None
-        except ValueError:
-            return None
+        """Live etnaviv GEM objects, or None when debugfs cannot be read (never 0 in that case)."""
+        _, out, _ = self.t.run("grep -q ' /sys/kernel/debug debugfs' /proc/mounts || "
+                               "mount -t debugfs none /sys/kernel/debug 2>/dev/null; "
+                               "cat /sys/kernel/debug/dri/*/gem 2>/dev/null")
+        totals = re.findall(r"Total (\d+) objects", out)
+        return max(map(int, totals)) if totals else None  # the same device appears under several names
 
 
 # ---------------------------------------------------------------------------
@@ -844,7 +845,14 @@ def incomplete_reasons(report):
             reasons.append(f"switch {'/'.join(s['pair'])}: not run ({s.get('details', '')})")
     if (report.get("reload") or {}).get("verdict") == "SKIP":
         reasons.append("reload: not run (" + "; ".join(report["reload"].get("details", [])) + ")")
+    if "gem_before" in report and None in (report["gem_before"], report.get("gem_after")):
+        reasons.append("leak: GEM object count not readable (debugfs)")
     return reasons
+
+
+def gem_leaked(report):
+    before, after = report.get("gem_before"), report.get("gem_after")
+    return before is not None and after is not None and after > before
 
 
 def overall(report):
@@ -857,6 +865,7 @@ def overall(report):
     failed |= (report.get("reload") or {}).get("verdict") == "FAIL"
     failed |= bool(report.get("kernel_errors"))
     failed |= bool(report.get("regressions"))
+    failed |= gem_leaked(report)
     if failed:
         return "FAIL"
     return "INCOMPLETE" if incomplete_reasons(report) else "PASS"

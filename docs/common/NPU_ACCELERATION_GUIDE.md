@@ -161,7 +161,7 @@ Placement: **NPU** = Teflon claims it and the NPU raises IRQs; **CLAIMED** = cla
 | `MUL` | `mul` | **no case** | — | CPU | CPU | YOLOv8/v11 SiLU, attention | Frontend case + NN elementwise or PPU |
 | `CONCATENATION` axis 3 | `concat_axis3` | yes | yes (axis 3 / −1 only) | CLAIMED (no IRQ), exact | ? | Inception, YOLO neck | NN (output offsets) |
 | `CONCATENATION` other axis | `concat_axis1` | yes | no | CPU | CPU | some detectors | layout change + NN |
-| `PAD` | `pad_1` | yes (zero pad, no batch pad) | needs a TP core | CPU | ? | MobileNetV2 stride 2 | A733: PPU or fold into the next conv's padding |
+| `PAD` | `pad_1`, `pad_conv_s2` | yes (zero pad, no batch pad) | folded into the next `CONV_2D`/`DEPTHWISE_CONV_2D` (VALID, ≤ 3 pixels, only user); alone it needs a TP core | before a conv: **NPU**, bit-exact; alone: CPU | ? | YOLOv8n (7×), PyTorch exports | done (A733) |
 | `STRIDED_SLICE` | `strided_slice_ch` | yes | **no case** | CPU | CPU | YOLO split | TP (T527), PPU or NN slice (A733) |
 | `MAX_POOL_2D` | `maxpool_2x2_s2`, `maxpool_5x5_s1_same` | yes | **no case** | CPU | CPU | Inception, YOLO `SPPF` (5×5 s1) | NN pooling (vendor NN engine has it) / TP |
 | `AVERAGE_POOL_2D` | `avgpool_2x2_s2` | yes | v8 depthwise conv when valid-padded | VALID-padded (MobileNetV1/V2, InceptionV1) **NPU**; SAME-padded probe **CPU** | ? | MobileNet GAP | Gate 3c (`SAME` pad / PPU pool) |
@@ -416,15 +416,15 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | **Kernel maintenance** | Breaks across kernel upgrades (removed Kbuild/IRQ APIs) | Follows mainline Linux | Follows mainline Linux |
 | **Zero-copy camera** | Proprietary `AW_VIP` / vendor ION | Standard V4L2/CMA `dma-buf` PRIME | `dma-buf` PRIME |
 
-### 9.1 Head-to-Head Inference Latency Table (Pinned CPU 7 on Cubie A7Z `0x9202`, Gate 3a, 2026-12-15)
+### 9.1 Head-to-Head Inference Latency Table (Pinned CPU 7 on Cubie A7Z `0x9202`, Gate 3b, 2026-12-16)
 
-| Model (Quantized INT8/UINT8) | Mainline Mesa Teflon (`A733`, Gate 3a) | Allwinner VIPLite `.nb` (`A733`, Radxa Zoo) | NXP i.MX8MP Mesa Teflon (`VIP8000`, Freescale) | Primary Gap vs. Allwinner `A733` |
+| Model (Quantized INT8/UINT8) | Mainline Mesa Teflon (`A733`, Gate 3b) | Allwinner VIPLite `.nb` (`A733`, Radxa Zoo) | NXP i.MX8MP Mesa Teflon (`VIP8000`, Freescale) | Primary Gap vs. Allwinner `A733` |
 | :--- | ---: | ---: | ---: | :--- |
-| **MobileNetV1 (224×224)** | **5.25 ms** (`Cosine 0.999958`) | **1.80 ms** | ~7.90 ms (`1.5×` slower) | 512 KB VIP SRAM `NO_CACHE`, CPU NEON transpose, per-invoke sign flip (`~3.4 ms` fixed overhead) |
-| **MobileNetV2 (224×224)** | **5.33 ms** (`Cosine 0.999863`) | **2.00 ms** | — | Same (`0` ops on CPU) |
-| **SSD-MobileNetV1 (300×300)** | **13.43 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | VIP SRAM `FULL_CACHE` + NN/PPU transpose |
-| **InceptionV1 (224×224)** | **20.54 ms** (`Cosine 0.999578`) | — | — | `13× MAX_POOL_2D` still on CPU (Gate 3c) |
-| **YOLOv8n (640×640 INT8)** | **95.24 ms** (`Cosine 0.999518`, down from `162.2 ms`) | **12.60 ms** | ~33 ms (`YOLOX` reference) | 21 subgraph splits (`PAD×7`, `STRIDED_SLICE×20`, `RESIZE×2`, `MAX_POOL×3`), CPU reshuffle, `NO_CACHE` |
+| **MobileNetV1 (224×224)** | **3.94 ms** (`Cosine 0.999958`) | 1.80 ms | ~7.90 ms | Fixed CPU work per invoke: input copy, sign flip, NHWC↔NCHW transpose (Gate 3d–3e) |
+| **MobileNetV2 (224×224)** | **4.71 ms** (`Cosine 0.999863`) | 2.00 ms | — | Same (`0` ops on the CPU) |
+| **SSD-MobileNetV1 (300×300)** | **11.59 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | 6 `CONV_2D` declined, boundary transposes |
+| **InceptionV1 (224×224)** | **19.45 ms** (`Cosine 0.999584`) | — | — | `13× MAX_POOL_2D` on the CPU (Gate 3c) |
+| **YOLOv8n (640×640 INT8)** | **59.39 ms** (`Cosine 0.999518`) | 12.60 ms | ~33 ms (`YOLOX` reference) | 15 NPU subgraphs, split by `STRIDED_SLICE×20`, `RESIZE×2`, `MAX_POOL×3` on the CPU (Gate 3c) |
 
 *(Vendor A733 zoo times from `docs.radxa.com` for NPU-only frames: MobileNetV1 1.8 ms, MobileNetV2 2.0 ms, ResNet50 7.3 ms, YOLOv8n 640 12.6 ms, YOLOv5s 640 20.1 ms + 32 ms CPU post-process. Matching Radxa Linux 5.15 VIPLite CPU % via `npu_perf_compare.py --compare` remains on the roadmap. i.MX8MP Mesa Teflon numbers are from public upstream Mesa/Linumiz/Phoronix benchmarks.)*
 
@@ -434,13 +434,31 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | :--- | :--- | :--- | :--- |
 | **Gate 1 + Pool** | **DONE** (2026-12-13) | Native `HW_V83` per-channel INT8 (`per_channel_post_mul=1`, v4 cache), `AVERAGE_POOL_2D`, NEON staging | `YOLOv8n` moves off CPU (`162.2 ms`), `MobileNetV1`/`V2` `5.1–5.3 ms` |
 | **Gate 3a** | **DONE** (2026-12-15) | `NN+SP` 256-entry `FP21` LUT fused `CONV+SiLU` (57×), PPU `ETNA_JOB_TYPE_SH` (`LUT`/`COPY`), `ADD+CONCAT` isolation | `YOLOv8n`: `162.2 ms → 95.24 ms` (`Cosine 0.999518`, 0 hangs); `probe_logistic`/`probe_silu` `0.12 ms` (`cos 1.0`) |
-| **Gate 3b** | **Next** | V8 VIP SRAM `FULL_CACHE` (`[0x18000..0x80000)`), native `HW_V83` stride-2 (`w[20]` b30 = `0x40000000`, `unused9=0x1e`), and `PAD + CONV_2D` folding | Drops 7 `PAD` splits + CPU stride-2 reshuffles and targets the ~3.4 ms MobileNet DRAM/cache gap |
-| **Gate 3c** | Planned | PPU `SH` kernels for `STRIDED_SLICE`, `RESIZE_NEAREST_NEIGHBOR` 2×, and `MAX_POOL_2D` (`5×5 s1` + general `k×k`) | Collapses `YOLOv8n` from **21 subgraphs → 1–2 NPU submits** and offloads `InceptionV1`'s 13 MaxPools |
+| **Gate 3b** | **DONE** (2026-12-16) | VIP SRAM `FULL_CACHE` (`f717c65`), native stride 2 (`4605643`), `PAD`+`CONV` fold (`1846648`) | `YOLOv8n` `95.2 → 59.4 ms` (21 → 15 subgraphs), `MobileNetV1` `5.22 → 3.94 ms`, `SSD` `13.4 → 11.6 ms`; per-step table below |
+| **Gate 3c** | **Next** | PPU `SH` kernels for `STRIDED_SLICE`, `RESIZE_NEAREST_NEIGHBOR` 2×, and `MAX_POOL_2D` (`5×5 s1` + general `k×k`) | Collapses `YOLOv8n` from **15 subgraphs → 1–2 NPU submits** and offloads `InceptionV1`'s 13 MaxPools |
 | **Gate 3d–3e** | Planned | PPU/NN boundary transpose, safe `NN+SP` overlap (`sp_start += 7`, `w[28]`), zero-copy `dma-buf` Teflon input | Cuts fixed per-invoke CPU copy/sign-flip overhead (`→ ~1.8–2.5 ms` MobileNet, `→ ~12–18 ms` YOLOv8n) |
 
-#### Verified `HW_V83` Hardware Spec (`yolov5s_rt_uint8_a733.nb`, 2026-12-16)
-- **VIP SRAM `FULL_CACHE` window**: `0x18000..0x80000` (`416 KB`; `[0x00000..0x18000)` reserved by `HW_V83`). `image_cache` occupies `[0x18000..img_end]` (`0x200`-aligned) with `image_caching_mode = 1`; `kernel_cache` occupies `[img_end..kern_end]` (`0x200`-aligned) with `kernel_caching_mode = 1`, `kpat = (0, 0, 0)`. Falls back to `NO_CACHE` if sizes exceed `0x80000`. Notice that E902 runs separately in System SRAM A2 (`0x00040000`), so it never shares the NPU's 512 KB VIP SRAM on A733.
-- **Native `HW_V83` stride-2 (`CONV_2D`)**: `w[20]` bit 30 = `1` (`unused9 = 0x1e` vs. stride-1 `0x0e`), `pooling = ETNA_NN_POOLING_NON (0)`, `pooling_xy_size = 1`, `out_image_x_size = out_w * 2`, `out_image_y_size = out_h * 2`, `out_image_x_stride = out_w`, `out_image_y_stride = out_w * out_h` (high bits in `further1`), even `tile_x`/`tile_y`, signed 4-bit `in_image_x/y_offset` (`-pad_left`/`-pad_top`, `unused7_2/3 = 1` when negative), and un-reshuffled original weights (`needs_reshuffle()`/`strided_to_normal()` skipped).
+#### Gate 3b per step (A7Z `0x9202`, pinned CPU 7, 2026-12-16)
+
+Mean of 30 invokes (YOLOv8n 10) per cell, ms. Every invoke was compared with the CPU; outputs were identical on every invoke, with no etnaviv errors in the final code.
+
+| Step (A/B toggle) | MobileNetV1 | MobileNetV2 | SSD | InceptionV1 | YOLOv8n |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Gate 3a | 5.22 | 5.28 | 13.37 | 20.39 | 95.36 |
+| + kernel cache only (`ETNA_ML_V8_CACHE=kern`) | 4.58 | 4.87 | 12.56 | 18.97 | 92.04 |
+| + image and kernel cache (default `both`) | 3.88 | 4.67 | 11.64 | 18.64 | 90.81 |
+| + native stride 2 (`ETNA_ML_NO_NATIVE_S2=1` disables) | 3.92 | 4.69 | 11.51 | 19.28 | 88.15 |
+| + `PAD` fold (`TEFLON_NO_PAD_FOLD=1` disables) | 3.94 | 4.69 | 11.56 | 19.28 | **59.19** |
+
+InceptionV1 loses 0.6 ms with native stride 2 because the reshuffle computed its 7×7 first layer wrongly (single 7×7 SAME conv at 224 px: cosine −0.016, native: bit-exact). The model's final cosine (0.99958) had hidden it.
+
+Wrong results fixed on the way (single-op probes, now in the bench as `conv2d_7x7_s1`, `conv2d_7x7_s2`, `dwconv_5x5_s2_odd`, `pad_conv_s2`): stride-2 SAME convolutions with 4×4, 6×6, 7×7 and 8×8 kernels; 7×7 stride 1; depthwise 7×7 and odd-sized 5×5 stride 2. Still wrong: stride 2 with kernels of 9×9 and larger (not native, the reshuffle is wrong).
+
+#### Verified `HW_V83` Hardware Spec (`yolov5s_rt_uint8_a733.nb` decode + A733 silicon, 2026-12-16)
+- **VIP SRAM `FULL_CACHE`**: window `0x18000..0x80000`; `image_cache` first, `kernel_cache` right after it, mode 1, `kpat = (0, 0, 0)`, otherwise `NO_CACHE` with `0x0..0x0`. The vendor's kernel cache is `align(stream + 0xc0, 0x100)`, at least `0xa00`, without the SP LUT tail (`0x1040` bytes); Mesa uses the same with `0x200` alignment. Its image cache can be smaller than Mesa's bound. The vendor sets `further6` bits 13–14 on cached convs; results were the same without them, so their meaning is not confirmed. E902 runs in System SRAM A2 (`0x00040000`) and never shares the NPU's SRAM.
+- **Native stride 2 (`CONV_2D`)**: `unused9 = 0x10` (word 20 bit 30 only). **Not `0x1e`**: the vendor also sets `0xe`, on stride-1 convs too, but with Mesa's descriptor that hangs the NPU on every job. `pooling = NON`, `pooling_xy_size = 1`, `out_image_x/y_size = out × 2`, strides of the real output, even tile sizes, original weights. Kernels 2×2 to 8×8 (input buffer depth 9). A tile 128 wide hangs; 6 rows with a 7×7 kernel give wrong, changing output.
+- **Start offset**: 5-bit two's complement `−padding` (3 bits + `in_image_x/y_offset_bit_3` + sign in `unused7_2`/`unused7_3`), for stride 1, first-pixel and native stride 2.
+- **What the vendor still does that Mesa does not** (same decode, 69 NN jobs): 32 jobs read or write an intermediate tensor directly in VIP SRAM instead of DRAM; tiles up to 40 rows high (Mesa caps them at 4); 2 jobs use partial kernel caching; concat costs no job (producers write into the final buffer).
 
 ---
 
@@ -459,7 +477,7 @@ Speed reference: vendor A733 MobileNetV1 uint8 **1.8 ms** (Radxa model zoo page)
 | G3 | TP-class ops with TP = 0 | src: `etnaviv_ml.c:945-962` + `0002`/`0004`: flush, wait, CPU NEON per op | Speed: one submit/wait round trip per op, at least two layout changes per invoke | NN transpose instead of CPU (Mesa) | M |
 | G4 | Per-invoke CPU overhead | src: `tfl_device.c:619,665` create/destroy a pipe context every invoke; `etnaviv_ml.c:903-915` per-byte sign loop for int8 | Speed: fixed cost per frame | cache the context per delegate; fold the sign flip into the zero point (Teflon/Mesa) | S–M |
 | G5 | Compiled-graph cache | src: `tfl_device.c:526,556` compiles at every interpreter creation; vendor NBG loads in ~4 ms | start-up and model-switch time | cache keyed by model hash (Mesa/Teflon) | M |
-| G6 | VIP SRAM planning / coefficient preload | inf: vendor `vpmdPRELOAD_COEFF 2` and 4.36 MB/frame DRAM read | speed/bandwidth | measure DRAM bandwidth first (MC counters) | L |
+| G6 | VIP SRAM planning / coefficient preload | image/kernel caches **DONE 2026-12-16** (Gate 3b); tensors in SRAM open (vendor: 32 of 69 jobs); inf: vendor `vpmdPRELOAD_COEFF 2` and 4.36 MB/frame DRAM read | speed/bandwidth | measure DRAM bandwidth first (MC counters) | L |
 | G7 | PPU kernels for resize/upsample/float | vendor list §3; PPU proven by `npu-ppu-test` | speed for YOLO necks | Mesa PPU shader path | L |
 | G8 | Zero-copy input into Teflon | src: TFLite tensors are CPU memory; kernel PRIME works | camera → NPU copy | Teflon custom option for a dma-buf input | M |
 | G9 | SiLU = LOGISTIC + MUL (57× per Ultralytics YOLO) | **DONE 2026-12-15** (`tcmichals/mesa-cubie` Gate 3a): Pass 1 `LOGISTIC+MUL` -> `LUT`, Pass 2 `CONV+LUT` -> native `HW_V83` `NN+SP` (`256-entry FP21` LUT), plus PPU `ETNA_JOB_TYPE_SH` for standalone `LUT`/`COPY` | **Done**: subgraphs `51 → 21`, `YOLOv8n` `162.2 ms → 95.24 ms` (`cos 0.999518`), `silu`/`logistic` `0.12 ms` (`cos 1.0`) | Fixed in Mesa | **DONE** |
@@ -565,7 +583,7 @@ Stages (`--stages`, default all except `reload`):
 3. **models**: each real model in its own process: `min_cosine` on the first and the worst invoke, identical outputs on every invoke, NPU IRQs (no silent CPU fallback), per-board latency limit, and which ops Teflon left on the CPU (from the same verbose table). A model with `"compare_inputs_of": "<op>"` in the matrix is compared on the tensors that feed that op: the bench makes the derived model on the host (`tflite_outputs.inputs_of()`, saved as `raw/derived/<model>.inputs_of.tflite`), pushes it and runs it as `<model>.inputs_of`; the real model still runs for latency, offload and determinism, and its own cosine is ignored. SSD MobileNetV1 uses this with `TFLite_Detection_PostProcess`: the sorted NMS output reorders on tied scores, so its element-wise cosine was 0.075 while the box/class tensors matched at 0.999997.
 4. **switch**: model pairs from the matrix loaded A→B→A… in **one** process. Every load must pass and give the same output bytes each time (`output_digest`), and every invoke of a load must be identical.
 5. **reload** (`--reload N`): `rmmod`/`modprobe etnaviv`, re-check the revision (catches `GC0, revision: 0`) and run the conv probe. Skipped when etnaviv is built in.
-6. **leak**: DRM GEM object count before and after.
+6. **leak**: live etnaviv GEM objects before and after, from debugfs (mounted by the bench if needed). More after than before fails the run; an unreadable count makes it INCOMPLETE. Until 2026-12-16 a board without debugfs mounted was reported as "before 0, after 0", so those reports did not check for leaks.
 
 After every probe, model and stage the new kernel log lines are checked for etnaviv/NPU errors (MMU fault, hang, recover, timeout, oops). Any such line fails the run.
 
