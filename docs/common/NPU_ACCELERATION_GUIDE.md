@@ -178,7 +178,7 @@ Placement: **NPU** = Teflon claims it and the NPU raises IRQs; **CLAIMED** = cla
 
 | TFLite op | Probe | (1) Teflon | (2) etnaviv gate | A733 `0x9202` | T527 `0x9003` | Models that need it | Unit that should run it / next step |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `CONV_2D` (incl. fused ReLU/ReLU6, per-channel INT8, fused SiLU LUT, 1×1, stride 2, int8) | `conv2d_*` | yes | yes (per-tensor & native `HW_V83` per-channel; no dilation) | **NPU**, exact (`cos 0.999986–1.0`; `yolov8n_int8` 57× SiLUs on `NN+SP`) | ? | all CNNs, YOLOv8n | done (A733) |
+| `CONV_2D` (incl. fused ReLU/ReLU6, per-channel INT8, fused SiLU LUT, 1×1, stride 2, int8) | `conv2d_*` | yes | yes (per-tensor & native `HW_V83` per-channel; no dilation) | **NPU**, exact (`cos 0.999986–1.0`; fused `CONV+SiLU` wrong, see §9.2) | ? | all CNNs, YOLOv8n | done (A733) |
 | `DEPTHWISE_CONV_2D` | `dwconv_*` | yes | yes (incl. native `HW_V83` per-channel) | **NPU** (`cos 0.99913–1.0`, max diff 1) | ? | MobileNet, YOLO-lite | done (A733) |
 | `FULLY_CONNECTED` | `fully_connected_64x16` | yes (u8/i8) | input channels < 1280 | **NPU**, bit-exact | ? | classifier heads | NN |
 | `ADD` / `SUB` (incl. fused ReLU/ReLU6, residual) | `add`, `add_relu`, `add_relu6`, `sub`, `residual_conv_add`, `add_alias` | yes (activation checked since `0005`) | v8: conv lowering (`0005`); v7 with ext cmd: declined; `x + x` declined | **NPU**, bit-exact, since `0005` (CPU with `0001`–`0004`); `x + x` CPU | ? | MobileNetV2, ResNet, YOLOv8 `C2f`, MobileCLIP | done (A733) |
@@ -448,7 +448,7 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | **MobileNetV2 (224×224)** | **4.71 ms** (`Cosine 0.999863`) | 2.00 ms | — | Same (`0` ops on the CPU) |
 | **SSD-MobileNetV1 (300×300)** | **11.59 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | 6 `CONV_2D` declined, boundary transposes |
 | **InceptionV1 (224×224)** | **19.29 ms** (`Cosine 0.999999`) | — | — | `13× MAX_POOL_2D` on the CPU (Gate 3c) |
-| **YOLOv8n (640×640 INT8)** | **59.39 ms** (`Cosine 0.999518`) | 12.60 ms | ~33 ms (`YOLOX` reference) | 15 NPU subgraphs, split by `STRIDED_SLICE×20`, `RESIZE×2`, `MAX_POOL×3` on the CPU (Gate 3c) |
+| **YOLOv8n (640×640 INT8)** | **142.7 ms** with `ETNA_ML_NO_SP_LUT=1`; the earlier 59.39 ms is **withdrawn** (wrong output) | 12.60 ms | ~33 ms (`YOLOX` reference) | Per-channel `CONV+SiLU` fusion not working yet; graph split by `STRIDED_SLICE×20`, `RESIZE×2`, `MAX_POOL×3` on the CPU (Gate 3c) |
 
 *(Vendor A733 zoo times from `docs.radxa.com` for NPU-only frames: MobileNetV1 1.8 ms, MobileNetV2 2.0 ms, ResNet50 7.3 ms, YOLOv8n 640 12.6 ms, YOLOv5s 640 20.1 ms + 32 ms CPU post-process. Matching Radxa Linux 5.15 VIPLite CPU % via `npu_perf_compare.py --compare` remains on the roadmap. i.MX8MP Mesa Teflon numbers are from public upstream Mesa/Linumiz/Phoronix benchmarks.)*
 
@@ -457,17 +457,21 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | Gate | Status | Change in `tcmichals/mesa-cubie` | Measured / Target Impact |
 | :--- | :--- | :--- | :--- |
 | **Gate 1 + Pool** | **DONE** (2026-12-13) | Native `HW_V83` per-channel INT8 (`per_channel_post_mul=1`, v4 cache), `AVERAGE_POOL_2D`, NEON staging | `YOLOv8n` moves off CPU (`162.2 ms`), `MobileNetV1`/`V2` `5.1–5.3 ms` |
-| **Gate 3a** | **DONE** (2026-12-15) | `NN+SP` 256-entry `FP21` LUT fused `CONV+SiLU` (57×), PPU `ETNA_JOB_TYPE_SH` (`LUT`/`COPY`), `ADD+CONCAT` isolation | `YOLOv8n`: `162.2 ms → 95.24 ms` (`Cosine 0.999518`, 0 hangs); `probe_logistic`/`probe_silu` `0.12 ms` (`cos 1.0`) |
-| **Gate 3b** | **DONE** (2026-12-16) | VIP SRAM `FULL_CACHE` (`f717c65`), native stride 2 (`4605643`), `PAD`+`CONV` fold (`1846648`) | `YOLOv8n` `95.2 → 59.4 ms` (21 → 15 subgraphs), `MobileNetV1` `5.22 → 3.94 ms`, `SSD` `13.4 → 11.6 ms`; per-step table below |
+| **Gate 3a** | **Reopened** (2026-12-16) | `NN+SP` 256-entry `FP21` LUT fused `CONV+SiLU` (57×), PPU `ETNA_JOB_TYPE_SH` (`LUT`/`COPY`), `ADD+CONCAT` isolation | `YOLOv8n` time withdrawn (fused LUT did not run, see below); `probe_logistic`/`probe_silu` `0.12 ms` (`cos 1.0`) |
+| **Gate 3b** | **DONE** (2026-12-16) | VIP SRAM `FULL_CACHE` (`f717c65`), native stride 2 (`4605643`), `PAD`+`CONV` fold (`1846648`) | `YOLOv8n` time withdrawn, `MobileNetV1` `5.22 → 3.94 ms`, `SSD` `13.4 → 11.6 ms`; per-step table below |
 | **Gate 3c** | **Next** | Whole model on the NPU: Concat by placement, `RESIZE_NEAREST_NEIGHBOR` 2× as an NN job, `MAX_POOL_2D` on NN pooling/PPU, `STRIDED_SLICE` as an address offset | Collapses `YOLOv8n` from **15 subgraphs → 1–2 NPU submits** and offloads `InceptionV1`'s 13 MaxPools |
 | **Gate 3d** | Planned | Boundary transposes as NN jobs, zero-copy `dma-buf` Teflon input | Cuts the fixed per-invoke CPU copy/sign-flip/transpose time |
 | **Gate 3e** | Planned | Kernels per core, larger tiles, tensors in VIP SRAM, safe `NN+SP` overlap | Target with 3c–3d: `~1.8–2.5 ms` MobileNet, `~12–18 ms` YOLOv8n |
+
+#### Correction 2026-12-16: the fused `CONV+LUT` did not run
+
+Word 20 bits 27-29 of the descriptor select the ALU function. The vendor's NN+SP jobs use 7 (`unused9 = 0xe`, `0x1e` with stride 2); Mesa left 0, so the LUT was never applied and the output was the plain convolution, clamped. Every fused `CONV+LOGISTIC` was wrong and every fused SiLU approximate. In YOLOv8n the boxes had cosine 0.987 and all class scores were 0, while the cosine over the whole output read 0.999518. All YOLOv8n times with fusion (Gates 3a and 3b, including the table below) are for wrong output and are withdrawn. Without fusion (`ETNA_ML_NO_SP_LUT=1`) the model takes 142.7 ms, box cosine 0.99974, score cosine 0.957. With `0xe`, per-tensor weights are right (within 1 step) and per-channel weights are still wrong. Status in TODO.md.
 
 #### Gate 3b per step (A7Z `0x9202`, pinned CPU 7, 2026-12-16)
 
 Mean of 30 invokes (YOLOv8n 10) per cell, ms. Every invoke was compared with the CPU; outputs were identical on every invoke, with no etnaviv errors in the final code.
 
-| Step (A/B toggle) | MobileNetV1 | MobileNetV2 | SSD | InceptionV1 | YOLOv8n |
+| Step (A/B toggle) | MobileNetV1 | MobileNetV2 | SSD | InceptionV1 | YOLOv8n (wrong output) |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | Gate 3a | 5.22 | 5.28 | 13.37 | 20.39 | 95.36 |
 | + kernel cache only (`ETNA_ML_V8_CACHE=kern`) | 4.58 | 4.87 | 12.56 | 18.97 | 92.04 |
@@ -533,7 +537,7 @@ Speed reference: vendor A733 MobileNetV1 uint8 **1.8 ms** (Radxa model zoo page)
 | G6 | VIP SRAM planning / coefficient preload | image/kernel caches **DONE 2026-12-16** (Gate 3b); tensors in SRAM open (vendor: 32 of 69 jobs); inf: vendor `vpmdPRELOAD_COEFF 2` and 4.36 MB/frame DRAM read | speed/bandwidth | measure DRAM bandwidth first (MC counters) | L |
 | G7 | PPU kernels for resize/upsample/float | vendor list §3; PPU proven by `npu-ppu-test` | speed for YOLO necks | Mesa PPU shader path | L |
 | G8 | Zero-copy input into Teflon | src: TFLite tensors are CPU memory; kernel PRIME works | camera → NPU copy | Teflon custom option for a dma-buf input | M |
-| G9 | SiLU = LOGISTIC + MUL (57× per Ultralytics YOLO) | **DONE 2026-12-15** (`tcmichals/mesa-cubie` Gate 3a): Pass 1 `LOGISTIC+MUL` -> `LUT`, Pass 2 `CONV+LUT` -> native `HW_V83` `NN+SP` (`256-entry FP21` LUT), plus PPU `ETNA_JOB_TYPE_SH` for standalone `LUT`/`COPY` | **Done**: subgraphs `51 → 21`, `YOLOv8n` `162.2 ms → 95.24 ms` (`cos 0.999518`), `silu`/`logistic` `0.12 ms` (`cos 1.0`) | Fixed in Mesa | **DONE** |
+| G9 | SiLU = LOGISTIC + MUL (57× per Ultralytics YOLO) | **DONE 2026-12-15** (`tcmichals/mesa-cubie` Gate 3a): Pass 1 `LOGISTIC+MUL` -> `LUT`, Pass 2 `CONV+LUT` -> native `HW_V83` `NN+SP` (`256-entry FP21` LUT), plus PPU `ETNA_JOB_TYPE_SH` for standalone `LUT`/`COPY` | **Done**: **reopened 2026-12-16, fused form wrong (§9.2)**; standalone `silu`/`logistic` `0.12 ms` (`cos 1.0`) | Fixed in Mesa | **DONE** |
 | R1 | Hang check 500 ms | src: `etnaviv_sched.c:34-70,150`; vendor 20 s | robustness: a long NN job may be judged hung (inf) | count NN busy as progress or a longer NPU timeout (kernel) | S–M |
 | R2 | No priority / cancel | src: none in the etnaviv submit path; hwdb `NN_JOB_CANCELATION` | flight work cannot preempt background NPU work | drm_sched priorities (kernel) | M |
 | R3 | `rmmod`/`insmod` re-probe | known: `GC0, revision: 0` | robustness | vendor clock/reset order (kernel) | M |
