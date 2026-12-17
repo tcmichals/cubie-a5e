@@ -59,7 +59,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 
 - [x] **Mesa correctness audit — DONE 2026-12-16** (`b139c66` `350e718` `e7e963d`): about 260 single-op shapes against the CPU. Wrong, hanging and crashing shapes are fixed or declined (table in guide §9.2); 11 regression probes added to the bench.
 - [x] **InceptionV1 concat scales — DONE 2026-12-16** (`d4062fc`): `22.0 → 19.3 ms`, cosine `0.999999`.
-- [ ] **Vendor files in the public repo**: decide on `cubie_a7a/tools/scp.bin`, `cubie_a7z/tools/scp.bin` (redistribution terms unknown), `docs/extracted_vendor/` and the vendor descriptor dumps in `logs/a733-vendor-nb-decode-20261208/`. Read the ACUITY licence before using the tool.
+- [ ] **Vendor files in the public repo**: `scp.bin` and `dragonsecboot` removed 2026-12-16 (unused; still in the git history). Decide on `docs/extracted_vendor/` and the vendor descriptor dumps in `logs/a733-vendor-nb-decode-20261208/`. Read the ACUITY licence before using the tool.
 - [ ] **Remaining Mesa fixes (before new features)**:
   - Same audit for op sequences (shared inputs, several outputs, conv → concat → conv) and for INT8 per-channel shapes; run the audit on the T527.
   - Put back on the NPU the declined shapes real models use: non-square kernels (InceptionV3), broadcast ADD.

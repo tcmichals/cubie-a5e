@@ -21,7 +21,7 @@ This document is the authoritative hardware, bootloader, firmware provenance, an
 | **Mainline U-Boot** | **U-Boot 2026.01 (`allwinner/A733/boot-2026.01`)** | Maintained by Yixun Lan (dlan17); `radxa-cubie-a7a_defconfig` |
 | **TF-A (BL31)** | **ARM Trusted Firmware (`plat/allwinner/sun60i_a733`)** | Secure EL3 monitor; sets `ICC_SRE_EL3 = 0x7`, `ICC_SRE_EL2 = 0x7`, PSCI 1.1 |
 | **Vendor DRAM Blob** | **`boot0_sdcard_sun60iw2p1_lpddr5.bin`** | Runs in internal SRAM at Sector 256 (128 KB offset) |
-| **TOC1 Pack Tool** | **`dragonsecboot`** | Packages Mainline U-Boot SPL + FIT into `boot_package.fex` |
+| **TOC1 Pack Tool** | **`dragonsecboot`** (vendor, not in this repo) | Packs a `boot_package.fex`; the image build does not use it |
 | **Ethernet Subsystem** | **Dual Gigabit Ethernet (DWMAC 5.20 / GMAC-210)** | GMAC0 (`0x04500000`) & GMAC1 (`0x04510000`) |
 | **USB Subsystem** | **Dual USB 2.0 (EHCI/OHCI) + USB 3.1 DWC3** | USB0 (`0x04101000`), USB1 (`0x04200000`), DWC3 XHCI (`0x06a00000`) |
 | **Wi-Fi / BT Transport** | **AIC8800 Wi-Fi 6 + BT 5.2 (SDIO / USB)** | SDIO on MMC2 (`0x04022000`) or USB (`0xA69C:0x8800`) |
@@ -115,10 +115,10 @@ From Chapter 4 of the **Allwinner A733 Datasheet V0.93** and vendor kernel regis
 | **Vendor DRAM `boot0`** | Binary Blob | [radxa/allwinner-device](https://github.com/radxa/allwinner-device) | `device-a733-v1.4.6` | `bin/boot0_sdcard_sun60iw2p1_lpddr5.bin` | Written directly to **Sector 256 (128 KB)**; trains LPDDR5 PHY across 4 clock tiers (400–2400 MHz) in SRAM. |
 | **TF-A (BL31)** | Source Build | [dlan17/trusted-firmware-a](https://github.com/dlan17/trusted-firmware-a) | `A733` | `PLAT=sun60i_a733` (`bl31.bin`) | Secure EL3 handler; configures GICv3 system registers (`ICC_SRE_EL3=0x7`, `ICC_SRE_EL2=0x7`) and handles PSCI 1.1. |
 | **U-Boot Mainline** | Source Build | [dlan17/u-boot](https://github.com/dlan17/u-boot) | `allwinner/A733/boot-2026.01` | `configs/radxa-cubie-a7a_defconfig` | Linked at `0x4a001000` (4KB page aligned) with `b +0x1000` (`0x14000400`) header branch. |
-| **TOC1 Tool** | Host Binary | Local board tools | `v1.4.6` | `dragonsecboot` | Packages 4KB page-aligned U-Boot + BL31 + OP-TEE + ARISC + DTB into `boot_package.fex`. |
+| **TOC1 Tool** | Vendor host binary | Not in this repo | `v1.4.6` | `dragonsecboot` | Packs U-Boot + BL31 + OP-TEE + ARISC + DTB into `boot_package.fex`. Not used: the build takes Radxa's bootloader and edits its FIT. |
 | **Linux Kernel** | Mainline + Patches | [git.kernel.org / sunxi](https://git.kernel.org/pub/scm/linux/kernel/git/sunxi/linux.git) | `sunxi-clk-for-7.3` / `7.1` | `sun60i-a733-cubie-a7a.dts` + CCU/RTC/PRCM | Pure `PREEMPT_RT` baseline with native GICv3 and SMP. |
 | **Wi-Fi Driver** | Out-of-tree Driver | Local `aic8800-upstream` | Unified v3.0 | `BR2_PACKAGE_AIC8800_DRIVER_USB=y` | High-throughput USB 2.0 (`0xA69C:0x8800`) Wi-Fi 6 interface via FE1.1S hub. |
-| **Power Co-Processor** | Vendor Firmware | In-TOC1 Package | `scp.fex` | `radxa_a733_bootloader.bin` | XuanTie E902 dedicated to AXP8191 PMIC power management and power rail sequencing. |
+| **Power Co-Processor** | Vendor Firmware | In-TOC1 Package | `scp.fex` | `radxa_a733_bootloader.bin` | The vendor's power management firmware for the XuanTie E902. Not loaded here: `patch_fit_no_scp.py` drops it from the FIT, and Linux remoteproc runs the E902. |
 
 ---
 
