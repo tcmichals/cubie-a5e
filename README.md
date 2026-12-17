@@ -142,7 +142,7 @@ Mainline `etnaviv` + [Mesa Teflon (`tcmichals/mesa-cubie`)](https://github.com/t
 4. **Gate 3d–3e (NN Transposes, `dma-buf` Input, Vendor-Style Planning)**: Boundary `NHWC↔NCHW` transposes as NN jobs, direct `dma-buf` input, then larger tiles and intermediate tensors in VIP SRAM — targeting **~1.8–2.5 ms MobileNetV1/V2** and **~12–18 ms YOLOv8n**.
 - **Automated Regression Bench**: [`testing/npu_sweep.py`](testing/npu_sweep.py) validates every invoke (cosine + determinism), model switching, leak checks, and kernel logs against [`testing/npu_matrix.json`](testing/npu_matrix.json).
 - **`etnaviv.ko` `rmmod` / `insmod` Reload (`PD_NPU`)**: Built-in load works cleanly (with `etnaviv_open` NULL guard in place); unloading `etnaviv` powers off `PD_NPU`, requiring `PD_NPU` re-init on module reload.
-- **Cubie A5E (T527) Live Teflon Run**: Mesa `cubie-npu-26.1` (`libteflon.so`) pending live A5E (`0x9003`) board sweep.
+- **Supported NPU: the Allwinner A733 only** (Cubie A7A, A7Z). The T527 (Cubie A5E) has a different NPU and is not tested with this stack; it is done if someone asks for it.
 
 ### NPU Documentation & Storyline
 - **The One NPU Guide (T527 & A733 — Hardware, Build, Op/Driver Map, Gap Plan & Test Bench)**: [docs/common/NPU_ACCELERATION_GUIDE.md](docs/common/NPU_ACCELERATION_GUIDE.md)

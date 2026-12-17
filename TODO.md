@@ -28,7 +28,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 - [ ] **Upstream Linux Kernel v4 Submission (`linux-remoteproc` / `linux-sunxi`)**:
   - All driver fixes, 60/60 KUnit, 100% line coverage, `C=2` sparse, `dtbs_check`, `checkpatch.pl --strict`, and lockdep sweeps are complete (`V3_TO_V4_RECONCILIATION_CHECKLIST.md`, `PRESEND_CHECKLIST.md`).
   - Remaining: review drafted patch changelogs (`v4-next-20261105`), add owner `Signed-off-by`, run `git format-patch -v4`, update recipients (`wens@kernel.org`, Cc Uwe Kleine-König), and `git send-email`.
-- [ ] **Live T527 NPU Sweep (`0x9003`, `tcmichals/mesa-cubie`)**:
+- [ ] **Live T527 NPU Sweep (`0x9003`, `tcmichals/mesa-cubie`)** — on hold, only if someone asks for it (owner, 2026-12-16; the NPU release is A733 only):
   - Deploy `libteflon.so` on live Cubie A5E, run `testing/npu_sweep.py --host <a5e> --stages preflight,ops,models,switch,leak`, save `testing/baselines/t527.json`, and fill the `T527` column in `docs/common/NPU_ACCELERATION_GUIDE.md` §4.1.
 - [ ] **Wi-Fi, Thermal/DVFS & Camera Backport**:
   - [ ] Re-test `aic8800-rfcv3` SDIO on live A5E board after the unified USB/SDIO refactor.
@@ -62,7 +62,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
   - [x] YOLOv8n on a photo: same four people and bus as the CPU and exact arithmetic. The score cosine of 0.957 on synthetic input was against a CPU reference that is further from exact than the NPU.
   - [ ] Do not flip unknown descriptor bits on the board: the A7Z dropped off the network during such a scan (word 20, 2026-12-16) and needed a power cycle.
 - [x] **Random graph failures — DONE 2026-12-16**: memory sharing rewritten (`29968ef`), dependency bit for concat and ADD inputs (`634ffa3`), saturation of rescaled convolutions (`066ab59`). 2788 graphs, 0 failures (was 14 of 150 flagged).
-- [ ] **Solid before new features** (owner, 2026-12-16): exact check for per-channel int8 models (done); T527 run on the A5E; then small Mesa fixes can be proposed upstream (owner decides). The kernel NPU patches need their own review before posting.
+- [ ] **Solid before new features** (owner, 2026-12-16): exact check for per-channel int8 models (done); A733 only, no T527 run (owner); then small Mesa fixes can be proposed upstream (owner decides). The kernel NPU patches need their own review before posting.
 * **Plan from here (2026-12-16)**: do in Mesa what the vendor's offline compiler does. The vendor's on-board `.so` files only replay a `.nb` whose tiling, SRAM use and op placement were already chosen by the compiler (static analysis, guide §9.2). Every step keeps an A/B toggle and the Gate 3b pass criteria. Gains are estimates until measured.
 
 - [x] **Mesa correctness audit — DONE 2026-12-16** (`b139c66` `350e718` `e7e963d`): about 260 single-op shapes against the CPU. Wrong, hanging and crashing shapes are fixed or declined (table in guide §9.2); 11 regression probes added to the bench.

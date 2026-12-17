@@ -310,6 +310,13 @@ faster than the vendor VIPLite/Acuity stack and better tested than any other A73
   `docs/common/NPU_ACCELERATION_GUIDE.md` (hardware, build, op → Teflon → Mesa → kernel map, register
   maps, gap plan §10, bench §11, audit register §12). `NPU_A733_T527_MAPPING.md` was merged into it.
 
+### The NPU release is for the A733 only (owner, 2026-12-16)
+
+The A733 (`0x9202`: 8 NN cores, no TP cores, `HW_V83`) and the T527 (`0x9003`: 6 NN, 2 TP) are
+different NPUs. The Mesa work is released and described as working on the A733. The T527 is not tested
+and not supported; it is done only if someone asks for it. This replaces "and the T527" in the rule
+above. Text for upstream says "tested on the A733".
+
 ## Camera pipeline: the same test standard as the NPU (owner, 2026-12-08)
 
 Every block of the camera/video pipeline (sensor and MIPI CSI-2, CSI DMA, ISP, encoder/compression,

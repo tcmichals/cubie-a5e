@@ -15,6 +15,8 @@ Do not start another NPU document; new findings go into this guide, TODO.md or a
 
 Labels used throughout: **measured** = taken from a board run (log linked); **source** = from reading the code, not yet confirmed on a board. The bench (§11) turns source entries into measured ones.
 
+> **Supported: the A733 only (2026-12-16).** Everything here described as working was measured on the A733 (Cubie A7Z). The T527 has a different NPU (6 NN + 2 TP cores) and is not tested with this stack; its columns are reference notes.
+>
 > **Top rule (owner, 2026-12-08): the fastest and the best-tested NPU stack.** Every NPU change (kernel, Mesa, Teflon, DT) is measured with the bench in §11 on the A733 and the T527 against the saved baseline before it is committed: no op may move back to the CPU, no cosine may drop, no latency may rise beyond the slack. Each speed-up is recorded with its numbers. The comparison points are the TFLite CPU path and the vendor VIPLite stack. See [DESIGN_DECISIONS.md](../../upstream-remoteproc/DESIGN_DECISIONS.md) and §11 below.
 
 > Visual walkthrough (article): [Freeing the 3.0 TOPS NPU on the Allwinner A733](../articles/hackster_a733_vip9000_npu_etnaviv_teflon.md).
