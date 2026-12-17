@@ -48,20 +48,24 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 - [x] **XuanTie E902 RemoteProc (SRAM A2)**: Stock vendor BL31 with `scp.fex` removed from FIT boots `e902-firmware.elf` at `0x00040000` (`ping_rpmsg` `82.5 µs` avg RTT, `20k/20k` 0 drops).
 - [x] **3.0 TOPS NPU (`VIP9000Nano-DI` `0x9202`, `tcmichals/mesa-cubie` `cubie-npu-26.1`)**:
   - `SYSCTRL 0x03000008` bit 1 claimed via `allwinner,sram = <&vip_sram 1>` + 8/8 `etnaviv-sunxi` KUnit PASS.
-  - **Gates 1, 3a and 3b verified on silicon (A7Z CPU 7)**: 6/6 `npu-smoke-test` (`Cosine 1.000000`), native `HW_V83` per-channel INT8, `AVERAGE_POOL_2D`, NEON input staging, `NN+SP` fused `CONV+LUT` (57× YOLOv8n SiLUs) + PPU `ETNA_JOB_TYPE_SH` (`probe_logistic`/`probe_silu` `0.12 ms`, `Cosine 1.000000`), VIP SRAM cache, native stride 2, `PAD` fold, `MobileNetV1` `3.94 ms`, `MobileNetV2` `4.71 ms`, `SSD-MobileNetV1` `11.59 ms`, `InceptionV1` `19.45 ms`, `YOLOv8n INT8` `59.39 ms` (`Cosine 0.999518`, down from `162.2 ms`), `0` GEM leaks, `0` hangs.
+  - **Gates 1, 3a and 3b verified on silicon (A7Z CPU 7)**: 6/6 `npu-smoke-test` (`Cosine 1.000000`), native `HW_V83` per-channel INT8, `AVERAGE_POOL_2D`, NEON input staging, `NN+SP` fused `CONV+LUT` (57× YOLOv8n SiLUs) + PPU `ETNA_JOB_TYPE_SH` (`probe_logistic`/`probe_silu` `0.12 ms`, `Cosine 1.000000`), VIP SRAM cache, native stride 2, `PAD` fold, `MobileNetV1` `3.94 ms`, `MobileNetV2` `4.71 ms`, `SSD-MobileNetV1` `11.59 ms`, `InceptionV1` `22.00 ms`, `YOLOv8n INT8` `59.39 ms` (`Cosine 0.999518`, down from `162.2 ms`), `0` GEM leaks, `0` hangs.
 
 ## 2. Priority 1 — NPU Allwinner VIPLite Parity Roadmap (`tcmichals/mesa-cubie`)
 
-* **Handoff state (2026-12-16)**: `mesa-npu` (`cubie-npu-26.1`) is clean and pushed at `1846648`; `cubie-a5e` (`main`) is synced; target `root@192.168.1.11` (`/usr/lib/libteflon.so`) has Gate 3b deployed (Gate 3a kept as `/root/libteflon.so.gate3a`). Goal: close the remaining latency and op gap vs. Allwinner VIPLite `.nb` (`MobileNetV1 1.8 ms`, `YOLOv8n 12.6 ms`) and measure head-to-head CPU % on Radxa Linux 5.15 (`npu_perf_compare.py --compare`). See [`docs/common/NPU_ACCELERATION_GUIDE.md`](docs/common/NPU_ACCELERATION_GUIDE.md) §9–§10.
+* **Handoff state (2026-12-16)**: `mesa-npu` (`cubie-npu-26.1`) is clean and pushed at `e7e963d`; `cubie-a5e` (`main`) is synced; target `root@192.168.1.11` (`/usr/lib/libteflon.so`) has Gate 3b plus the correctness fixes deployed (Gate 3a kept as `/root/libteflon.so.gate3a`). Goal: close the remaining latency and op gap vs. Allwinner VIPLite `.nb` (`MobileNetV1 1.8 ms`, `YOLOv8n 12.6 ms`) and measure head-to-head CPU % on Radxa Linux 5.15 (`npu_perf_compare.py --compare`). See [`docs/common/NPU_ACCELERATION_GUIDE.md`](docs/common/NPU_ACCELERATION_GUIDE.md) §9–§10.
 
 - [x] **Gate 3b — DONE 2026-12-16** (`f717c65` VIP SRAM cache, `4605643` native stride 2, `1846648` `PAD` fold): `YOLOv8n` `95.2 → 59.4 ms` (21 → 15 subgraphs), `MobileNetV1` `3.94 ms`, `MobileNetV2` `4.71 ms`, `SSD` `11.59 ms`, `InceptionV1` `19.45 ms`. Per-step numbers, toggles and the corrected hardware spec (`unused9 = 0x10`, not `0x1e`, which hangs): guide §9.2.
 * **Plan from here (2026-12-16)**: do in Mesa what the vendor's offline compiler does. The vendor's on-board `.so` files only replay a `.nb` whose tiling, SRAM use and op placement were already chosen by the compiler (static analysis, guide §9.2). Every step keeps an A/B toggle and the Gate 3b pass criteria. Gains are estimates until measured.
 
+- [x] **Mesa correctness audit — DONE 2026-12-16** (`b139c66` `350e718` `e7e963d`): about 260 single-op shapes against the CPU. Wrong, hanging and crashing shapes are fixed or declined (table in guide §9.2); 11 regression probes added to the bench.
+- [ ] **Remaining Mesa fixes (before new features)**:
+  - InceptionV1 is at its 22.0 ms bench limit (was 19.5 ms): concat inputs with mixed scales now run on the CPU. Let the producing conv write in the concat's output scale. Do not raise the limit.
+  - Same audit for op sequences (shared inputs, several outputs, conv → concat → conv) and for INT8 per-channel shapes; run the audit on the T527.
+  - Put back on the NPU the declined shapes real models use: non-square kernels (InceptionV3), broadcast ADD.
 - [ ] **Gate 3b follow-ups (small, do first)**:
   - Separate AXI ID for kernel reads: word 27 `0x25000` on non-SP jobs, with `0x3930` = `0x0491e040` (no two-input op) or `0x04b1e040` (with ADD). Ours, `0x0493e040`, has bit 17 set, the vendor's 16-bit data setting. Estimate 0–10 %, low confidence.
   - Tile width ≥ 128: set word 28 bit 31 (tile width bit 7), then retest the hang.
   - Word 31 bits 13–14 are the second input's dependency field, not an SRAM flag: remove `NN_FURTHER6_SRAM` after a repeat run with ADD models shows identical output.
-  - Stride 2 with kernels ≥ 9×9 gives wrong output (reshuffle path, not new): fix or decline it in `etna_ml_operation_supported()`.
 - [ ] **Gate 3c — Keep the Whole Model on the NPU (`etnaviv_ml_nn.c`, `etnaviv_ml_sh.c`, `etnaviv_ml.c`, `tfl_device.c`; `YOLOv8n` 15 → 1–2 submits, the largest gain)**:
   - `CONCATENATION` without a job: producers write straight into the final buffer. Check which YOLOv8n concats still copy.
   - `RESIZE_NEAREST_NEIGHBOR` 2×: one NN job (2×2 conv to 4× channels + depth-to-space, word 28 bit 29), as the vendor does.

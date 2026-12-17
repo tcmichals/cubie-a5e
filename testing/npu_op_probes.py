@@ -357,13 +357,13 @@ def conv(kh=3, kw=3, cin=8, cout=16, hw=16, stride=1, padding=SAME, act_fn=ACT_N
                     (4, "i", 1), (5, "i", 1)])
 
 
-def fully_connected(n_in=64, n_out=16):
+def fully_connected(n_in=64, n_out=16, act_fn=ACT_NONE, shape=None):
     g = Graph()
-    x = act(g, "input", [1, n_in])
+    x = act(g, "input", shape or [1, n_in])
     w = g.tensor("weights", [n_out, n_in], UINT8, 0.02, 128, lcg_bytes(n_in * n_out, 11, 120, 136))
     b = g.tensor("bias", [n_out], INT32, IN_SCALE * 0.02, 0, struct.pack("<%di" % n_out, *([3] * n_out)))
     y = act(g, "output", [1, n_out], scale=0.1, zp=128)
-    return g.build("FULLY_CONNECTED", [x, w, b], [y], "FullyConnectedOptions", [(0, "B", ACT_NONE)])
+    return g.build("FULLY_CONNECTED", [x, w, b], [y], "FullyConnectedOptions", [(0, "B", act_fn)])
 
 
 def binary(op, act_fn=ACT_NONE, shape=(1, 16, 16, 8)):
@@ -380,14 +380,23 @@ def binary(op, act_fn=ACT_NONE, shape=(1, 16, 16, 8)):
     return g.build(op, [a, b], [y], opt, [(0, "B", act_fn)])
 
 
-def concat(axis):
+def binary_broadcast(op):
+    """16x16x8 op 1x1x8. Mesa once read past the small input instead of broadcasting."""
+    g = Graph()
+    a = act(g, "input_a", (1, 16, 16, 8))
+    b = act(g, "input_b", (1, 1, 1, 8), scale=0.04, zp=40)
+    y = act(g, "output", (1, 16, 16, 8), scale=0.05, zp=128)
+    return g.build(op, [a, b], [y], {"ADD": "AddOptions", "SUB": "SubOptions"}[op], [(0, "B", ACT_NONE)])
+
+
+def concat(axis, rescale=False):
     g = Graph()
     if axis in (3, -1):
         a, b, out = [1, 8, 8, 4], [1, 8, 8, 4], [1, 8, 8, 8]
     else:
         a, b, out = [1, 4, 8, 8], [1, 4, 8, 8], [1, 8, 8, 8]
     x0 = act(g, "input_a", a)
-    x1 = act(g, "input_b", b)
+    x1 = act(g, "input_b", b, scale=0.02 if rescale else None, zp=10 if rescale else None)
     y = act(g, "output", out)
     return g.build("CONCATENATION", [x0, x1], [y], "ConcatenationOptions",
                    [(0, "i", axis), (1, "B", ACT_NONE)])
@@ -431,11 +440,11 @@ def strided_slice():
                    [(0, "i", 0), (1, "i", 0), (2, "i", 0), (3, "i", 0), (4, "i", 0)])
 
 
-def pool(op, k, s, padding=VALID, hw=16):
+def pool(op, k, s, padding=VALID, hw=16, channels=8):
     g = Graph()
-    x = act(g, "input", [1, hw, hw, 8])
+    x = act(g, "input", [1, hw, hw, channels])
     out = (hw + s - 1) // s if padding == SAME else (hw - k) // s + 1
-    y = act(g, "output", [1, out, out, 8])
+    y = act(g, "output", [1, out, out, channels])
     return g.build(op, [x], [y], "Pool2DOptions",
                    [(0, "B", padding), (1, "i", s), (2, "i", s), (3, "i", k), (4, "i", k),
                     (5, "B", ACT_NONE)])
@@ -592,6 +601,17 @@ PROBES = {
     "conv_transpose_nhwc":    ("CONV_2D+TRANSPOSE", lambda: conv_then_transpose((0, 2, 3, 1))),
     "reshape":                ("RESHAPE", lambda: reshape()),
     "softmax":                ("SOFTMAX", lambda: softmax()),
+    "conv2d_9x9_s2":           ("CONV_2D", lambda: conv(kh=9, kw=9, hw=32, stride=2)),
+    "conv2d_3x3_s3":           ("CONV_2D", lambda: conv(stride=3)),
+    "conv2d_1x7_s1":           ("CONV_2D", lambda: conv(kh=1, kw=7)),
+    "conv2d_13x13_s1":         ("CONV_2D", lambda: conv(kh=13, kw=13, hw=32)),
+    "dwconv_1x1":              ("DEPTHWISE_CONV_2D", lambda: conv(kh=1, kw=1, depthwise=True)),
+    "dwconv_3x3_c3":           ("DEPTHWISE_CONV_2D", lambda: conv(cin=3, depthwise=True)),
+    "fully_connected_relu":    ("FULLY_CONNECTED", lambda: fully_connected(act_fn=ACT_RELU)),
+    "fully_connected_4d":      ("FULLY_CONNECTED", lambda: fully_connected(n_in=512, shape=[1, 4, 4, 32])),
+    "add_broadcast":           ("ADD", lambda: binary_broadcast("ADD")),
+    "concat_rescale":          ("CONCATENATION", lambda: concat(3, rescale=True)),
+    "avgpool_3x3_s1_c5":       ("AVERAGE_POOL_2D", lambda: pool("AVERAGE_POOL_2D", 3, 1, channels=5)),
 }
 
 

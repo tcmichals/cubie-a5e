@@ -423,7 +423,7 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | **MobileNetV1 (224×224)** | **3.94 ms** (`Cosine 0.999958`) | 1.80 ms | ~7.90 ms | Fixed CPU work per invoke: input copy, sign flip, NHWC↔NCHW transpose (Gate 3d–3e) |
 | **MobileNetV2 (224×224)** | **4.71 ms** (`Cosine 0.999863`) | 2.00 ms | — | Same (`0` ops on the CPU) |
 | **SSD-MobileNetV1 (300×300)** | **11.59 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | 6 `CONV_2D` declined, boundary transposes |
-| **InceptionV1 (224×224)** | **19.45 ms** (`Cosine 0.999584`) | — | — | `13× MAX_POOL_2D` on the CPU (Gate 3c) |
+| **InceptionV1 (224×224)** | **22.00 ms** (`Cosine 1.000000`) | — | — | `13× MAX_POOL_2D` and the `CONCATENATION`s with mixed input scales on the CPU (Gate 3c) |
 | **YOLOv8n (640×640 INT8)** | **59.39 ms** (`Cosine 0.999518`) | 12.60 ms | ~33 ms (`YOLOX` reference) | 15 NPU subgraphs, split by `STRIDED_SLICE×20`, `RESIZE×2`, `MAX_POOL×3` on the CPU (Gate 3c) |
 
 *(Vendor A733 zoo times from `docs.radxa.com` for NPU-only frames: MobileNetV1 1.8 ms, MobileNetV2 2.0 ms, ResNet50 7.3 ms, YOLOv8n 640 12.6 ms, YOLOv5s 640 20.1 ms + 32 ms CPU post-process. Matching Radxa Linux 5.15 VIPLite CPU % via `npu_perf_compare.py --compare` remains on the roadmap. i.MX8MP Mesa Teflon numbers are from public upstream Mesa/Linumiz/Phoronix benchmarks.)*
@@ -453,7 +453,22 @@ Mean of 30 invokes (YOLOv8n 10) per cell, ms. Every invoke was compared with the
 
 InceptionV1 loses 0.6 ms with native stride 2 because the reshuffle computed its 7×7 first layer wrongly (single 7×7 SAME conv at 224 px: cosine −0.016, native: bit-exact). The model's final cosine (0.99958) had hidden it.
 
-Wrong results fixed on the way (single-op probes, now in the bench as `conv2d_7x7_s1`, `conv2d_7x7_s2`, `dwconv_5x5_s2_odd`, `pad_conv_s2`): stride-2 SAME convolutions with 4×4, 6×6, 7×7 and 8×8 kernels; 7×7 stride 1; depthwise 7×7 and odd-sized 5×5 stride 2. Still wrong: stride 2 with kernels of 9×9 and larger (not native, the reshuffle is wrong).
+Wrong results fixed on the way (single-op probes, now in the bench as `conv2d_7x7_s1`, `conv2d_7x7_s2`, `dwconv_5x5_s2_odd`, `pad_conv_s2`): stride-2 SAME convolutions with 4×4, 6×6, 7×7 and 8×8 kernels; 7×7 stride 1; depthwise 7×7 and odd-sized 5×5 stride 2. Stride 2 with kernels of 9×9 and larger was still wrong and is declined since the shape audit below.
+
+#### Shape audit (A7Z, 2026-12-16, mesa-npu `b139c66` `350e718` `e7e963d`)
+
+About 260 single-op models, each compared with the CPU on every invoke. Mesa claimed many shapes its lowering does not handle. Now each one is right on the NPU or declined to the CPU; no shape that was right before lost the NPU, except CONCATENATION with mixed scales, which was never exact.
+
+| Op | Was wrong | Now |
+| :--- | :--- | :--- |
+| `CONV_2D`, `DEPTHWISE_CONV_2D` | stride 3 and above, unequal strides, non-square kernels (some hung the NPU), 13×13, stride 2 with 9×9 and above, 1×1 depthwise (hang), depth multiplier, dilation on version 1 ops | declined |
+| `DEPTHWISE_CONV_2D`, `AVERAGE_POOL_2D` | 2–7 channels: crash of the process | fixed, bit-exact on the NPU |
+| `FULLY_CONNECTED` | fused ReLU ignored; 4D input | ReLU fixed; 4D input declined |
+| `ADD`, `SUB` | broadcasting (read out of bounds), batch 2 | declined |
+| `CONCATENATION` | inputs with a different scale than the output, batch 2 | declined |
+| `AVERAGE_POOL_2D` | 1×1 (hang), non-square windows that are not global | declined |
+
+InceptionV1 went from 19.5 to 22.0 ms and from cosine 0.999584 to 1.000000: its concats have mixed input scales.
 
 #### Verified `HW_V83` Hardware Spec (`yolov5s_rt_uint8_a733.nb` decode + A733 silicon, 2026-12-16)
 - **VIP SRAM `FULL_CACHE`**: window `0x18000..0x80000`; `image_cache` first, `kernel_cache` right after it, mode 1, `kpat = (0, 0, 0)`, otherwise `NO_CACHE` with `0x0..0x0`. The vendor's kernel cache is `align(stream + 0xc0, 0x100)`, at least `0xa00`, without the SP LUT tail (`0x1040` bytes); Mesa uses the same with `0x200` alignment. Its image cache can be smaller than Mesa's bound. `further6` bits 13–14, which Mesa sets with the cache, are the dependency field of the second input (vendor compiler), not an SRAM flag; results were the same without them. E902 runs in System SRAM A2 (`0x00040000`) and never shares the NPU's SRAM.

@@ -74,7 +74,18 @@
     {"name": "conv_transpose_nchw",   "op": "CONV_2D+TRANSPOSE",  "expect": {"a733": "claimed", "t527": "unknown"}, "declined_by": null},
     {"name": "conv_transpose_nhwc",   "op": "CONV_2D+TRANSPOSE",  "expect": {"a733": "claimed", "t527": "unknown"}, "declined_by": null},
     {"name": "reshape",               "op": "RESHAPE",            "expect": {"a733": "claimed", "t527": "unknown"}, "declined_by": null},
-    {"name": "softmax",               "op": "SOFTMAX",            "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "teflon: no SOFTMAX case (kept on the CPU on purpose)"}}
+    {"name": "softmax",               "op": "SOFTMAX",            "expect": {"a733": "cpu", "t527": "cpu"},     "declined_by": {"all": "teflon: no SOFTMAX case (kept on the CPU on purpose)"}},
+    {"name": "conv2d_9x9_s2", "op": "CONV_2D", "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"all": "mesa: stride 2 with kernels above 8x8 (was WRONG)"}},
+    {"name": "conv2d_3x3_s3", "op": "CONV_2D", "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"all": "mesa: stride above 2 (was WRONG)"}},
+    {"name": "conv2d_1x7_s1", "op": "CONV_2D", "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"all": "mesa: non-square kernel (was WRONG)"}},
+    {"name": "conv2d_13x13_s1", "op": "CONV_2D", "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"all": "mesa: kernel above 11x11 (was WRONG)"}},
+    {"name": "dwconv_1x1", "op": "DEPTHWISE_CONV_2D", "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"all": "mesa: 1x1 depthwise (was a hang)"}},
+    {"name": "dwconv_3x3_c3", "op": "DEPTHWISE_CONV_2D", "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "fully_connected_relu", "op": "FULLY_CONNECTED", "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null},
+    {"name": "fully_connected_4d", "op": "FULLY_CONNECTED", "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"all": "mesa: FC input must be one vector (was WRONG)"}},
+    {"name": "add_broadcast", "op": "ADD", "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"all": "mesa: no broadcasting (was WRONG, read out of bounds)"}},
+    {"name": "concat_rescale", "op": "CONCATENATION", "expect": {"a733": "cpu", "t527": "unknown"}, "declined_by": {"all": "mesa: inputs must have the output quantization (was WRONG)"}},
+    {"name": "avgpool_3x3_s1_c5", "op": "AVERAGE_POOL_2D", "expect": {"a733": "npu", "t527": "unknown"}, "declined_by": null}
   ],
   "models": [
     {
