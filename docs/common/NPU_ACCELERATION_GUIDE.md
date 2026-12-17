@@ -448,7 +448,7 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | **MobileNetV2 (224×224)** | **4.71 ms** (`Cosine 0.999863`) | 2.00 ms | — | Same (`0` ops on the CPU) |
 | **SSD-MobileNetV1 (300×300)** | **11.59 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | 6 `CONV_2D` declined, boundary transposes |
 | **InceptionV1 (224×224)** | **19.29 ms** (`Cosine 0.999999`) | — | — | `13× MAX_POOL_2D` on the CPU (Gate 3c) |
-| **YOLOv8n (640×640 INT8)** | **142.7 ms** with `ETNA_ML_NO_SP_LUT=1`; the earlier 59.39 ms is **withdrawn** (wrong output) | 12.60 ms | ~33 ms (`YOLOX` reference) | Per-channel `CONV+SiLU` fusion not working yet; graph split by `STRIDED_SLICE×20`, `RESIZE×2`, `MAX_POOL×3` on the CPU (Gate 3c) |
+| **YOLOv8n (640×640 INT8)** | **65.2 ms** (right detections on a photo; the earlier 59.39 ms was for wrong output) | 12.60 ms | ~33 ms (`YOLOX` reference) | Graph split by `STRIDED_SLICE×20`, `RESIZE×2`, `MAX_POOL×3` on the CPU (Gate 3c) |
 
 *(Vendor A733 zoo times from `docs.radxa.com` for NPU-only frames: MobileNetV1 1.8 ms, MobileNetV2 2.0 ms, ResNet50 7.3 ms, YOLOv8n 640 12.6 ms, YOLOv5s 640 20.1 ms + 32 ms CPU post-process. Matching Radxa Linux 5.15 VIPLite CPU % via `npu_perf_compare.py --compare` remains on the roadmap. i.MX8MP Mesa Teflon numbers are from public upstream Mesa/Linumiz/Phoronix benchmarks.)*
 
@@ -457,7 +457,7 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 | Gate | Status | Change in `tcmichals/mesa-cubie` | Measured / Target Impact |
 | :--- | :--- | :--- | :--- |
 | **Gate 1 + Pool** | **DONE** (2026-12-13) | Native `HW_V83` per-channel INT8 (`per_channel_post_mul=1`, v4 cache), `AVERAGE_POOL_2D`, NEON staging | `YOLOv8n` moves off CPU (`162.2 ms`), `MobileNetV1`/`V2` `5.1–5.3 ms` |
-| **Gate 3a** | **Reopened** (2026-12-16) | `NN+SP` 256-entry `FP21` LUT fused `CONV+SiLU` (57×), PPU `ETNA_JOB_TYPE_SH` (`LUT`/`COPY`), `ADD+CONCAT` isolation | `YOLOv8n` time withdrawn (fused LUT did not run, see below); `probe_logistic`/`probe_silu` `0.12 ms` (`cos 1.0`) |
+| **Gate 3a** | **DONE**, corrected 2026-12-16 | `NN+SP` 256-entry `FP21` LUT fused `CONV+SiLU` (57×), PPU `ETNA_JOB_TYPE_SH` (`LUT`/`COPY`), `ADD+CONCAT` isolation | `YOLOv8n` time withdrawn (fused LUT did not run, see below); `probe_logistic`/`probe_silu` `0.12 ms` (`cos 1.0`) |
 | **Gate 3b** | **DONE** (2026-12-16) | VIP SRAM `FULL_CACHE` (`f717c65`), native stride 2 (`4605643`), `PAD`+`CONV` fold (`1846648`) | `YOLOv8n` time withdrawn, `MobileNetV1` `5.22 → 3.94 ms`, `SSD` `13.4 → 11.6 ms`; per-step table below |
 | **Gate 3c** | **Next** | Whole model on the NPU: Concat by placement, `RESIZE_NEAREST_NEIGHBOR` 2× as an NN job, `MAX_POOL_2D` on NN pooling/PPU, `STRIDED_SLICE` as an address offset | Collapses `YOLOv8n` from **15 subgraphs → 1–2 NPU submits** and offloads `InceptionV1`'s 13 MaxPools |
 | **Gate 3d** | Planned | Boundary transposes as NN jobs, zero-copy `dma-buf` Teflon input | Cuts the fixed per-invoke CPU copy/sign-flip/transpose time |
@@ -465,7 +465,9 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 
 #### Correction 2026-12-16: the fused `CONV+LUT` did not run
 
-Word 20 bits 27-29 of the descriptor select the ALU function. The vendor's NN+SP jobs use 7 (`unused9 = 0xe`, `0x1e` with stride 2); Mesa left 0, so the LUT was never applied and the output was the plain convolution, clamped. Every fused `CONV+LOGISTIC` was wrong and every fused SiLU approximate. In YOLOv8n the boxes had cosine 0.987 and all class scores were 0, while the cosine over the whole output read 0.999518. All YOLOv8n times with fusion (Gates 3a and 3b, including the table below) are for wrong output and are withdrawn. Without fusion (`ETNA_ML_NO_SP_LUT=1`) the model takes 142.7 ms, box cosine 0.99974, score cosine 0.957. Fixed in `ce8c7e3` for per-tensor weights; for per-channel weights the hardware uses the scale of the first channel only, so the fusion is declined.
+Word 20 bits 27-29 of the descriptor select the ALU function. The vendor's NN+SP jobs use 7 (`unused9 = 0xe`, `0x1e` with stride 2); Mesa left 0, so the LUT was never applied and the output was the plain convolution, clamped. Every fused `CONV+LOGISTIC` was wrong and every fused SiLU approximate. In YOLOv8n the boxes had cosine 0.987 and all class scores were 0, while the cosine over the whole output read 0.999518. All YOLOv8n times with fusion (Gates 3a and 3b, including the table below) are for wrong output and are withdrawn. Without fusion (`ETNA_ML_NO_SP_LUT=1`) the model takes 142.7 ms, box cosine 0.99974, score cosine 0.957. Fixed in `ce8c7e3` for per-tensor weights; for per-channel weights the hardware uses the scale of the first channel only, so the fusion is declined. Their SiLU runs as a second NN job instead, a 1x1 pass-through convolution with the LUT (`ETNA_ML_NO_NN_LUT=1`: shader): YOLOv8n 142 to 65 ms with identical output. A depthwise pass-through hangs the NPU.
+
+YOLOv8n on a street photo (`npu_exact_check.py --image`): the NPU, the CPU and exact arithmetic find the same four people and one bus, scores within 0.05; in 33 checked layers the NPU is on average closer to exact than the CPU.
 
 #### How the output is checked (2026-12-16)
 

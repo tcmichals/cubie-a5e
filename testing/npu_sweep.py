@@ -582,6 +582,13 @@ class Bench:
 
         _, dm, _ = t.run("dmesg | grep -i etnaviv | tail -n 40")
         gc_model, gc_rev = parse_etnaviv_probe(dm)
+        if not gc_rev:
+            # The probe line can rotate out of the kernel log; debugfs has the same identity.
+            _, gpu, _ = t.run("mount | grep -q debugfs || mount -t debugfs none /sys/kernel/debug; "
+                              "cat /sys/kernel/debug/dri/128/gpu 2>/dev/null | head -n 12")
+            m = re.search(r"model: 0x([0-9a-fA-F]+)\s+revision: 0x([0-9a-fA-F]+)", gpu or "")
+            if m:
+                gc_model, gc_rev = m.groups()
         board = classify_board(dt_model, gc_rev)
         prof = self.matrix.get("boards", {}).get(board, {})
         check("etnaviv_probed", bool(gc_rev) and gc_rev != "0", f"GC{gc_model} rev {gc_rev}")

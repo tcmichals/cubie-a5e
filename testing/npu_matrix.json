@@ -137,7 +137,7 @@
       "boards": ["a733", "t527"],
       "expect": "partial",
       "min_cosine": 0.999,
-      "max_latency_ms": {"a733": 160.0},
+      "max_latency_ms": {"a733": 75.0},
       "features": ["CONV_2D", "LOGISTIC", "MUL", "ADD", "RESIZE_NEAREST_NEIGHBOR", "MAX_POOL_2D", "CONCATENATION", "STRIDED_SLICE"]
     }
   ],
