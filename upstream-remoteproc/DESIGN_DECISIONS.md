@@ -485,8 +485,7 @@ remoteproc start/stop, RPMsg ping. This is also the central claim of the E902 ar
   about twice the vendor's times. This project stops speed work; the open speed items stay in
   TODO.md for anyone who wants them. Work from here is correctness and accuracy: long repeat runs,
   accuracy against the float models on real photos, and stress tests.
-  Changed the same day (owner, 2026-12-18): after the correctness work, one speed task. Compare
-  Mesa with the vendor's `.nb` files layer by layer on the same models (ResNet50 and YOLOv5s, both
-  timed on our board with the vendor stack), list every descriptor word that differs, and try the
-  vendor's values one at a time on the board. Rules learnt from two models carry over to the rest.
-  No other speed work.
+  Confirmed the same day (owner, 2026-12-18): no speed work here, not even a layer-by-layer
+  comparison with the vendor's `.nb` files; that is left to Mesa developers. Anyone who wants the
+  vendor's speed can run Allwinner's own stack on Radxa's 5.15 image (our mainline images have no
+  `vipcore` driver).

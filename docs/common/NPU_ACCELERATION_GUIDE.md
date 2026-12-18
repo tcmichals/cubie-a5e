@@ -457,6 +457,8 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 
 The vendor times in the table are published by Radxa, not measured here. Two of Radxa's other published times were checked on our A7Z with the vendor system (5.15.147, VIPLite 2.0.3.4, NPU at 1008 MHz, CPU 7, 100 runs, median, 2026-12-17) and hold within about 5 %: YOLOv5s 20.05 ms on the NPU and 20.6 ms for the whole run (published 20.1), ResNet50 7.6 and 8.1 ms (published 7.3). The input copy is not in these times. Allwinner's model compiler (VeriSilicon ACUITY) was not run. Its licence forbids to disassemble, decompile or reverse engineer the software, and we did not want to risk that for an open-source driver. The download was deleted unused (owner, 2026-12-17). The vendor's YOLOv8n time is for the NPU part only; whether its network is cut at the same point as ours is not known.
 
+Speed work stops here (owner, 2026-12-18): our times are about twice the vendor's, which is good enough for this project; closing the gap is left to Mesa developers. To get the vendor's speed, run Allwinner's own stack (VIPLite, `vipcore` driver) on Radxa's 5.15 image. Our Buildroot images use mainline Linux with `etnaviv` and have no `vipcore` driver, so they cannot run it.
+
 ### 9.1a Help wanted: time the same models with Allwinner's compiler
 
 We do not run Allwinner's compiler (licence, see the note above), so the Allwinner column for MobileNet and YOLOv8n is still published numbers, for models that may differ from ours. Someone who already uses ACUITY for A733 work could check them. Results are welcome as a GitHub issue on this repo.
