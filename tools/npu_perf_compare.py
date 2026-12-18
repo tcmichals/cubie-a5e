@@ -542,12 +542,17 @@ class TFLiteRuntime:
             # a check of the last invoke only hid stale-buffer bugs (2026-12).
             invoke_keys = []
             unique_outputs = {}
+            unique_keys = {}
 
             def record():
                 if not record_invokes:
                     return
                 outs = self._read_outputs(interp)[0]
                 key = tuple(outs)
+                # Keep one copy of each distinct output: a list entry per
+                # invoke that holds its own copy ran a long YOLOv8n check
+                # (705 KB per output) out of memory.
+                key = unique_keys.setdefault(key, key)
                 unique_outputs.setdefault(key, outs)
                 invoke_keys.append(key)
 
