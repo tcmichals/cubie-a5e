@@ -559,20 +559,17 @@ InceptionV1 has concats with mixed input scales. Declining them cost 2.5 ms (19.
 - **Start offset**: 5-bit two's complement `−padding` (3 bits + `in_image_x/y_offset_bit_3` + sign in `unused7_2`/`unused7_3`), for stride 1, first-pixel and native stride 2.
 - **What the vendor still does that Mesa does not** (same decode, 69 NN jobs): 35 jobs read or write an intermediate tensor directly in VIP SRAM instead of DRAM; tiles up to 40 rows high (Mesa caps them at 4); 2 jobs use partial kernel caching; concat costs no job (producers write into the final buffer).
 
-#### Vendor runtime and compiler analysis (static only, 2026-12-16; nothing here is measured on Mesa yet)
-Sources: ACUITY/OpenVX compiler libraries 6.4.15.3 and VIPLite 1.13/2.0 from the public `ZIFENG278/ai-sdk` repo (commit `fc90006`), plus five `.nb` files for this chip. The compiler version may differ from the one that built the `.nb` files. That repo has no licence file and no licence was accepted to get it; the ACUITY toolkit with its EULA is a separate download that was never run (owner, 2026-12-17, see DESIGN_DECISIONS.md). The Mesa code cites only the `.nb` files and board measurements.
-- **The speed comes from the offline compiler, not the on-board `.so` files**: the runtime loads ready-made descriptors, and in yolov5s patches only address words. Both sides run the NPU at 1008 MHz.
+#### What the vendor's compiled models show (2026-12-16)
+Sources: five `.nb` files for this chip (yolov5s in two builds, resnet50, lenet, ShuffleNetV2) and measurements on our A733 board. The vendor's compiler and its libraries are not a source.
+- **The speed comes from the compiled file**: an `.nb` holds ready-made descriptors, and its patch table changes only address words when it is loaded (yolov5s). Both stacks run the NPU at 1008 MHz.
 - **Op placement**: Concat has no job (producers write into the final buffer); Resize 2× is one NN job (2×2 conv + depth-to-space, word 28 bit 29, word 36 `0x4000`); MaxPool 5×5 is three PPU jobs; MaxPool 3×3 stride 2 uses NN pooling; transposes are NN jobs (word 0 `0x80000000`, tile and kernel 0). No sample shows a channel split.
-- **Kernels per core**: `32 / ceil(ceil(tile_w × tile_h / stride²) / 64)`, split evenly; matches all 175 normal convs. Mesa's rule matches 86.
+- **Kernels per core**: in all 175 normal convolutions of these files, 32 / ceil(ceil(tile_w × tile_h / stride²) / 64), split evenly. Mesa's old rule gave the same number for 86.
 - **Tile limits measured on the A733 (2026-12-16, corrected 2026-12-17)**: the input of a tile, (width + k − 1) × (height + k − 1), is at most 640 pixels (9 lines of 72 less 8; one less per side with native stride 2). 648 was wrong: it came from 1×1 and 3×3 kernels, and 5×5 and 7×7 give wrong output from 644 on, and a core takes at most 16 kernels at a time. Breaking either gives wrong output, no hang. Full-width tiles are the fastest; LUT and copy jobs are the fastest with 64×3.
 - **Max pooling on the NN engine (2026-12-17)**: word 0 bits 27-28 = 1, bit 29 = 1 for a 3×3 window and 0 for 2×2, stride 2 only. The output size is the one before the pooling, odd for 3×3. Mesa puts it behind a 3×3 depthwise convolution that passes its input through; a 1×1 depthwise job hangs. The pooling unit takes few kernels per core: with 3×3 and a 64×4 tile 6 work and 8 hang. Mesa uses one per core with 64×6, as fast as four, and the vendor's 40×6 tile for images wider than 64. Only with a multiple of 8 channels (`713b3c6`): a 66×40×3 image with a 3×3 window, where five of the eight cores get no kernel, hangs the NPU (2 random graphs, recovered); with 24 channels it works. Why is not known.
 - **Measure pinned to a Cortex-A76** (the bench uses CPU 7): on a Cortex-A55 the CPU steps make the models 2 to 3 times slower.
 - **SiLU in the vendor models**: all 57 are fused into their convolution, with per-tensor weights (both A733 YOLOv5 files).
-- **Tile width**: up to 255. Bit 7 of the width is word 28 bit 31; without it 128 is written as 0, which fits the hang seen with 128-wide tiles (not tested).
-- **Word 20**: bits 27–29 are the ALU function, bit 30 is stride 2. `0x0e`/`0x1e` select a job with a Stream Processor program, probably why they hang jobs without one.
 - **Word 27 bits 12–17**: AXI IDs of input, output and kernel (vendor 1, 1, 2; Mesa 1, 1, 1 on non-SP jobs; lenet also uses 1, 1, 1).
-- **`0x3930`** is computed per model: bit 17 = 16-bit data, bit 21 = model has a two-input op. Mesa's `0x0493e040` equals the vendor's lenet value.
-- **Not found**: why convs need word 31 bit 2, what reserves the first 96 KB of SRAM, the partial kernel cache patterns, the SRAM planner's rules.
+- **`0x3930`** differs between the files: `0x0491e040` without a two-input operation, `0x04b1e040` with ADD; lenet has Mesa's `0x0493e040`.
 
 The work that follows from this is in `TODO.md` §2 (Gates 3b follow-ups to 3e).
 
