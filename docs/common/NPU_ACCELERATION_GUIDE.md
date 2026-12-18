@@ -455,7 +455,7 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 
 *(Vendor A733 zoo times from `docs.radxa.com` for NPU-only frames: MobileNetV1 1.8 ms, MobileNetV2 2.0 ms, ResNet50 7.3 ms, YOLOv8n 640 12.6 ms, YOLOv5s 640 20.1 ms + 32 ms CPU post-process. Matching Radxa Linux 5.15 VIPLite CPU % via `npu_perf_compare.py --compare` remains on the roadmap. i.MX8MP Mesa Teflon numbers are from public upstream Mesa/Linumiz/Phoronix benchmarks.)*
 
-The vendor times in the table are published by Radxa, not measured here. Two of Radxa's other published times were checked on our A7Z with the vendor system (5.15.147, VIPLite 2.0.3.4, NPU at 1008 MHz, CPU 7, 100 runs, median, 2026-12-17) and hold within about 5 %: YOLOv5s 20.05 ms on the NPU and 20.6 ms for the whole run (published 20.1), ResNet50 7.6 and 8.1 ms (published 7.3). The input copy is not in these times. The vendor's YOLOv8n time is for the NPU part only; whether its network is cut at the same point as ours is not known.
+The vendor times in the table are published by Radxa, not measured here. Two of Radxa's other published times were checked on our A7Z with the vendor system (5.15.147, VIPLite 2.0.3.4, NPU at 1008 MHz, CPU 7, 100 runs, median, 2026-12-17) and hold within about 5 %: YOLOv5s 20.05 ms on the NPU and 20.6 ms for the whole run (published 20.1), ResNet50 7.6 and 8.1 ms (published 7.3). The input copy is not in these times. Allwinner's model compiler (VeriSilicon ACUITY) was not run. Its licence forbids to disassemble, decompile or reverse engineer the software, and we did not want to risk that for an open-source driver. The download was deleted unused (owner, 2026-12-17). The vendor's YOLOv8n time is for the NPU part only; whether its network is cut at the same point as ours is not known.
 
 ### 9.2 Why Mainline Currently Trails Allwinner on YOLOv8n — and the Parity Plan
 
@@ -715,7 +715,7 @@ Probes include multi-op patterns from real models: `residual_conv_add` (conv out
 | Kernel | `dmesg \| grep etnaviv`; `/sys/kernel/debug/dri/*/gpu`, `gem`, `mm`, `ring` | probe/revision, MMU faults, hangs and recoveries, GEM objects, MMU map, command ring |
 | Kernel | `/proc/interrupts` (`3600000.npu` / `7122000.npu`) | IRQ count per job |
 | Power | `/sys/bus/platform/devices/3600000.npu/power/runtime_status` (T527: `7122000.npu`) | only read NPU registers (`devmem`) when this says `active` (board-hang rule) |
-| Vendor reference | 5.15 image: `vpm_run --layer_profile_dump 1`; host ACUITY: `VIV_VX_DEBUG_LEVEL=1 VSIMULATOR_DEBUG=4 VIV_VX_ENABLE_GRAPH_TRANSFORM=-Dump` with `pegasus export` | the vendor's per-layer NN/TP/PPU placement and timing for the same model |
+| Vendor reference | 5.15 image: `vpm_run --layer_profile_dump 1` on ready-made `.nb` files (host ACUITY is not used: licence, see DESIGN_DECISIONS.md) | the vendor's per-layer NN/TP/PPU placement and timing for the same model |
 
 A typical session: run the probe for the op in question with `--stages ops --only <probe>`; read `raw/op_<probe>.log` (Teflon table and ML messages); if the output is WRONG, rerun with `ETNA_MESA_DEBUG=ml_msgs,npu_no_batching` on the board using `npu_perf_compare.py` directly; any kernel error appears in the report's "Kernel errors" section with the stage that caused it.
 

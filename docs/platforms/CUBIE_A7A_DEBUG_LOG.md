@@ -2194,4 +2194,4 @@ First Allwinner times measured here: `vpm_run`, VIPLite 2.0.3.4, NPU 1008 MHz, p
 | ResNet50 224 | 8.09 ms | 7.61 ms | 7.3 ms |
 | LeNet | 0.15 ms | 0.07 ms | |
 
-No A733 `.nb` of MobileNet or YOLOv8n is public; comparing the same models needs the ACUITY compiler (see `TODO.md` for its licence).
+No A733 `.nb` of MobileNet or YOLOv8n is public (Allwinner's model share was listed too: only T527/T736/V853/MR536 files for those). Allwinner's model compiler (VeriSilicon ACUITY) was not run. Its licence forbids to disassemble, decompile or reverse engineer the software, and we did not want to risk that for an open-source driver. The download was deleted unused (owner, 2026-12-17).

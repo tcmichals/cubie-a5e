@@ -465,3 +465,11 @@ remoteproc start/stop, RPMsg ping. This is also the central claim of the E902 ar
 - `docs/platforms/ALLWINNER_A733_USB_DWC3_INTEGRATION_GUIDE.md` is the **one** USB doc: SSOT for
   Cubie A7A/A7Z board wiring, verified register findings, and our current local delta (`e76f22783782`)
   so bring-up history stays accessible if a rebase or regression hits.
+
+## NPU: no Allwinner/VeriSilicon compiler (owner, 2026-12-17)
+
+- The ACUITY toolkit (Docker image `ubuntu-npu:v2.0.10.2`, ACUITY 6.30.22) is not used. Its licence
+  (Vivante EULA) forbids disassembly, decompiling and reverse engineering, and the project does not
+  take that risk for an open-source driver. It was never run; the image and archive were deleted.
+- Allwinner comparisons use only ready-made `.nb` files run with `vpm_run` on the vendor image, and
+  published numbers. Documents and test logs say that the compiler was not run, and why.
