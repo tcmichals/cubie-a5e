@@ -457,6 +457,32 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 
 The vendor times in the table are published by Radxa, not measured here. Two of Radxa's other published times were checked on our A7Z with the vendor system (5.15.147, VIPLite 2.0.3.4, NPU at 1008 MHz, CPU 7, 100 runs, median, 2026-12-17) and hold within about 5 %: YOLOv5s 20.05 ms on the NPU and 20.6 ms for the whole run (published 20.1), ResNet50 7.6 and 8.1 ms (published 7.3). The input copy is not in these times. Allwinner's model compiler (VeriSilicon ACUITY) was not run. Its licence forbids to disassemble, decompile or reverse engineer the software, and we did not want to risk that for an open-source driver. The download was deleted unused (owner, 2026-12-17). The vendor's YOLOv8n time is for the NPU part only; whether its network is cut at the same point as ours is not known.
 
+### 9.1a Help wanted: time the same models with Allwinner's compiler
+
+We do not run Allwinner's compiler (licence, see the note above), so the Allwinner column for MobileNet and YOLOv8n is still published numbers, for models that may differ from ours. Someone who already uses ACUITY for A733 work could check them. Results are welcome as a GitHub issue on this repo.
+
+**Models**, the exact files our numbers come from:
+
+| File | sha256 | Origin |
+| :--- | :--- | :--- |
+| `mobilenet_v1_1.0_224_quant.tflite` | `ecc3a67c47c5a609ec35f6a58a7d97532834e43df4cb7d3f1204a8164b7d20dd` | TensorFlow hosted models, `mobilenet_v1_1.0_224_quant.tgz` |
+| `mobilenet_v2_1.0_224_quant.tflite` | `f08d447cde49b4e0446428aa921aff0a14ea589fa9c5817b31f83128e9a43c1d` | TensorFlow hosted models, `mobilenet_v2_1.0_224_quant.tgz` |
+| `yolov8n_int8.tflite` | `c6908a3db2bff04ee8399da7c68db740f8c2124b8c24159806e5b2feee565a6b` | Ultralytics `yolov8n.pt`, int8 TFLite export, 640x640, per-channel weights |
+
+Test image: Ultralytics `bus.jpg`.
+
+**What to measure**, on an A733 board (Cubie A7A/A7Z or another):
+
+1. Import the `.tflite` files as they are, keeping their quantization, so both stacks run the same 8-bit numbers. If ACUITY must requantize, say so.
+2. `vpm_run`, 100 runs pinned to one big core (CPU 7), median of the NPU time and of the whole run. Also the input copy, if it can be measured.
+3. The outputs for `bus.jpg`. We compare them with the TFLite CPU result by the largest difference, as in "How the output is checked".
+4. For YOLOv8n: where the network is cut (whole model, or head on the CPU as in the vendor's `yolov8n_6.onnx`), and the time of the part on the CPU.
+5. ACUITY and VIPLite versions, kernel, NPU clock, and the sha256 of each `.nb`.
+
+The `.nb` files themselves would help most: we can run ready-made `.nb` files on our board with `vpm_run` and time both stacks side by side, without the compiler. Only share them if their licence allows it.
+
+Our numbers for the same files are in the table above (Mesa: whole invoke, input and output copies included).
+
 ### 9.2 Why Mainline Currently Trails Allwinner on YOLOv8n — and the Parity Plan
 
 | Gate | Status | Change in `tcmichals/mesa-cubie` | Measured / Target Impact |
