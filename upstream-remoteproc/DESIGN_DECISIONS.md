@@ -475,3 +475,6 @@ remoteproc start/stop, RPMsg ping. This is also the central claim of the E902 ar
   published numbers. Documents and test logs say that the compiler was not run, and why.
 - The Mesa NPU work is not sent upstream by this project (owner, 2026-12-17). The branch
   `cubie-npu-26.1` of `tcmichals/mesa-cubie` stays public; anyone who wants it in Mesa can do it.
+- The libraries analysed on 2026-12-16 (compiler 6.4.15.3, VIPLite) came from the public
+  `ZIFENG278/ai-sdk` repo, which has no licence file; no licence was accepted to get them. The ACUITY
+  EULA came with a separate download (ACUITY 6.30.22) and does not apply to them (owner, 2026-12-17).
