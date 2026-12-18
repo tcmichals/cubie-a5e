@@ -481,3 +481,7 @@ remoteproc start/stop, RPMsg ping. This is also the central claim of the E902 ar
   the vendor's compiled `.nb` files, published documents and measurements on our boards.
   Every fact Mesa uses is confirmed by tests on the board in any case (graph check, exact
   check, sweep), not taken on trust from any vendor source.
+- NPU speed is good enough for now (owner, 2026-12-18): YOLOv8n 25.8 ms, MobileNetV1 3.6 ms,
+  about twice the vendor's times. This project stops speed work; the open speed items stay in
+  TODO.md for anyone who wants them. Work from here is correctness and accuracy: long repeat runs,
+  accuracy against the float models on real photos, and stress tests.
