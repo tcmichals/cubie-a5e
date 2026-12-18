@@ -81,7 +81,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
   - [x] Rare wrong YOLOv8n results (about 1 in 2000 invokes) from the SRAM image cache since `72d0b0e`: fixed 2026-12-17 (`c80f0f9`), two rows of tiles in the image cache and no overlap of jobs with SRAM caches; 0 in 12,000 in the gate. The gate now includes a long repeat run (guide, "How the output is checked", step 4).
   - [x] Faster CPU steps (2026-12-17): input sign flip with NEON (`48a06b0`, YOLOv8n −1.1 ms); max pooling and 2× resize (`71c0f9d`, YOLOv8n −0.9 ms, InceptionV1 12.0 to 8.5 ms).
   - [ ] YOLOv8n (25.8 ms): SiLU as 59 separate jobs (8.5 ms), 2× resize and 5×5 max pooling still on the CPU, output read (1.4 ms). Box decoding is only 0.25 ms.
-  - [ ] Owner: add the long repeat run to `.agents/rules/testing-strict-pass.md` item 6?
+  - [x] Long repeat run added to `.agents/rules/testing-strict-pass.md` item 6 (owner, 2026-12-18).
   - [ ] Try a YOLOv8n export with per-tensor weights: the SiLU can then be fused. Accuracy comes first (owner, 2026-12-17): compare detections of both exports with the float model on a set of real images; use it only if the loss is small.
   - SiLU: the vendor fuses all 57 into their convolutions (NN+SP), always with per-tensor weights (both A733 YOLOv5 files). Per-channel models cannot do this, their SiLU jobs cost about 9 ms in YOLOv8n.
 * **Plan from here (2026-12-16)**: do in Mesa what the vendor's offline compiler does. A vendor `.nb` holds tiling, SRAM use and op placement already chosen by the compiler (guide §9.2, from the `.nb` files). Every step keeps an A/B toggle and the Gate 3b pass criteria. Gains are estimates until measured.

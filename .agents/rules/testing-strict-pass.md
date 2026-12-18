@@ -36,4 +36,7 @@ description: "Hardware tests never turn a failure, timeout or missing response i
 6. **Mesa NPU changes** (2026-12-16: a whole-model cosine hid wrong output):
    - Before every commit: `testing/npu_graph_check.py` with 0 failures, also on seeds not used before,
      and `testing/npu_exact_check.py` on MobileNetV1 and V2. See the NPU guide, "How the output is checked".
+   - A long repeat run before every commit (owner, 2026-12-18): `testing/npu_sweep.py --stages models
+     --only yolov8n --iters 12000` and 1000 invokes of each other model must give the same output every
+     invoke. 20 invokes missed a wrong result that came once in about 2000 (2026-12-17).
    - Judge each output on its largest difference, not on one cosine over the model.
