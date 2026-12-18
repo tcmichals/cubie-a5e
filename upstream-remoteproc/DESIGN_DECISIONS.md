@@ -473,3 +473,5 @@ remoteproc start/stop, RPMsg ping. This is also the central claim of the E902 ar
   take that risk for an open-source driver. It was never run; the image and archive were deleted.
 - Allwinner comparisons use only ready-made `.nb` files run with `vpm_run` on the vendor image, and
   published numbers. Documents and test logs say that the compiler was not run, and why.
+- The Mesa NPU work is not sent upstream by this project (owner, 2026-12-17). The branch
+  `cubie-npu-26.1` of `tcmichals/mesa-cubie` stays public; anyone who wants it in Mesa can do it.

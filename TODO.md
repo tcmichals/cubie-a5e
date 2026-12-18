@@ -62,7 +62,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
   - [x] YOLOv8n on a photo: same four people and bus as the CPU and exact arithmetic. The score cosine of 0.957 on synthetic input was against a CPU reference that is further from exact than the NPU.
   - [ ] Do not flip unknown descriptor bits on the board: the A7Z dropped off the network during such a scan (word 20, 2026-12-16) and needed a power cycle.
 - [x] **Random graph failures — DONE 2026-12-16**: memory sharing rewritten (`29968ef`), dependency bit for concat and ADD inputs (`634ffa3`), saturation of rescaled convolutions (`066ab59`). 2788 graphs, 0 failures (was 14 of 150 flagged).
-- [ ] **Solid before new features** (owner, 2026-12-16): exact check for per-channel int8 models (done); A733 only, no T527 run (owner); then small Mesa fixes can be proposed upstream (owner decides). The kernel NPU patches need their own review before posting.
+- [ ] **Solid before new features** (owner, 2026-12-16): exact check for per-channel int8 models (done); A733 only, no T527 run (owner); Mesa changes are not sent upstream by this project (owner, 2026-12-17): the branch `tcmichals/mesa-cubie` `cubie-npu-26.1` is public, anyone who wants them in Mesa can do it. The kernel NPU patches need their own review before posting.
 - [x] **Gate 3c, first step (2026-12-16)**: channel slices as an offset without a job; max pooling and 2x resize as CPU steps inside the NPU graph, on channels-first data. YOLOv8n 65.2 to 45.3 ms, InceptionV1 19.3 to 15.2 ms, same output. Off switches: `ETNA_ML_NO_SLICE`, `ETNA_ML_NO_MAX_POOL`, `ETNA_ML_NO_RESIZE`.
   - [ ] Resize on the NN engine as the vendor does (2x2 convolution and depth-to-space); copy the complete job settings, no bit scans.
   - [x] Max pooling 2x2 and 3x3 with stride 2 on the NN engine (2026-12-17, `fcdf160`), up to 64 pixels wide: 4 to 5 times faster than the CPU step, InceptionV1 13.9 to 12.1 ms (sweep), output byte-identical. Off switch `ETNA_ML_NO_NN_MAX_POOL`.
@@ -110,7 +110,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 - [ ] **Head-to-Head Vendor 5.15 Capture & Upstream Prep**:
   - Capture matching Radxa 5.15 VIPLite `.nb` latency + CPU % via `tools/npu_perf_compare.py --compare`.
   - Test `linux-cubie` `deefe70613fd` (`etnaviv_gpu_hw_resume()` non-Cedrus `sync_state` fix) on live board (`CEDRUS=m` + `--repeat 3`).
-  - Fix `etnaviv.ko` `rmmod`/`insmod` `PD_NPU` re-probe (`GC0 rev 0`), replace raw hex NN/initcmd writes with named `state.xml` definitions, shrink `hwdb` + split Teflon/etnaviv upstream patch series + add C++ layer unit tests.
+  - Fix `etnaviv.ko` `rmmod`/`insmod` `PD_NPU` re-probe (`GC0 rev 0`), replace raw hex NN/initcmd writes with named `state.xml` definitions, shrink `hwdb` + add C++ layer unit tests (no upstream Mesa series, owner 2026-12-17).
 
 ## 3. Priority 2 — Board & Kernel Bring-Up (A7A / A7Z v2)
 - [ ] **A7Z v2 Warm `reboot` Verification & Radxa Forum Post**: Flash clean-room `bld.a7a/images/sdcard.img`, verify plain `reboot` + `testing/test_a7z_validation.py` 8/8 PASS on silicon, and post mainline A7Z v2 results to `forum.radxa.com`.
