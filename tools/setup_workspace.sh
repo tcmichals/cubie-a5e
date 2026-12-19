@@ -82,6 +82,18 @@ else
     echo "  -> Buildroot already present."
 fi
 
+# 3b. Kernel review prompts used by the kreview skill (Chris Mason, MIT), pinned
+REVIEW_PROMPTS_COMMIT="5865de7"
+echo ""
+echo "[3b] Checking review-prompts (pinned at ${REVIEW_PROMPTS_COMMIT})..."
+mkdir -p downloads
+if [ ! -d "downloads/review-prompts/.git" ]; then
+    git clone https://github.com/masoncl/review-prompts.git downloads/review-prompts
+fi
+git -C downloads/review-prompts fetch -q origin || true
+git -C downloads/review-prompts checkout -q "${REVIEW_PROMPTS_COMMIT}" || \
+    echo "  WARNING: could not check out review-prompts ${REVIEW_PROMPTS_COMMIT}"
+
 # 4. Configure bld.a5e
 echo ""
 echo "[4/5] Configuring bld.a5e build environment..."
