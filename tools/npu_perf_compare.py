@@ -1195,6 +1195,13 @@ def parse_args(argv=None):
     p.add_argument("--warmup", type=int, default=5, help="Warmup iterations per workload")
     p.add_argument("--iters", type=int, default=50, help="Timed iterations per workload")
     p.add_argument(
+        "--cpu-iters",
+        type=int,
+        default=None,
+        help="Timed iterations on the CPU backends (default: --iters). The CPU result "
+        "is the reference; a few invokes are enough, and YOLOv8n takes ~0.3 s each.",
+    )
+    p.add_argument(
         "--safe-temp",
         type=float,
         default=75.0,
@@ -1312,6 +1319,7 @@ def main(argv=None):
             "cpu_threads": cpu_threads,
             "warmup": args.warmup,
             "iters": args.iters,
+            "cpu_iters": args.cpu_iters if args.cpu_iters is not None else args.iters,
             "safe_temp_c": args.safe_temp,
         },
         "thermal_guard": {"triggered": False, "zone": None, "temp_c": None},
@@ -1390,7 +1398,7 @@ def main(argv=None):
                         use_teflon=False,
                         num_threads=nt,
                         warmup=args.warmup,
-                        iters=args.iters,
+                        iters=args.cpu_iters if args.cpu_iters is not None else args.iters,
                     )
                     if ref_outputs is None:
                         # The first invoke is the reference; the CPU's own

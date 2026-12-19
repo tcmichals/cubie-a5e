@@ -626,14 +626,18 @@ class Bench:
                 "profile": prof}
 
     # perf tool --------------------------------------------------------------
-    def run_perf(self, tag, model_paths, iters, warmup, timeout=1800):
+    def run_perf(self, tag, model_paths, iters, warmup, timeout=None):
+        if timeout is None:
+            # 30 min, plus 0.1 s per NPU invoke for long repeat runs.
+            timeout = 1800 + int(iters * 0.1)
         remote_json = f"{REMOTE_DIR}/{tag}.json"
         cmd = ["TEFLON_DEBUG=verbose"] + [shlex.quote(e) for e in self.env] + [
                f"python3 {REMOTE_DIR}/npu_perf_compare.py",
                "--backends teflon,cpu", "--cpu-threads 1", "--no-synthetic",
                f"--teflon-lib {self.teflon_lib}",
                f"--pin-cpu {self.args.pin_cpu}" if self.args.pin_cpu is not None and self.args.pin_cpu >= 0 else "",
-               f"--iters {iters}", f"--warmup {warmup}", f"--label {shlex.quote(tag)}",
+               f"--iters {iters}", f"--cpu-iters {min(iters, self.args.cpu_iters)}",
+               f"--warmup {warmup}", f"--label {shlex.quote(tag)}",
                f"--out {remote_json}"]
         for mp in model_paths:
             cmd.append(f"--model {shlex.quote(mp)}")
@@ -989,6 +993,9 @@ def main(argv=None):
                     help=f"comma list from {','.join(ALL_STAGES)} (reload is also enabled by --reload N)")
     ap.add_argument("--only", default=None, help="regex on probe/model names")
     ap.add_argument("--iters", type=int, default=20, help="timed iterations per model")
+    ap.add_argument("--cpu-iters", type=int, default=20,
+                    help="timed iterations on the CPU reference (at most --iters); the long "
+                         "repeat run needs many NPU invokes, not many CPU ones")
     ap.add_argument("--warmup", type=int, default=3)
     ap.add_argument("--op-iters", type=int, default=5, help="timed iterations per op probe")
     ap.add_argument("--switch-rounds", type=int, default=3)
