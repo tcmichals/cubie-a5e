@@ -539,11 +539,11 @@ def validate_kunit_tests():
     suites_info = {
         "sunxi_rproc": {
             "title": "sunxi_rproc (Remoteproc Driver)",
-            "source": "drivers/remoteproc/sunxi_rproc_kunit.c",
+            "source": "drivers/remoteproc/tests/sunxi_rproc_kunit.c",
         },
         "sun55i_msgbox": {
             "title": "sun55i_msgbox (Mailbox Driver)",
-            "source": "drivers/mailbox/sun55i_msgbox_kunit.c",
+            "source": "drivers/mailbox/tests/sun55i_msgbox_kunit.c",
         },
     }
     for meta in suites_info.values():
