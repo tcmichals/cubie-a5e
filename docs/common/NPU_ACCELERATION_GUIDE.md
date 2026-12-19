@@ -446,9 +446,9 @@ ssh root@192.168.0.194 "/usr/bin/npu-v4l2-dmabuf-test && /usr/bin/npu-v4l2-dmabu
 
 | Model (Quantized INT8/UINT8) | Mainline Mesa Teflon (`A733`, Gate 3c) | Allwinner VIPLite `.nb` (`A733`, Radxa Zoo) | NXP i.MX8MP Mesa Teflon (`VIP8000`, Freescale) | Primary Gap vs. Allwinner `A733` |
 | :--- | ---: | ---: | ---: | :--- |
-| **MobileNetV1 (224×224)** | **3.6 ms** (`Cosine 0.999958`) | 1.80 ms | ~7.90 ms | Fixed CPU work per invoke: input copy, sign flip, NHWC↔NCHW transpose (Gate 3d–3e) |
+| **MobileNetV1 (224×224)** | **3.6 ms** (`Cosine 0.999958`) | 1.80 ms | ~7.90 ms | All on the NPU; the gap is in how the jobs are built (tiles, VIP SRAM use, cost per job), not broken down |
 | **MobileNetV2 (224×224)** | **4.3 ms** (`Cosine 0.999863`) | 2.00 ms | — | Same (`0` ops on the CPU) |
-| **SSD-MobileNetV1 (300×300)** | **10.7 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | 6 `CONV_2D` declined, boundary transposes |
+| **SSD-MobileNetV1 (300×300)** | **9.7 ms** (`Cosine 0.999981` pre-NMS) | — | ~24.4 ms (`SSDLite MobileDet`) | 6 `CONV_2D` declined, boundary transposes |
 | **InceptionV1 (224×224)** | **8.7 ms** (`Cosine 0.999999`) | — | — | `MAX_POOL_2D`: 4 on the NN engine, 9 as CPU steps inside the NPU graph |
 | **YOLOv8n (640×640 INT8), network only** | **~20.3 ms** | 12.60 ms | ~33 ms (`YOLOX` reference) | SiLU as separate jobs (up to ~9 ms; the vendor fuses it, with per-tensor weights); `RESIZE×2` and `MAX_POOL×3` as CPU steps inside the NPU graph |
 | **YOLOv8n with box decoding on the CPU** | **25.8 ms** (right detections on a photo) | — | — | Box decoding is only 0.25 ms; the rest is the NPU part with its CPU steps (see below) |
