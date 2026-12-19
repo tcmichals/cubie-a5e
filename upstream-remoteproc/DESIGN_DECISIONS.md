@@ -489,3 +489,8 @@ remoteproc start/stop, RPMsg ping. This is also the central claim of the E902 ar
   comparison with the vendor's `.nb` files; that is left to Mesa developers. Anyone who wants the
   vendor's speed can run Allwinner's own stack on Radxa's 5.15 image (our mainline images have no
   `vipcore` driver).
+- The project stays on the open-source path, etnaviv + Mesa Teflon (owner, 2026-12-18). The
+  Allwinner stack is not ported. If someone wants the vendor's speed later, it can be tried: running
+  `.nb` files needs only the `vipcore` kernel driver (open, MIT/GPL, in `radxa/allwinner-bsp`,
+  `drivers/npu/aw_nna_vip/vip2/`, version 1.13.0 / VIPLite 2.0.3) ported to 7.1, plus the closed
+  VIPLite library, which the image would not ship. OpenVX and `galcore` are not needed for `.nb` files.
