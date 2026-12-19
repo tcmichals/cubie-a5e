@@ -319,7 +319,9 @@ def invoke_problem(result):
     det = result.get("deterministic")
     if det is False:
         return (f"outputs differ between invokes ({result.get('distinct_outputs')} different, "
-                f"first change at invoke {result.get('first_divergent_invoke')})")
+                f"first change at invoke {result.get('first_divergent_invoke')}, "
+                f"invokes per output {result.get('output_counts')}, "
+                f"differing invokes {result.get('divergent_invokes')})")
     if det is None:
         return "no per-invoke output check in the result"
     return ""
@@ -481,6 +483,8 @@ def summarize_runs(results):
             "first_cosine": (r.get("accuracy_first") or {}).get("cosine"),
             "deterministic": r.get("deterministic"),
             "distinct_outputs": r.get("distinct_outputs"),
+            "divergent_invokes": r.get("divergent_invokes"),
+            "output_counts": r.get("output_counts"),
             "invokes": per.get("invokes"),
             "output_digest": r.get("output_digest"),
             "latency_ms": (r.get("latency_ms") or {}).get("mean"),

@@ -739,6 +739,10 @@ def invoke_check(invoke_outputs, warmup, ref_outputs=None, output_types=()):
         "deterministic": len(distinct) == 1,
         "distinct_outputs": len(distinct),
         "first_divergent_invoke": diverged,
+        # Which invokes differ from the first, and how many gave each output:
+        # tells a single wrong invoke from a lasting change.
+        "divergent_invokes": [i for i, d in enumerate(digests) if d != digests[0]][:100],
+        "output_counts": [digests.count(d) for d in distinct],
         "output_digest": digests[0],
     }
     if ref_outputs is None:
@@ -774,6 +778,8 @@ def invoke_fields(check):
         "deterministic": check["deterministic"],
         "distinct_outputs": check["distinct_outputs"],
         "first_divergent_invoke": check["first_divergent_invoke"],
+        "divergent_invokes": check.get("divergent_invokes"),
+        "output_counts": check.get("output_counts"),
         "output_digest": check["output_digest"],
         "per_invoke": {"invokes": check["invokes"], "warmup": check["warmup"],
                        "cosine": check.get("cosine"), "max_diff": check.get("max_diff")},
@@ -1470,7 +1476,9 @@ def main(argv=None):
                 if chk and not chk["deterministic"]:
                     print(
                         f"  [FAIL] {wl['name']} teflon: {chk['distinct_outputs']} different outputs over "
-                        f"{chk['invokes']} invokes (first change at invoke {chk['first_divergent_invoke']})",
+                        f"{chk['invokes']} invokes (first change at invoke {chk['first_divergent_invoke']}; "
+                        f"invokes per output {chk.get('output_counts')}, differing invokes "
+                        f"{chk.get('divergent_invokes')})",
                         file=sys.stderr,
                     )
                     _dump_distinct_outputs(args, wl["name"], "teflon", res["invoke_outputs"])

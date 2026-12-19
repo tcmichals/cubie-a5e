@@ -369,6 +369,15 @@ class EndToEndRepeatAndCompare(unittest.TestCase):
 class PerInvokeCheck(unittest.TestCase):
     """tools/npu_perf_compare.py: every invoke is compared, not only the last one."""
 
+    def test_single_wrong_invoke_is_listed(self):
+        ref = [bytes(range(100))]
+        bad = [bytes(range(99)) + b"\x00"]
+        c = npu_perf_compare.invoke_check([ref, ref, bad, ref, ref], 0)
+        self.assertEqual(c["divergent_invokes"], [2])
+        self.assertEqual(c["output_counts"], [4, 1])
+        f = npu_perf_compare.invoke_fields(c)
+        self.assertEqual(f["divergent_invokes"], [2])
+
     def test_stale_first_invoke_is_seen(self):
         ref = [bytes([128 + (i % 50) for i in range(200)])]
         stale = [bytes([128] * 200)]                   # first invoke read a buffer not yet written
@@ -376,6 +385,8 @@ class PerInvokeCheck(unittest.TestCase):
         self.assertFalse(c["deterministic"])
         self.assertEqual(c["distinct_outputs"], 2)
         self.assertEqual(c["first_divergent_invoke"], 1)
+        self.assertEqual(c["divergent_invokes"], [1, 2, 3])
+        self.assertEqual(c["output_counts"], [1, 3])
         self.assertEqual(c["cosine"][1:], [1.0, 1.0, 1.0])
         self.assertLess(c["first"]["cosine"], 0.5)
         self.assertEqual(c["worst"]["cosine"], c["first"]["cosine"])
