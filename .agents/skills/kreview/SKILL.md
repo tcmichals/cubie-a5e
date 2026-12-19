@@ -11,6 +11,15 @@ Before starting the review, consult the detailed references:
 - **Peer Driver Benchmarks**: [references/peer_drivers.md](references/peer_drivers.md)
 - **Kernel Lore Submission Traps**: [references/lore_guidelines.md](references/lore_guidelines.md)
 - **Project Design Decisions**: [upstream-remoteproc/DESIGN_DECISIONS.md](../../../upstream-remoteproc/DESIGN_DECISIONS.md)
+- **General kernel review prompts (Chris Mason, `masoncl/review-prompts`, MIT)**: a local clone at
+  `~/projects/cubie/downloads/review-prompts/kernel/` (pinned at commit `5865de7`; if it is missing,
+  `git clone https://github.com/masoncl/review-prompts` there and check out that commit). Read
+  `review-core.md` and `false-positive-guide.md`, then the `subsystem/*.md` files matching the files the
+  commits touch, for example `drm.md` (etnaviv), `networking-drivers.md` (stmmac), `dt-bindings.md`,
+  `of.md`, `arm64.md`, `locking.md`, `pm.md`, `pmdomain.md`, `kunit.md`, `workqueue.md`, `media.md`,
+  `usb-storage.md`. Apply them in addition to the tiers below; where they and this project's rules or
+  DESIGN_DECISIONS.md disagree, the project's rules win and the difference is reported to the owner.
+  Do not run its `setup.sh`: it would install a second `/kreview` (owner, 2026-12-18).
 
 ---
 
