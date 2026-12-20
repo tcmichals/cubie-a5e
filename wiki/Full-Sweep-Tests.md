@@ -2,57 +2,57 @@
 
 Every full sweep (`tools/run_full_sweep.py`) on the Radxa Cubie A5E, from the first run to now: the E906 remoteproc, message box, rpmsg and UIO paths, KUnit on the board, and the performance of each IPC path. Generated from [`test_sweep_history.json`](https://github.com/tcmichals/cubie-a5e/blob/main/test_sweep_history.json) by `tools/make_sweep_wiki.py`; do not edit by hand.
 
-**30 runs** from 2026-10-02 to 2026-11-08: 20 PASS, 10 FAIL. Kernel flavors: `preempt`, `preempt+lockdep`, `rt`, `rt+lockdep`. Latest: run #30 on `c98ae2c88913` (rt+lockdep), **PASS**, KUnit 60/60.
+**33 runs** from 2026-10-02 to 2026-12-20: 21 PASS, 12 FAIL. Kernel flavors: `preempt`, `preempt+lockdep`, `rt`, `rt+lockdep`. Latest: run #33 on `2d5b04a9ed7c` (rt), **PASS**, KUnit 58/58.
 
 ## Current performance (PREEMPT_RT)
 
-Median and range over the last 10 passing RT runs (#12–#29).
+Median and range over the last 10 passing RT runs (#17–#33).
 
 | Path | Median | Min | Max | Spread | Latest |
 |---|---:|---:|---:|---:|---:|
-| rpmsg ping round trip, vrings in DRAM (Profile 1) | 167.0 µs | 161.8 | 172.0 | 6% | 623.0 |
-| rpmsg ping jitter, DRAM | 9.5 µs | 8.2 | 22.3 | 149% | 216.2 |
-| rpmsg ping rate, DRAM | 5,959 msg/s | 5,786 | 6,151 | 6% | 1,601 |
-| rpmsg ping round trip, vrings in SRAM (Profile 2) | 130.1 µs | 126.1 | 138.2 | 9% | 585.4 |
-| rpmsg ping rate, SRAM | 7,639 msg/s | 7,187 | 7,885 | 9% | 1,703 |
-| rpmsg stress, DRAM, 16 in flight | 11,544 msg/s | 11,144 | 11,652 | 4% | 3,928 |
-| rpmsg stress, SRAM, 16 in flight | 20,397 msg/s | 20,205 | 20,450 | 1% | 4,203 |
-| ping, firmware in DRAM | 192.9 µs | 184.1 | 201.8 | 9% | 193.2 |
-| ping rate, firmware in DRAM, 16 in flight | 5,108 msg/s | 5,002 | 5,218 | 4% | 5,118 |
-| UIO direct to SRAM, polling (Profile 3) | 13.8 µs | 13.6 | 14.7 | 8% | 13.9 |
-| UIO direct, rate | 8,982 msg/s | 8,789 | 8,995 | 2% | 8,497 |
-| UIO direct, bandwidth | 8.8 MB/s | 8.6 | 8.8 | 2% | 8.3 |
-| UIO with the mailbox interrupt | 59.3 µs | 58.8 | 60.1 | 2% | 48.7 |
-| UIO from Python | 32.6 µs | 32.0 | 35.9 | 12% | 86.6 |
+| rpmsg ping round trip, vrings in DRAM (Profile 1) | 167.0 µs | 161.8 | 167.8 | 4% | 167.6 |
+| rpmsg ping jitter, DRAM | 9.5 µs | 8.2 | 11.0 | 29% | 9.9 |
+| rpmsg ping rate, DRAM | 5,959 msg/s | 5,823 | 6,151 | 6% | 5,823 |
+| rpmsg ping round trip, vrings in SRAM (Profile 2) | 130.1 µs | 126.1 | 133.7 | 6% | 133.7 |
+| rpmsg ping rate, SRAM | 7,639 msg/s | 7,252 | 7,885 | 8% | 7,252 |
+| rpmsg stress, DRAM, 16 in flight | 11,566 msg/s | 11,415 | 11,652 | 2% | 11,571 |
+| rpmsg stress, SRAM, 16 in flight | 20,397 msg/s | 20,382 | 20,450 | 0% | 20,382 |
+| ping, firmware in DRAM | 192.2 µs | 184.1 | 201.8 | 9% | 192.1 |
+| ping rate, firmware in DRAM, 16 in flight | 5,119 msg/s | 5,002 | 5,218 | 4% | 5,130 |
+| UIO direct to SRAM, polling (Profile 3) | 13.7 µs | 13.6 | 14.1 | 4% | 13.6 |
+| UIO direct, rate | 8,982 msg/s | 8,789 | 9,191 | 4% | 9,191 |
+| UIO direct, bandwidth | 8.8 MB/s | 8.6 | 9.0 | 5% | 9.0 |
+| UIO with the mailbox interrupt | 59.3 µs | 58.8 | 60.1 | 2% | 59.3 |
+| UIO from Python | 33.5 µs | 32.0 | 35.9 | 11% | 34.5 |
 | message box ping, TX done by poll | 166.9 µs | 166.3 | 167.2 | 1% | – |
 | message box ping p99, poll | 194.6 µs | 193.2 | 195.2 | 1% | – |
-| message box ping, TX done by write interrupt | 167.0 µs | 166.2 | 167.3 | 1% | 608.4 |
-| message box ping p99, write interrupt | 195.0 µs | 192.3 | 197.0 | 2% | 681.7 |
+| message box ping, TX done by write interrupt | 167.0 µs | 166.2 | 167.7 | 1% | 167.7 |
+| message box ping p99, write interrupt | 195.5 µs | 192.3 | 199.6 | 4% | 199.6 |
 | FreeRTOS firmware ping, poll | 192.5 µs | 188.7 | 195.1 | 3% | – |
-| FreeRTOS firmware ping, write interrupt | 187.6 µs | 186.2 | 191.0 | 3% | 661.3 |
+| FreeRTOS firmware ping, write interrupt | 187.7 µs | 186.2 | 191.0 | 3% | 189.0 |
 
 ## Kernel flavors
 
 Latest passing run of each flavor.
 
-| Path | `rt` (#29) | `preempt` (#25) | `rt+lockdep` (#30) | `preempt+lockdep` (#26) |
+| Path | `rt` (#33) | `preempt` (#25) | `rt+lockdep` (#30) | `preempt+lockdep` (#26) |
 |---|---:|---:|---:|---:|
-| rpmsg ping round trip, vrings in DRAM (Profile 1) | 167.2 µs | 147.0 µs | 623.0 µs | 364.9 µs |
-| rpmsg ping round trip, vrings in SRAM (Profile 2) | 129.6 µs | 112.8 µs | 585.4 µs | 334.9 µs |
-| rpmsg ping rate, DRAM | 5,952 msg/s | 6,772 msg/s | 1,601 msg/s | 2,730 msg/s |
-| rpmsg stress, SRAM, 16 in flight | 20,384 msg/s | 20,481 msg/s | 4,203 msg/s | 9,370 msg/s |
-| UIO with the mailbox interrupt | 59.1 µs | 27.9 µs | 48.7 µs | 27.2 µs |
-| UIO from Python | 32.3 µs | 49.8 µs | 86.6 µs | 66.2 µs |
-| message box ping p99, write interrupt | 193.9 µs | 165.8 µs | 681.7 µs | 449.8 µs |
+| rpmsg ping round trip, vrings in DRAM (Profile 1) | 167.6 µs | 147.0 µs | 623.0 µs | 364.9 µs |
+| rpmsg ping round trip, vrings in SRAM (Profile 2) | 133.7 µs | 112.8 µs | 585.4 µs | 334.9 µs |
+| rpmsg ping rate, DRAM | 5,823 msg/s | 6,772 msg/s | 1,601 msg/s | 2,730 msg/s |
+| rpmsg stress, SRAM, 16 in flight | 20,382 msg/s | 20,481 msg/s | 4,203 msg/s | 9,370 msg/s |
+| UIO with the mailbox interrupt | 59.3 µs | 27.9 µs | 48.7 µs | 27.2 µs |
+| UIO from Python | 34.5 µs | 49.8 µs | 86.6 µs | 66.2 µs |
+| message box ping p99, write interrupt | 199.6 µs | 165.8 µs | 681.7 µs | 449.8 µs |
 
 ## Trends (PREEMPT_RT, passing runs)
 
 ```mermaid
 xychart-beta
     title "rpmsg round trip, DRAM vrings"
-    x-axis ["#1", "#2", "#3", "#4", "#7", "#10", "#11", "#12", "#17", "#18", "#19", "#20", "#22", "#24", "#27", "#28", "#29"]
+    x-axis ["#1", "#2", "#3", "#4", "#7", "#10", "#11", "#12", "#17", "#18", "#19", "#20", "#22", "#24", "#27", "#28", "#29", "#33"]
     y-axis "µs" 0 --> 1459
-    line [200.2, 1242.4, 189.9, 517.8, 193.9, 169.7, 167.2, 172.0, 162.7, 161.8, 165.9, 166.1, 167.5, 167.8, 166.8, 167.4, 167.2]
+    line [200.2, 1242.4, 189.9, 517.8, 193.9, 169.7, 167.2, 172.0, 162.7, 161.8, 165.9, 166.1, 167.5, 167.8, 166.8, 167.4, 167.2, 167.6]
 ```
 
 Runs before #8 used TX done by the 1 ms poll with the old FIFO pacing; the spikes are messages that waited a full poll period.
@@ -60,25 +60,25 @@ Runs before #8 used TX done by the 1 ms poll with the old FIFO pacing; the spike
 ```mermaid
 xychart-beta
     title "rpmsg round trip, SRAM vrings"
-    x-axis ["#10", "#11", "#12", "#17", "#18", "#19", "#20", "#22", "#24", "#27", "#28", "#29"]
+    x-axis ["#10", "#11", "#12", "#17", "#18", "#19", "#20", "#22", "#24", "#27", "#28", "#29", "#33"]
     y-axis "µs" 123 --> 141
-    line [133.0, 130.5, 138.2, 126.1, 130.3, 128.9, 129.7, 131.3, 130.7, 130.0, 131.3, 129.6]
+    line [133.0, 130.5, 138.2, 126.1, 130.3, 128.9, 129.7, 131.3, 130.7, 130.0, 131.3, 129.6, 133.7]
 ```
 
 ```mermaid
 xychart-beta
     title "rpmsg stress, SRAM vrings"
-    x-axis ["#10", "#11", "#12", "#17", "#18", "#19", "#20", "#22", "#24", "#27", "#28", "#29"]
+    x-axis ["#10", "#11", "#12", "#17", "#18", "#19", "#20", "#22", "#24", "#27", "#28", "#29", "#33"]
     y-axis "msg/s" 17943 --> 20868
-    line [18361.0, 18749.0, 20204.9, 20391.7, 20443.7, 20393.0, 20441.3, 20450.2, 20397.2, 20447.2, 20396.8, 20384.3]
+    line [18361.0, 18749.0, 20204.9, 20391.7, 20443.7, 20393.0, 20441.3, 20450.2, 20397.2, 20447.2, 20396.8, 20384.3, 20382.1]
 ```
 
 ```mermaid
 xychart-beta
     title "UIO with the mailbox interrupt"
-    x-axis ["#10", "#11", "#12", "#17", "#18", "#19", "#20", "#22", "#24", "#27", "#28", "#29"]
+    x-axis ["#10", "#11", "#12", "#17", "#18", "#19", "#20", "#22", "#24", "#27", "#28", "#29", "#33"]
     y-axis "µs" 57 --> 61
-    line [58.0, 59.6, 59.5, 58.8, 58.9, 59.3, 59.2, 59.4, 59.8, 60.1, 59.3, 59.1]
+    line [58.0, 59.6, 59.5, 58.8, 58.9, 59.3, 59.2, 59.4, 59.8, 60.1, 59.3, 59.1, 59.3]
 ```
 
 ## Phases
@@ -125,6 +125,9 @@ matched text the 10-26 refactor changed and did not count toward the result then
 
 | Run | Date | Kernel | Flavor | Result | KUnit | DRAM RTT | SRAM RTT | SRAM stress | UIO IRQ |
 |---:|---|---|---|---|---:|---:|---:|---:|---:|
+| #33 | 2026-12-20 09:09 | `2d5b04a9ed7c` | rt | PASS | 58/58 | 167.6 | 133.7 | 20,382 | 59.3 |
+| #32 | 2026-12-20 08:53 | `2d5b04a9ed7c` | rt | **FAIL** | 58/58 | 171.0 | 131.3 | 20,429 | 59.3 |
+| #31 | 2026-12-20 08:47 | `2d5b04a9ed7c` | rt | **FAIL** | 58/58 | 171.4 | 135.7 | 20,434 | 66.3 |
 | #30 | 2026-11-08 11:22 | `c98ae2c88913` | rt+lockdep | PASS | 60/60 | 623.0 | 585.4 | 4,203 | 48.7 |
 | #29 | 2026-11-07 17:23 | `da2fdad67e0d` | rt | PASS | 60/60 | 167.2 | 129.6 | 20,384 | 59.1 |
 | #28 | 2026-10-29 19:20 | `0a77050147bd` | rt | PASS | 63/63 | 167.4 | 131.3 | 20,397 | 59.3 |

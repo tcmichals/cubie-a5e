@@ -88,3 +88,43 @@ Because the **Cubie A7Z** uses the exact same Allwinner A733 silicon as the **Cu
 2. **Clock Tree & Base Registers**: Shared Main CCU (`0x02002000`), PRCM R_CCU (`0x07010000`), PRCM R_PIO (`0x07025000`), PMIC I2C (`0x07083000`).
 3. **Interrupt Table**: Identical GICv3 interrupt map (GIC-600 @ `0x03400000`/`0x03460000`).
 4. **Device Tree**: `sun60i-a733-cubie-a7z.dts` simply disables the `gmac0`/`gmac1` nodes and routes USB over Type-C ports.
+
+---
+
+## E902 I/O plan: I2C, SPI and dual SPI at the same time (desk study, 2026-12-20)
+
+Read from the A733 manual, the v2.00 schematic and our source; **nothing here is tested on hardware**.
+The three buses are separate controllers with their own pins, FIFOs and interrupts, so they can run
+at the same time. There is only one S_SPI, so one of the two SPI buses is SPI2 from the main domain.
+
+| Signal | Pin | Header | Mux |
+|---|---|---|---|
+| S_SPI0 CLK / MOSI / MISO (gyro, full duplex) | PL5 / PL6 / PL7 | 22 / 13 / 15 | 4 |
+| Gyro chip select (GPIO, 10k pull-up) | PB4 | 36 | 1 |
+| Gyro data ready | PM3 | 33 | 14 |
+| SPI2 CS0 / CLK / MOSI / MISO (dual) | PB0 / PB1 / PB2 / PB3 | 7 / 11 / 29 / 31 | 4 |
+| S_TWI2 SCK / SDA (external pull-ups) | PM4 / PM5 | 37 / 32 | 3 |
+
+PB4 is I2S0 MCLK, so this excludes I2S audio on the header. PM5 is USB_HOST_EN on the A7A: never
+apply an A7Z overlay with these pins to an A7A.
+
+Rules:
+- The E902 never writes a register Linux also writes: port L/M data registers (no set/clear registers)
+  and `S_TWI_BGR_REG` (PRCM `0x19C`), which also holds the PMIC I2C clock and reset.
+- Linux holds clocks, resets and pins through the remoteproc node (bulk clocks as in
+  `imx_dsp_rproc.c`) and binds no driver to these controllers. Do not rely on `clk_ignore_unused`.
+- Interrupts: S_SPI 38, S_TWI2 33 and port M 28 arrive directly. SPI2 (GIC 58) arrives on line 57
+  after `INTC_CONFIG_REG0` (`0x02056010`) bit 26 is set; that bit rule is inferred.
+- Linux chains a handler on every GPIO bank, so a data-ready interrupt also reaches Linux. Start with a
+  timer-paced gyro read.
+
+Load estimate with guessed register costs: about 14 % of the E902 at 200 MHz for an 8 kHz gyro, a
+4 kHz 64-byte dual transfer and two 100 Hz I2C sensors; about 34 % if register access is 3x slower.
+
+Missing: an A733 SPI driver (`firmware/common/hal/spi.cpp` is T527 only), an I2C driver, a CLIC interrupt
+dispatcher for the E902, an A7Z overlay, and the clock/reset list in `sunxi_rproc.c`.
+
+Bench test: S_SPI0 MOSI-MISO jumper with a changing pattern, an SPI flash read in dual mode (`0x3B`) and
+compared with a single-mode read, an I2C EEPROM write/read. First each alone, then all three for
+10 minutes while Linux uses the LED, the PMIC and the cameras. Any mismatch, timeout or missing transfer
+fails. Removing the jumper, flash or EEPROM must make the test fail.

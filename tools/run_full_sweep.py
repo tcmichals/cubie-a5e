@@ -170,6 +170,9 @@ def run_ssh(cmd, timeout=30, report_timeout=True):
 
     try:
         res = subprocess.run(ssh_cmd, capture_output=True, text=True, timeout=timeout, env=env)
+        # 255 is ssh's own failure, not the command's: say so, or it looks like a test that sent nothing
+        if res.returncode == 255 and cmd != "reboot":
+            print(f"  \033[91m[SSH] exit 255 (connection): {res.stderr.strip() or 'no message'}; command: {cmd[:100]}\033[0m")
         return res.returncode, res.stdout.strip(), res.stderr.strip()
     except subprocess.TimeoutExpired as e:
         # Dropping the SSH session does not stop the command on the board. Kill
@@ -258,7 +261,13 @@ def set_overlay_and_reboot(overlay_str, cmdline_str=None, base_dtb=None):
     except subprocess.TimeoutExpired:
         pass
     time.sleep(8)
-    return wait_for_target()
+    up = wait_for_target()
+    # Fixed clock, as in the runs the history compares with: schedutil (S20power-opt, since
+    # 2026-11-10) adds 5 us to the UIO interrupt round trip (A5E, 2026-12-20: 64 -> 59 us)
+    _, gov, _ = run_ssh("for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do "
+                        "echo performance > $g; cat $g; done 2>/dev/null")
+    print(f"[CONFIG] CPU governor: {' '.join(gov.split()) or 'none'}")
+    return up
 
 def ping_exchanged(code, out, expected=1000, require_integrity=True):
     """

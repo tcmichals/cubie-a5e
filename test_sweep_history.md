@@ -1,8 +1,8 @@
 # Silicon Sweep Performance History & Regression Tracking
 
-- **Total Recorded Runs**: 30
-- **Latest Run**: Run #30 (2026-11-08 11:22:16)
-- **Kernel Commit**: `c98ae2c88913` | **Firmware/Tools Commit**: `9283479`
+- **Total Recorded Runs**: 33
+- **Latest Run**: Run #33 (2026-12-20 09:09:46)
+- **Kernel Commit**: `2d5b04a9ed7c` | **Firmware/Tools Commit**: `664d6f6`
 - **Latest Overall Status**: **PASS**
 
 ## Engineering Invariants & Code Hygiene Audit
@@ -22,42 +22,42 @@ SLOW fails the sweep; FAST is reported only; NEW has fewer than 3 earlier runs.
 
 | Metric | Current | Median | Range | Runs | Verdict |
 | :--- | ---: | ---: | :---: | :---: | :---: |
-| mbx_isr_freertos_p99_us | 764.46 | - | - | 0 | **NEW** |
-| mbx_isr_freertos_rate_msgs_s | 1509.10 | - | - | 0 | **NEW** |
-| mbx_isr_freertos_rtt_us | 661.26 | - | - | 0 | **NEW** |
-| mbx_isr_ping_p99_us | 681.67 | - | - | 0 | **NEW** |
-| mbx_isr_ping_rate_msgs_s | 1638.90 | - | - | 0 | **NEW** |
-| mbx_isr_ping_rtt_us | 608.38 | - | - | 0 | **NEW** |
-| mbx_isr_stress_rate_msgs_s | 4133.30 | - | - | 0 | **NEW** |
-| p1_dram_rtt_us | 193.23 | - | - | 0 | **NEW** |
-| p1_dram_w16_rate_msgs_s | 5117.60 | - | - | 0 | **NEW** |
-| p1_rpmsg_jitter_us | 216.24 | - | - | 0 | **NEW** |
-| p1_rpmsg_rate_msgs_s | 1601.00 | - | - | 0 | **NEW** |
-| p1_rpmsg_rtt_us | 623.04 | - | - | 0 | **NEW** |
-| p1_stress_rate_msgs_s | 3927.90 | - | - | 0 | **NEW** |
-| p2_rpmsg_rate_msgs_s | 1703.00 | - | - | 0 | **NEW** |
-| p2_rpmsg_rtt_us | 585.36 | - | - | 0 | **NEW** |
-| p2_stress_rate_msgs_s | 4202.80 | - | - | 0 | **NEW** |
-| p3_shm_bandwidth_mb_s | 8.30 | - | - | 0 | **NEW** |
-| p3_shm_rate_msgs_s | 8496.70 | - | - | 0 | **NEW** |
-| p3_shm_rtt_us | 13.86 | - | - | 0 | **NEW** |
-| p3_uio_irq_rtt_us | 48.69 | - | - | 0 | **NEW** |
-| p3_uio_py_rate_msgs_s | 151.00 | - | - | 0 | **NEW** |
-| p3_uio_py_rtt_us | 86.61 | - | - | 0 | **NEW** |
+| mbx_isr_freertos_p99_us | 226.58 | 220.29 | 198.26 .. 242.32 | 5 | **OK** |
+| mbx_isr_freertos_rate_msgs_s | 5270.20 | 5308.90 | 4778.01 .. 5839.79 | 5 | **OK** |
+| mbx_isr_freertos_rtt_us | 189.05 | 187.64 | 168.87 .. 206.40 | 5 | **OK** |
+| mbx_isr_ping_p99_us | 199.58 | 195.00 | 175.50 .. 214.50 | 5 | **OK** |
+| mbx_isr_ping_rate_msgs_s | 5940.10 | 5965.40 | 5368.86 .. 6561.94 | 5 | **OK** |
+| mbx_isr_ping_rtt_us | 167.69 | 166.95 | 150.26 .. 183.65 | 5 | **OK** |
+| mbx_isr_stress_rate_msgs_s | 11570.90 | 11568.60 | 10411.74 .. 12725.46 | 5 | **OK** |
+| p1_dram_rtt_us | 192.12 | 192.87 | 173.58 .. 212.16 | 10 | **OK** |
+| p1_dram_w16_rate_msgs_s | 5130.50 | 5108.10 | 4597.29 .. 5618.91 | 10 | **OK** |
+| p1_rpmsg_jitter_us | 9.93 | 9.47 | 0.00 .. 18.95 | 10 | **OK** |
+| p1_rpmsg_rate_msgs_s | 5822.80 | 5959.35 | 5363.41 .. 6555.29 | 10 | **OK** |
+| p1_rpmsg_rtt_us | 167.62 | 166.99 | 150.29 .. 183.69 | 10 | **OK** |
+| p1_stress_rate_msgs_s | 11571.00 | 11544.35 | 10389.91 .. 12698.78 | 10 | **OK** |
+| p2_rpmsg_rate_msgs_s | 7252.40 | 7638.95 | 6875.06 .. 8402.84 | 10 | **OK** |
+| p2_rpmsg_rtt_us | 133.74 | 130.15 | 117.13 .. 143.16 | 10 | **OK** |
+| p2_stress_rate_msgs_s | 20382.10 | 20397.00 | 18357.30 .. 22436.70 | 10 | **OK** |
+| p3_shm_bandwidth_mb_s | 8.98 | 8.77 | 7.89 .. 9.65 | 10 | **OK** |
+| p3_shm_rate_msgs_s | 9190.90 | 8982.20 | 8083.98 .. 9880.42 | 10 | **OK** |
+| p3_shm_rtt_us | 13.60 | 13.81 | 11.81 .. 15.81 | 10 | **OK** |
+| p3_uio_irq_rtt_us | 59.28 | 59.32 | 53.39 .. 65.25 | 10 | **OK** |
+| p3_uio_py_rate_msgs_s | 163.70 | 160.00 | 120.00 .. 200.00 | 10 | **OK** |
+| p3_uio_py_rtt_us | 34.50 | 32.56 | 24.42 .. 40.70 | 10 | **OK** |
 
 ## Comparison Against Preceding Run
 
 | Metric | Previous Run | Current Run | Delta | Statistical Assessment |
 | :--- | :---: | :---: | :---: | :---: |
-| KUnit In-Kernel Tests (Passed) | N/A | 60 tests | `N/A` | ⚪ Baseline |
-| Profile 1 C++ Rpmsg RTT | N/A | 623.04 µs | `N/A` | ⚪ Baseline |
-| Profile 1 C++ Rpmsg Jitter | N/A | 216.24 µs | `N/A` | ⚪ Baseline |
-| Profile 1 C++ Rpmsg Rate | N/A | 1601.00 msgs/s | `N/A` | ⚪ Baseline |
-| Profile 2 C++ Rpmsg RTT | N/A | 585.36 µs | `N/A` | ⚪ Baseline |
-| Profile 3 C++ UIO Direct SRAM RTT | N/A | 13.86 µs | `N/A` | ⚪ Baseline |
-| Profile 3 C++ UIO Throughput | N/A | 8496.70 msgs/s | `N/A` | ⚪ Baseline |
-| Profile 3 C++ UIO Bandwidth | N/A | 8.30 MB/s | `N/A` | ⚪ Baseline |
-| Profile 3 Python UIO RTT | N/A | 86.61 µs | `N/A` | ⚪ Baseline |
+| KUnit In-Kernel Tests (Passed) | 58 tests | 58 tests | `+0 tests` | 🟢 Invariant (100% Pass) |
+| Profile 1 C++ Rpmsg RTT | 170.98 µs | 167.62 µs | `-3.37 µs (-2.0%)` | 🟢 Invariant (Within Normal Jitter Band) |
+| Profile 1 C++ Rpmsg Jitter | 10.19 µs | 9.93 µs | `-0.26 µs (-2.5%)` | 🟢 Invariant (Within Normal Jitter Band) |
+| Profile 1 C++ Rpmsg Rate | 5707.90 msgs/s | 5822.80 msgs/s | `+114.90 msgs/s (+2.0%)` | 🟢 Invariant (Within Normal Jitter Band) |
+| Profile 2 C++ Rpmsg RTT | 131.29 µs | 133.74 µs | `+2.45 µs (+1.9%)` | 🟢 Invariant (Within Normal Jitter Band) |
+| Profile 3 C++ UIO Direct SRAM RTT | 13.54 µs | 13.60 µs | `+0.06 µs (+0.4%)` | 🟢 Invariant (Within Normal Jitter Band) |
+| Profile 3 C++ UIO Throughput | 9010.00 msgs/s | 9190.90 msgs/s | `+180.90 msgs/s (+2.0%)` | 🟢 Invariant (Within Normal Jitter Band) |
+| Profile 3 C++ UIO Bandwidth | 8.80 MB/s | 8.98 MB/s | `+0.18 MB/s (+2.0%)` | 🟢 Invariant (Within Normal Jitter Band) |
+| Profile 3 Python UIO RTT | 34.02 µs | 34.50 µs | `+0.48 µs (+1.4%)` | 🟢 Invariant (Within Normal Jitter Band) |
 
 ## Every Run Against the Passing Runs Before It
 
@@ -95,11 +95,17 @@ SLOW: slower or lower rate than the band (fails the sweep since the check was ad
 | #28 | 2026-10-29 19:20 | `0a77050147bd` | rt | PASS | 29/29 | - |
 | #29 | 2026-11-07 17:23 | `da2fdad67e0d` | rt | PASS | 22/22 | - |
 | #30 | 2026-11-08 11:22 | `c98ae2c88913` | rt+lockdep | PASS | 0/0 | - |
+| #31 | 2026-12-20 08:47 | `2d5b04a9ed7c` | rt | FAIL | 21/22 | p3_uio_irq_rtt_us 66.3 vs 59.3 (SLOW) |
+| #32 | 2026-12-20 08:53 | `2d5b04a9ed7c` | rt | FAIL | 22/22 | - |
+| #33 | 2026-12-20 09:09 | `2d5b04a9ed7c` | rt | PASS | 22/22 | - |
 
 ## Historical Runs Timeline
 
 | Run # | Timestamp | Kernel | Tools | Status | KUnit | P1 Rpmsg RTT | P3 UIO RTT | P3 UIO Rate |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| #33 | 2026-12-20 09:09:46 | `2d5b04a9ed7c` | `664d6f6` | **PASS** | 58/58 | 167.62 µs | 13.60 µs | 9,191/s |
+| #32 | 2026-12-20 08:53:50 | `2d5b04a9ed7c` | `664d6f6` | **FAIL** | 58/58 | 170.98 µs | 13.54 µs | 9,010/s |
+| #31 | 2026-12-20 08:47:02 | `2d5b04a9ed7c` | `664d6f6` | **FAIL** | 58/58 | 171.38 µs | 14.48 µs | 8,990/s |
 | #30 | 2026-11-08 11:22:16 | `c98ae2c88913` | `9283479` | **PASS** | 60/60 | 623.04 µs | 13.86 µs | 8,497/s |
 | #29 | 2026-11-07 17:23:22 | `da2fdad67e0d` | `89bf219` | **PASS** | 60/60 | 167.20 µs | 13.89 µs | 8,982/s |
 | #28 | 2026-10-29 19:20:54 | `0a77050147bd` | `a31e437` | **PASS** | 63/63 | 167.39 µs | 13.57 µs | 8,793/s |
@@ -117,7 +123,4 @@ SLOW: slower or lower rate than the band (fails the sweep since the check was ad
 | #16 | 2026-10-17 13:06:22 | `82b64e947b5b` | `eb598cb` | **FAIL** | 51/51 | 172.69 µs | 13.74 µs | 8,973/s |
 | #15 | 2026-10-17 12:33:23 | `82b64e947b5b` | `eb598cb` | **FAIL** | 51/51 | 169.68 µs | 14.45 µs | 8,985/s |
 | #14 | 2026-10-17 11:51:49 | `82b64e947b5b` | `eb598cb` | **FAIL** | 51/51 | 167.59 µs | 14.35 µs | 8,986/s |
-| #13 | 2026-10-16 21:01:29 | `82b64e947b5b` | `24890e7` | **FAIL** | 47/47 | 170.54 µs | 13.59 µs | 8,791/s |
-| #12 | 2026-10-16 20:16:16 | `82b64e947b5b` | `24890e7` | **PASS** | 47/47 | 171.95 µs | 14.66 µs | 8,995/s |
-| #11 | 2026-10-16 04:10:37 | `82b64e947b5b` | `2872b3e` | **PASS** | 47/47 | 167.21 µs | 13.65 µs | 8,823/s |
 

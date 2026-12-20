@@ -235,6 +235,38 @@ measurement. Drawbacks: weight not published (weigh it), 30 mm-tall case, fins d
 closed case standing on a desk, and reported standoff thread problems. Good as a bench reference
 for what a well-coupled sink achieves; probably not the flight solution.
 
+Owner, 2026-12-20: the case's bottom part is not just a half shell, so it cannot be used on its own
+as the flight heat sink.
+
+### Fanless candidate: painted aluminium sheet (2026-12-20, calculated, not measured)
+
+Flat plate with natural convection, radiation (emissivity 0.9), spreading from a 15 x 15 mm shim and
+1.77 °C/W from junction to plate. The SoC power is not measured (guess: 2-3 W idle, 4-5 W with four
+loaded cores). Uncertainty about ±8 °C (guess).
+
+| Option | Weight | 25 °C room, 3 W / 5 W | 35 °C room, 3 W / 5 W |
+|---|---|---|---|
+| **100 x 100 x 1 mm pure Al, painted, plate above the board** | 27 g | **50 / 64 °C** | **59 / 73 °C** |
+| Same, close to the ground | 27 g | 55 / 72 | 64 / 81 |
+| Same, unpainted | 27 g | 60 / 79 | 70 / 89 |
+| 120 x 100 x 1 mm, painted | 32 g | 47 / 61 | 57 / 70 |
+| Same Sky HSB22-606010 finned, 60 x 60 x 10 mm (from its published rise) | 80 g | 58 / 77 | 68 / 87 |
+
+No off-the-shelf finned sink found meets 70 °C and 40 g. In direct sun a black plate gets far hotter
+(97 °C at 5 W, 25 °C); matt white about 75 °C.
+
+Bench stack: non-conductive paste; copper shim 15 x 15 mm turned 45° with the SoC, thickness =
+3.0 mm - measured SoC height - 0.5 mm (+0.1/-0); 0.5 mm soft pad, 20 x 20 mm; 1 mm sheet (1050/1060),
+matt paint on both faces, bare at the pad; four 3.0 mm spacers on the 49 x 58 mm holes; notch at the TF
+slot. Kapton on the inner face and over the RJ45 tails. About 34 g in total.
+
+Measure the 5 V input power first: above about 5.5 W SoC power this sheet does not hold 70 °C. Pass for
+a 25 °C room: hottest zone minus room <= 45 °C after 30 minutes of 4-core load; abort at 85 °C.
+
+To check by eye and calipers, because the STEP model disagrees with section 2: whether the SoC centre is
+20.1 mm from the header edge or from the opposite (USB-C) edge, whether the 40-pin header has bottom tails,
+and the SoC height (1.0 mm in the model, 1.84 mm in an unverified T527 draft).
+
 ### Fan as a fallback
 
 The 2026-11-11 test showed a small fan alone takes the idle temperature from 87 °C to ~47 °C. If
