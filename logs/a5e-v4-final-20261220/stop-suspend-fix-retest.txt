@@ -1,0 +1,75 @@
+== kunit
+sun55i_msgbox
+[   30.201817] # sunxi_rproc: pass:24 fail:0 skip:0 total:24
+== sleep refused while running
+rc=1 state=running
+[   33.509575] dwmac-sun55i 4510000.ethernet: PM: dpm_run_callback(): stmmac_resume returns -110
+[   33.509596] dwmac-sun55i 4510000.ethernet: PM: failed to resume: error -110
+[   33.664796] PM: suspend exit
+== 100 cycles
+sh: write error: Device or resource busy
+[    0.935352] 9p: Installing v9fs 9p2000 file system support
+[    1.026590] 9pnet: Installing 9P2000 support
+[    1.174485] remoteproc remoteproc0: Direct firmware load for riscv-firmware.elf failed with error -2
+[    1.174557] remoteproc remoteproc0: Direct firmware load for riscv-firmware.elf failed with error -2
+[    1.174569] remoteproc remoteproc0: request_firmware failed: -2
+[    2.399768]     ok 16 test_held_message_dropped_after_timeout
+[    2.413899] sun55i-msgbox-test test_tx_irq_startup_failure_leaves_rx_off.sun55i-msgbox-test: failed to request sun55i-msgbox-test-cpus: -107
+[    2.414528]     ok 31 test_tx_irq_startup_failure_leaves_rx_off
+[    2.423408] # sun55i_msgbox: pass:35 fail:0 skip:0 total:35
+[    2.423421] # Totals: pass:35 fail:0 skip:0 total:35
+dmesg lines 1360
+running
+== crash recovery
+carveout_memories
+coredump
+crash
+name
+recovery
+resource_table
+trace0
+crash 1: running
+crash 2: running
+crash 3: running
+crash 4: running
+crash 5: running
+== unbind/bind 10 while running
+REBIND BAD=0
+== stress
+------------------- Latency Statistics -------------------
+Min Latency    : 160.125 us
+Avg Latency    : 172.759 us
+Max Latency    : 1252.750 us
+Jitter (StdDev): 13.388 us
+
+---------------------- Percentiles ----------------------
+50th Percentile: 168.292 us
+90th Percentile: 189.333 us
+99th Percentile: 209.167 us
+99.9th Perc.   : 231.666 us
+==========================================================
+running
+== kernel log
+49178
+[   30.201118] sunxi-rproc-test test_suspend_refused_unless_offline.sunxi-rproc-test: stop the remote processor before system sleep
+[   30.201129] sunxi-rproc-test test_suspend_refused_unless_offline.sunxi-rproc-test: stop the remote processor before system sleep
+[   30.201817] # sunxi_rproc: pass:24 fail:0 skip:0 total:24
+[   32.391072] sunxi-rproc 7130000.remoteproc: stop the remote processor before system sleep
+[   32.391103] sunxi-rproc 7130000.remoteproc: PM: failed to suspend: error -16
+119
+118
+CYCLES=100 BAD=0
+running
+  Check   : Lightweight tag (PONG) & seq integrity matching   
+  Progress: 200 packets sent, last RTT: 164.38 us  Progress: 400 packets sent, last RTT: 163.62 us  Progress: 600 packets sent, last RTT: 168.75 us  Progress: 800 packets sent, last RTT: 173.00 us  Progress: 1000 packets sent, last RTT: 190.92 us  Progress: 1200 packets sent, last RTT: 165.83 us  Progress: 1400 packets sent, last RTT: 185.71 us  Progress: 1600 packets sent, last RTT: 164.12 us  Progress: 1800 packets sent, last RTT: 192.42 us  Progress: 2000 packets sent, last RTT: 167.33 us  Progress: 2200 packets sent, last RTT: 168.92 us  Progress: 2400 packets sent, last RTT: 165.12 us  Progress: 2600 packets sent, last RTT: 166.79 us  Progress: 2800 packets sent, last RTT: 163.96 us  Progress: 3000 packets sent, last RTT: 165.83 us  Progress: 3200 packets sent, last RTT: 165.29 us  Progress: 3400 packets sent, last RTT: 164.29 us  Progress: 3600 packets sent, last RTT: 167.67 us  Progress: 3800 packets sent, last RTT: 186.71 us  Progress: 4000 packets sent, last RTT: 165.42 us  Progress: 4200 packets sent, last RTT: 186.12 us  Progress: 4400 packets sent, last RTT: 163.08 us  Progress: 4600 packets sent, last RTT: 172.92 us  Progress: 4800 packets sent, last RTT: 165.25 us  Progress: 5000 packets sent, last RTT: 172.58 us  Progress: 5200 packets sent, last RTT: 165.96 us  Progress: 5400 packets sent, last RTT: 201.12 us  Progress: 5600 packets sent, last RTT: 164.54 us  Progress: 5800 packets sent, last RTT: 165.04 us  Progress: 6000 packets sent, last RTT: 171.71 us  Progress: 6200 packets sent, last RTT: 163.62 us  Progress: 6400 packets sent, last RTT: 178.92 us  Progress: 6600 packets sent, last RTT: 163.71 us  Progress: 6800 packets sent, last RTT: 180.17 us  Progress: 7000 packets sent, last RTT: 165.12 us  Progress: 7200 packets sent, last RTT: 189.58 us  Progress: 7400 packets sent, last RTT: 165.08 us  Progress: 7600 packets sent, last RTT: 163.83 us  Progress: 7800 packets sent, last RTT: 169.21 us  Progress: 8000 packets sent, last RTT: 165.71 us  Progress: 8200 packets sent, last RTT: 174.17 us  Progress: 8400 packets sent, last RTT: 166.12 us  Progress: 8600 packets sent, last RTT: 203.25 us  Progress: 8800 packets sent, last RTT: 165.00 us  Progress: 9000 packets sent, last RTT: 167.88 us  Progress: 9200 packets sent, last RTT: 173.38 us  Progress: 9400 packets sent, last RTT: 165.25 us  Progress: 9600 packets sent, last RTT: 172.17 us  Progress: 9800 packets sent, last RTT: 163.62 us  Progress: 10000 packets sent, last RTT: 163.75 us  Progress: 10200 packets sent, last RTT: 166.33 us  Progress: 10400 packets sent, last RTT: 166.79 us  Progress: 10600 packets sent, last RTT: 167.29 us  Progress: 10800 packets sent, last RTT: 169.75 us  Progress: 11000 packets sent, last RTT: 166.62 us  Progress: 11200 packets sent, last RTT: 177.33 us  Progress: 11400 packets sent, last RTT: 166.17 us  Progress: 11600 packets sent, last RTT: 191.92 us  Progress: 11800 packets sent, last RTT: 165.71 us  Progress: 12000 packets sent, last RTT: 164.17 us  Progress: 12200 packets sent, last RTT: 173.71 us  Progress: 12400 packets sent, last RTT: 164.17 us  Progress: 12600 packets sent, last RTT: 164.54 us  Progress: 12800 packets sent, last RTT: 170.00 us  Progress: 13000 packets sent, last RTT: 166.50 us  Progress: 13200 packets sent, last RTT: 186.58 us  Progress: 13400 packets sent, last RTT: 162.42 us  Progress: 13600 packets sent, last RTT: 165.25 us  Progress: 13800 packets sent, last RTT: 199.04 us  Progress: 14000 packets sent, last RTT: 178.83 us  Progress: 14200 packets sent, last RTT: 162.38 us  Progress: 14400 packets sent, last RTT: 164.29 us  Progress: 14600 packets sent, last RTT: 165.58 us  Progress: 14800 packets sent, last RTT: 173.46 us  Progress: 15000 packets sent, last RTT: 162.38 us  Progress: 15200 packets sent, last RTT: 163.71 us  Progress: 15400 packets sent, last RTT: 166.67 us  Progress: 15600 packets sent, last RTT: 164.33 us  Progress: 15800 packets sent, last RTT: 175.04 us  Progress: 16000 packets sent, last RTT: 186.33 us  Progress: 16200 packets sent, last RTT: 164.38 us  Progress: 16400 packets sent, last RTT: 176.88 us  Progress: 16600 packets sent, last RTT: 167.42 us  Progress: 16800 packets sent, last RTT: 164.42 us  Progress: 17000 packets sent, last RTT: 163.88 us  Progress: 17200 packets sent, last RTT: 164.54 us  Progress: 17400 packets sent, last RTT: 166.50 us  Progress: 17600 packets sent, last RTT: 215.25 us  Progress: 17800 packets sent, last RTT: 165.62 us  Progress: 18000 packets sent, last RTT: 190.38 us  Progress: 18200 packets sent, last RTT: 165.12 us  Progress: 18400 packets sent, last RTT: 165.17 us  Progress: 18600 packets sent, last RTT: 172.04 us  Progress: 18800 packets sent, last RTT: 164.17 us  Progress: 19000 packets sent, last RTT: 183.50 us  Progress: 19200 packets sent, last RTT: 163.96 us  Progress: 19400 packets sent, last RTT: 174.67 us  Progress: 19600 packets sent, last RTT: 165.33 us  Progress: 19800 packets sent, last RTT: 190.62 us  Progress: 20000 packets sent, last RTT: 176.42 us
+Packets Sent   : 20000
+Packets Recv   : 20000 (100.00% success)
+Data Integrity : PASS (0 corrupted / mismatched packets)
+running
+eth0      Link encap:Ethernet  HWaddr 02:10:A2:5F:BB:29  
+          inet addr:192.168.3.3  Bcast:192.168.3.255  Mask:255.255.255.0
+eth1      Link encap:Ethernet  HWaddr 12:10:A2:5F:BB:29  
+          inet addr:127.0.0.1  Mask:255.0.0.0
+wlan0     Link encap:Ethernet  HWaddr 00:9B:08:EE:97:C9  
+          inet addr:192.168.1.12  Bcast:192.168.1.255  Mask:255.255.255.0
+0

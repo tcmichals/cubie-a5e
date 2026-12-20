@@ -14,29 +14,424 @@ Running review for 1 patch
       [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+7 stages)
       [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+6 stages)
       [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+5 stages)
-      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+4 stages)
-      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Hardware Review (+3 stages)
-      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Implementation (+2 stages)
-      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Implementation (+1 stages)
-      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Implementation
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis (+4 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Security Audit
       [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
       [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Deduplication
       [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
       [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification
       [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+1 stages)
       [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+2 stages)
       [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+1 stages)
       [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification
       [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
       [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Post-Verification
-      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Post-Verification (+1 stages)
-2026-12-20T16:26:22.227493Z  WARN sashiko::workflow::engine: Parallel stage 'post-verification-1' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 12:50pm (America/Chicago)
-2026-12-20T16:26:22.227650Z  WARN sashiko::workflow::engine: Parallel stage 'post-verification-2' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 12:50pm (America/Chicago)
-2026-12-20T16:26:22.229948Z ERROR sashiko::local_review: AI review for patch 1 failed with exception: All 2 parallel stages failed under BestEffort policy (first failure in stage 'post-verification-1')
-      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Incomplete
-Review incomplete
-Run it again with --resume to continue from the answers it recorded
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Report Generation
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Finished
+Review complete
 
-Error: patch 1: All 2 parallel stages failed under BestEffort policy (first failure in stage 'post-verification-1'): claude CLI error: You've hit your 5-hour limit · resets 12:50pm (America/Chicago)
+Findings:
+  Critical: 0  High: 1  Medium: 5  Low: 6
 
-Tokens: 4406295 in / 118112 out / 3271196 cached
+  --- Patch [1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver ---
+  [High] remoteproc: sunxi: missing Signed-off-by trailer in commit message
+  [Medium] remoteproc: sunxi: default auto_boot makes system sleep fail with -EBUSY
+  [Medium] remoteproc: sunxi: unlocked state check in sunxi_rproc_suspend() races with boot
+  [Low] remoteproc: sunxi: KUnit hooks and exports added without any in-tree test
+  [Medium] remoteproc: sunxi: SRAM carveouts use host address as device address
+  [Low] remoteproc: sunxi: sunxi_rproc_stop() ignores reset_control_assert() failure
+  [Low] remoteproc: sunxi: sunxi_rproc_da_to_va() rejects ranges spanning both SRAMs
+  [Low] remoteproc: sunxi: DMA pool region is also registered as a loadable carveout
+  [Medium] remoteproc: sunxi: sunxi_rproc_vq_work() blocks its own TX-done wakeup
+  [Low] remoteproc: sunxi: uncoordinated changes to SRAM resources shared with the DSP
+  [Medium] remoteproc: sunxi: sunxi_rproc_kick() can fill the mailbox queue and lose kicks
+  [Low] remoteproc: sunxi: dev_pm_ops pointer wrapped in pm_sleep_ptr(), not pm_ptr()
+
+
+Inline Review:
+commit 5052eae2947b8f794aadcd2afd069968c76bc4c2
+Author: Tim Michals <tcmichals@gmail.com>
+
+> remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver
+>
+> Add a remoteproc driver for the XuanTie E906 RISC-V core in the
+> Allwinner A523, A527 and T527 (sun55i).
+>
+> .prepare() powers the RISC-V and SRAM power domains, holds the core in
+> reset, releases the configuration, SRAM and debug resets, enables the
+> clocks, shares SRAM A3_2 with the core's subsystem through bit 1 of the
+> remap register and clears both SRAM spaces. .parse_fw() loads the
+> resource table, then registers the memory-region entries as carveouts
+> and both SRAMs and the carveouts as crash dump segments. .start() writes
+> the ELF entry point to the boot address register and releases the core
+> reset.
+>
+> System sleep would cut power to the core and its SRAM, so the driver
+> refuses it with -EBUSY unless the core is stopped.
+>
+> The driver translates the two SRAM windows, by core and by host address;
+> DRAM firmware, the trace buffer and the vrings are resolved by the core
+> from the carveouts. Vring kicks and the core's notifications use one
+> message box channel. The mailbox receive callback runs in atomic
+> context, so it queues work on an ordered workqueue; the work takes
+> rproc->lock and, while the core is running, calls rproc_vq_interrupt()
+> for every vring.
+>
+> Based on the vendor sunxi-rproc driver by Allwinner Technology Co.,
+> Ltd.
+>
+> ---
+> Changes in v4:
+> - The vring work takes rproc->lock and returns unless the core is
+>   running, as stm32 and imx_dsp do, so it cannot walk notifyids while
+>   the resources are freed. Reported on v2 too; v3 did not fix it
+>   (Sashiko)
+> - Drop the crash interrupt: the A523 has no line for it, and the
+>   arm/disarm handling was wrong. The crash dump segments stay.
+>   Reported on v2 too; v3 did not fix it (Sashiko)
+> - Use devm_of_reserved_mem_device_init(); the address range checks
+>   cannot wrap
+> - Drop <linux/mod_devicetable.h> (Uwe)
+> - Refuse system sleep unless the core is stopped
+> - depends on PM: without it the power domains are not attached
+> - Kick the vrings of up to four virtio devices, not only the first
+>
+> Changes in v3:
+> - The core is an E906 (RV32IMAFCX), not an E907
+> - The mailbox receive callback runs in atomic context; queue work on an
+>   ordered workqueue instead of calling rproc_vq_interrupt() from it
+> - da_to_va() translates only the two SRAM windows and returns NULL for
+>   anything else; DRAM, the trace buffer and the vrings come from the
+>   core's carveout lookup. Unmatched addresses are no longer used as
+>   host addresses (Sashiko)
+> - All register regions, clocks and resets are required; no fallback to
+>   the configuration reset for the core reset (Sashiko). The mailbox is
+>   optional
+> - MAINTAINERS entry added here (it was in the binding patch)
+> - Handle the debug reset and the RISC-V and SRAM power domains
+> - One mailbox channel for kicks and notifications; a notification
+>   checks every vring in rproc->notifyids
+> - prepare() holds the core in reset before clearing the SRAM
+> - Kicks send static const per-vring payloads with knows_txdone = false
+>   instead of a shared kick_msg (Sashiko)
+> - Teardown: rproc_del(), then mbox_free_channel(), then
+>   cancel_work_sync() (Sashiko)
+> - The crash interrupt is armed once the core reset is released, with an
+>   atomic flag (Sashiko); lookup and request errors fail the probe
+> - Read back the boot address before releasing the core reset (Sashiko)
+> - Carveouts mapped MEMREMAP_WC; a region inside an SRAM reuses the
+>   SRAM mapping (Sashiko)
+> - Carveouts and crash dump segments are registered in parse_fw(), which
+>   the core undoes only once it has succeeded; registered in prepare()
+>   they stayed on the lists after a failed parse_fw()
+> - Crash dumps: the ELF info is set (ELFCLASS32, EM_RISCV) and both SRAMs
+>   and the carveouts are registered as segments; dumps were empty before
+> - sanity_check() refuses anything but a 32-bit RISC-V ELF
+> - memory-region[0] must be the DMA pool, released by a devm action;
+>   regions above 4 GiB are refused (the device address is a u32), and a
+>   region outside the SRAMs may not overlap a window of the core's
+>   address map
+> - The SRAM reg entries are checked against the SoC address map at probe
+> - A malformed firmware-name fails the probe; only an absent one keeps
+>   the default
+> - pm_runtime_put_sync() in unprepare(); the power domains are attached
+>   by name; the crash interrupt is looked up by index
+> - Register and SRAM access goes through helpers so the KUnit tests can
+>   model the hardware
+> - The SRAM reg-names are sram-a3-0 and sram-a3-1; the remap bit is
+>   described as the manual has it: it shares SRAM A3_2 (512 KiB at
+>   0x07300000) with the MCU subsystem
+
+[Severity: High]
+The Signed-off-by: line is missing, so this can't be applied.  It needs to
+go above the --- separator, since git am drops everything below it.
+
+> diff --git a/drivers/remoteproc/sunxi_rproc.c b/drivers/remoteproc/sunxi_rproc.c
+> new file mode 100644
+> index 000000000000..85526a61e28c
+> --- /dev/null
+> +++ b/drivers/remoteproc/sunxi_rproc.c
+> @@ -0,0 +1,831 @@
+
+[ ... ]
+
+> +/* All register and SRAM access goes through these, so KUnit can model it */
+> +VISIBLE_IF_KUNIT
+> +u32 sunxi_rproc_readl(void __iomem *addr)
+> +{
+> +	KUNIT_STATIC_STUB_REDIRECT(sunxi_rproc_readl, addr);
+> +	return readl(addr);
+> +}
+> +EXPORT_SYMBOL_IF_KUNIT(sunxi_rproc_readl);
+
+[Severity: Low]
+This isn't a bug, but there is no KUnit test for this driver in the tree at
+this commit.  The stubs, the exports and the test-only prototypes in
+sunxi_rproc.h have no user.
+
+Could the test be submitted along with the driver, or the hooks be moved to
+the patch that adds the test?
+
+[ ... ]
+
+> +void sunxi_rproc_vq_work(struct work_struct *work)
+> +{
+> +	struct sunxi_rproc *priv = container_of(work, struct sunxi_rproc, vq_work);
+> +	struct rproc *rproc = priv->rproc;
+> +
+> +	mutex_lock(&rproc->lock);
+> +	if (rproc->state == RPROC_RUNNING)
+> +		idr_for_each(&rproc->notifyids, sunxi_rproc_vq_notify, rproc);
+> +	mutex_unlock(&rproc->lock);
+> +}
+
+[Severity: Medium]
+Can this work item block the TX-done wakeup that it is itself waiting for?
+An rpmsg endpoint callback may use the blocking rpmsg_send(), as
+rpmsg_sample_cb() does.  When all TX buffers are in use:
+
+sunxi_rproc_vq_work()
+  mutex_lock(&rproc->lock)
+  ...
+    rpmsg_recv_done()
+      ...
+        ept->cb()
+          rpmsg_send()
+            ...
+              wait_event_interruptible_timeout(vrp->sendq, ...)
+                <-- sleeps for up to 15 seconds
+
+The wakeup comes from rpmsg_xmit_done(), which only runs from this same work
+item.  Buffers returned by the remote therefore don't wake the sender.
+
+All virtio traffic for the core stalls until the timeout.  Stop and recovery
+wait as well, because rproc->lock is held.
+
+Dropping the lock alone would not help; TX-done has to be handled
+independently of RX.
+
+[ ... ]
+
+> +int sunxi_rproc_prepare(struct rproc *rproc)
+> +{
+
+[ ... ]
+
+> +	/* 4. Share SRAM A3_2 with the MCU subsystem: REMAP bit 1 */
+> +	remap_val = sunxi_rproc_readl(priv->remap_va) | SUNXI_REMAP_SRAMA3_2_BIT;
+> +	sunxi_rproc_writel(remap_val, priv->remap_va);
+> +	sunxi_rproc_readl(priv->remap_va);
+
+[ ... ]
+
+> +int sunxi_rproc_unprepare(struct rproc *rproc)
+> +{
+> +	struct sunxi_rproc *priv = rproc->priv;
+> +
+> +	sunxi_rproc_writel(sunxi_rproc_readl(priv->remap_va) & ~SUNXI_REMAP_SRAMA3_2_BIT,
+> +			   priv->remap_va);
+> +	sunxi_rproc_readl(priv->remap_va);
+
+[Severity: Low]
+What serializes these read-modify-write sequences against the HiFi4 DSP
+side?  sunxi_rproc.h describes the remap register as shared with the DSP,
+but rproc->lock only covers this rproc.  A DSP update between the read and
+the write is lost.
+
+There is no other in-tree user of the register today, so this depends on DSP
+firmware or an out-of-tree driver.
+
+The bit is also cleared here without restoring the value found in
+sunxi_rproc_prepare(), so a DSP already using SRAM A3_2 loses it when the
+E906 stops.
+
+Similarly, rst_sram is the MCU public SRAM reset, but it is requested as
+exclusive and asserted here.
+
+[ ... ]
+
+> +static int sunxi_rproc_stop(struct rproc *rproc)
+> +{
+
+[ ... ]
+
+> +	/* Assert reset so the core stops executing */
+> +	reset_control_assert(priv->rst_core);
+> +
+> +	return 0;
+> +}
+
+[Severity: Low]
+Should this return the reset_control_assert() error, as
+sunxi_rproc_prepare() does for the same reset?
+
+rproc_stop() relies on the return value.  If the assert failed, the vrings
+and buffers would be freed under a core that may still be running, with
+nothing logged.  The current A523 reset ops always return 0, so this is
+latent.
+
+[ ... ]
+
+> +void sunxi_rproc_kick(struct rproc *rproc, int vqid)
+> +{
+
+[ ... ]
+
+> +	ret = mbox_send_message(priv->mbox_chan,
+> +				(void *)&sunxi_rproc_kick_msg[vqid]);
+> +	if (ret < 0)
+> +		dev_err_ratelimited(priv->dev, "failed to send mailbox kick: %d\n", ret);
+> +}
+
+[Severity: Medium]
+Can a burst of rpmsg sends fill the mailbox queue here and lose kicks?
+
+Every virtqueue kick queues its own message, even when the same doorbell is
+already pending.  The path holds about 29 messages: 8 in the FIFO, one in the
+controller driver and MBOX_TX_QUEUE_LEN (20) in the mailbox core.  rpmsg
+kicks once per message and can have up to 256 TX buffers.
+
+If the queue is full of duplicates for one vring, a dropped kick for another
+vring leaves it unserviced until its next kick.  rproc_virtio_notify()
+returns true regardless, so virtio doesn't see the loss.
+
+mbox_send_message() also prints a plain dev_err() for each dropped kick, so
+the ratelimit here doesn't prevent a log burst.
+
+Would keeping at most one pending message per vring work?
+
+[ ... ]
+
+> +void *sunxi_rproc_da_to_va(struct rproc *rproc, u64 da, size_t len, bool *is_iomem)
+> +{
+
+[ ... ]
+
+> +	for (i = 0; i < cfg->att_size; i++) {
+> +		const struct sunxi_rproc_att *att = &cfg->att[i];
+> +
+> +		if (da < att->da || da + len > att->da + att->size)
+> +			continue;
+
+[Severity: Low]
+Does this reject a firmware segment that crosses from SRAM space 0 into
+space 1?  The two windows are contiguous at 0x40000000 in the E906 view, but
+such a range fits neither entry.
+
+rproc_elf_load_segments() translates each segment as a whole, so firmware
+linked with the SRAMs as one region fails to boot with a bad phdr error.
+Could this be supported with a single mapping, or the restriction be
+documented?
+
+[ ... ]
+
+> +int sunxi_rproc_parse_fw(struct rproc *rproc, const struct firmware *fw)
+> +{
+
+[ ... ]
+
+> +	for (i = 0; i < priv->num_rmem; i++) {
+> +		const struct sunxi_rproc_rmem *rmem = &priv->rmem[i];
+> +
+> +		mem[i] = rproc_mem_entry_init(priv->dev, rmem->va, (dma_addr_t)rmem->phys,
+> +					      rmem->size, (u32)rmem->phys, NULL, NULL,
+> +					      "%s", rmem->name);
+
+[Severity: Medium]
+Is (u32)rmem->phys the right device address for a memory-region placed in
+SRAM?  sunxi_rproc.h gives the E906 view of the SRAMs as 0x3ffc0000 and
+0x40000000, while phys is 0x0728xxxx or 0x072cxxxx.
+
+If the resource table has a carveout with the region's name and its core
+address, rproc_check_carveout_da() rejects it against this da and the boot
+fails.
+
+Vrings and buffers allocated from an SRAM pool are also passed to the
+firmware by host address.  Unless the E906 decodes that range too, it
+accesses the wrong memory.
+
+sunxi_rproc_sys_to_da() could translate the carveout da, but the pool's DMA
+addresses would need handling as well.  If the hardware does have such an
+alias, could it be documented?
+
+[ ... ]
+
+> +	for (i = 0; i < priv->num_rmem; i++)
+> +		rproc_add_carveout(rproc, mem[i]);
+
+[Severity: Low]
+Should memory-region[0] be registered as a carveout here?  It is also the
+coherent DMA pool that vrings and buffers are allocated from.
+
+A firmware segment wrongly linked into the pool now resolves through this
+carveout and loads, instead of failing with a bad phdr error.  rp_find_vq()
+then zeroes any part that overlaps a vring, so the image is silently
+corrupted.
+
+[ ... ]
+
+> +int sunxi_rproc_suspend(struct device *dev)
+> +{
+> +	struct sunxi_rproc *priv = dev_get_drvdata(dev);
+> +
+> +	if (priv->rproc->state != RPROC_OFFLINE) {
+> +		dev_err(dev, "stop the remote processor before system sleep\n");
+> +		return -EBUSY;
+> +	}
+
+[Severity: Medium]
+Does this make system sleep fail by default on boards that enable the node?
+
+rproc_alloc() sets auto_boot to true and sunxi_rproc_probe() doesn't
+override it, so the E906 starts on its own once firmware is installed.
+Suspend and hibernation of the whole machine then fail until userspace stops
+the core.
+
+Could the driver clear auto_boot, as rcar_rproc and imx_dsp_rproc do, or
+shut the core down in suspend and boot it again in resume?
+
+[Severity: Medium]
+Can this unlocked check also miss a boot that is in progress?  The state
+stays RPROC_OFFLINE until the end of rproc_start(), and the auto-boot work
+runs on a workqueue that isn't frozen for system sleep:
+
+kworker                           suspend
+rproc_boot()
+  mutex_lock(&rproc->lock)
+  sunxi_rproc_prepare()
+                                  sunxi_rproc_suspend()
+                                    state == RPROC_OFFLINE
+                                    return 0
+  sunxi_rproc_start()
+  state = RPROC_RUNNING
+                                  power is cut  <-- core is running
+
+After resume the state can read RPROC_RUNNING for a dead core, and there is
+no resume callback to restart it.
+
+Taking rproc->lock around the check would wait for a boot in progress.  A
+boot that is queued but not yet started needs to be excluded too.
+
+[ ... ]
+
+> +static struct platform_driver sunxi_rproc_driver = {
+> +	.probe = sunxi_rproc_probe,
+> +	.remove = sunxi_rproc_remove,
+> +	.driver = {
+> +		.name = DRIVER_NAME,
+> +		.of_match_table = sunxi_rproc_of_match,
+> +		.pm = pm_sleep_ptr(&sunxi_rproc_pm_ops),
+
+[Severity: Low]
+This isn't a functional bug, but the dev_pm_ops pointer should use pm_ptr(),
+as stm32_rproc does.  pm_sleep_ptr() is meant for the individual sleep
+callbacks, and DEFINE_SIMPLE_DEV_PM_OPS() already applies it to them.
+
+Tokens: 5085421 in / 164648 out / 3658225 cached

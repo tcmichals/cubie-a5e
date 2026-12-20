@@ -60,9 +60,9 @@ Notes for review:
 
 Testing on a Radxa Cubie A5E (A527), Linux 7.1 PREEMPT_RT and PREEMPT
 with the same driver and test files:
-  - KUnit under UML with DEBUG_SPINLOCK: 64 results from the 58 test
+  - KUnit under UML with DEBUG_SPINLOCK: 65 results from the 59 test
     cases (one case runs 7 parameters), all passed.
-  - KUnit on the board, built in and as modules: 35 and 23 test
+  - KUnit on the board, built in and as modules: 35 and 24 test
     cases, all passed.
   - PREEMPT_RT: rpmsg ping and stress (100k messages, 16 in flight)
     from DDR and SRAM, message box unbind/bind, 100 remoteproc

@@ -1,4 +1,4 @@
-From ba99a98d4af1592d453480e9664c053e53211a2a Mon Sep 17 00:00:00 2001
+From 603dc96475278580c8e12f88c61a34d73126a73e Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:21 -0500
 Subject: [PATCH v4 6/7] mailbox: sun55i: Add KUnit tests
@@ -62,10 +62,10 @@ Changes in v3:
  create mode 100644 drivers/mailbox/tests/sun55i_msgbox_kunit.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index ab9eb0dd4927..a196e508cb98 100644
+index 575ca486b652..6d69ddfaed7a 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -961,6 +961,7 @@ L:	linux-sunxi@lists.linux.dev
+@@ -996,6 +996,7 @@ L:	linux-sunxi@lists.linux.dev
  S:	Maintained
  F:	Documentation/devicetree/bindings/mailbox/allwinner,sun55i-a523-msgbox.yaml
  F:	drivers/mailbox/sun55i*
@@ -74,10 +74,10 @@ index ab9eb0dd4927..a196e508cb98 100644
  ALLWINNER SUN55I REMOTEPROC DRIVER
  M:	Tim Michals <tcmichals@gmail.com>
 diff --git a/drivers/mailbox/Kconfig b/drivers/mailbox/Kconfig
-index 370a55c8dc91..b2553fe8e285 100644
+index 552c4e3e1dd5..4597e8021279 100644
 --- a/drivers/mailbox/Kconfig
 +++ b/drivers/mailbox/Kconfig
-@@ -344,6 +344,22 @@ config SUN55I_MSGBOX
+@@ -368,6 +368,22 @@ config SUN55I_MSGBOX
  	  To compile this driver as a module, choose M here: the module will
  	  be called sun55i-msgbox.
  
@@ -101,10 +101,10 @@ index 370a55c8dc91..b2553fe8e285 100644
  	tristate "Spreadtrum Mailbox"
  	depends on ARCH_SPRD || COMPILE_TEST
 diff --git a/drivers/mailbox/Makefile b/drivers/mailbox/Makefile
-index 40024aa906a6..531e4c896ea3 100644
+index abef0f5e65c4..ead8f7a4f71f 100644
 --- a/drivers/mailbox/Makefile
 +++ b/drivers/mailbox/Makefile
-@@ -72,6 +72,7 @@ obj-$(CONFIG_ZYNQMP_IPI_MBOX)	+= zynqmp-ipi-mailbox.o
+@@ -75,6 +75,7 @@ obj-$(CONFIG_ZYNQMP_IPI_MBOX)	+= zynqmp-ipi-mailbox.o
  obj-$(CONFIG_SUN6I_MSGBOX)	+= sun6i-msgbox.o
  
  obj-$(CONFIG_SUN55I_MSGBOX)	+= sun55i-msgbox.o

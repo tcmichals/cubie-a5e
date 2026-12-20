@@ -1,4 +1,4 @@
-From d3d4d85172939724d266c8a3d1a2a686b7d5eac3 Mon Sep 17 00:00:00 2001
+From baa3c05b9ddd676e71cd3b0bed33d6ee5509befd Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:21 -0500
 Subject: [PATCH v4 7/7] remoteproc: sunxi: Add KUnit tests
@@ -56,15 +56,15 @@ Changes in v3:
  MAINTAINERS                                  |    1 +
  drivers/remoteproc/Kconfig                   |   18 +
  drivers/remoteproc/Makefile                  |    1 +
- drivers/remoteproc/tests/sunxi_rproc_kunit.c | 1228 ++++++++++++++++++
- 4 files changed, 1248 insertions(+)
+ drivers/remoteproc/tests/sunxi_rproc_kunit.c | 1243 ++++++++++++++++++
+ 4 files changed, 1263 insertions(+)
  create mode 100644 drivers/remoteproc/tests/sunxi_rproc_kunit.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index a196e508cb98..cb1bdb9c2d2a 100644
+index 6d69ddfaed7a..f360a20a4bb1 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -970,6 +970,7 @@ L:	linux-sunxi@lists.linux.dev
+@@ -1005,6 +1005,7 @@ L:	linux-sunxi@lists.linux.dev
  S:	Maintained
  F:	Documentation/devicetree/bindings/remoteproc/allwinner,sun55i-a523-rproc.yaml
  F:	drivers/remoteproc/sunxi_rproc*
@@ -115,10 +115,10 @@ index bf8c96f69a05..712bc1deb6b9 100644
  obj-$(CONFIG_TI_K3_R5_REMOTEPROC)	+= ti_k3_r5_remoteproc.o ti_k3_common.o
 diff --git a/drivers/remoteproc/tests/sunxi_rproc_kunit.c b/drivers/remoteproc/tests/sunxi_rproc_kunit.c
 new file mode 100644
-index 000000000000..ccd9aef18d71
+index 000000000000..3970f163e7a9
 --- /dev/null
 +++ b/drivers/remoteproc/tests/sunxi_rproc_kunit.c
-@@ -0,0 +1,1228 @@
+@@ -0,0 +1,1243 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * KUnit tests for the Allwinner XuanTie E906 remoteproc driver (sunxi_rproc.c)
@@ -303,6 +303,7 @@ index 000000000000..ccd9aef18d71
 +
 +	ctx->rproc.priv = &ctx->priv;
 +	ctx->priv.rproc = &ctx->rproc;
++	mutex_init(&ctx->rproc.lock);
 +	INIT_LIST_HEAD(&ctx->rproc.carveouts);
 +	INIT_LIST_HEAD(&ctx->rproc.dump_segments);
 +	KUNIT_ASSERT_EQ(test, kunit_add_action_or_reset(test, mock_rproc_cleanup, &ctx->rproc), 0);
@@ -1060,6 +1061,19 @@ index 000000000000..ccd9aef18d71
 +	KUNIT_EXPECT_TRUE(test, mp->asserted[RST_CORE]);
 +}
 +
++static void test_stop_core_reset_failure(struct kunit *test)
++{
++	struct test_context *ctx = create_test_ctx(test);
++	struct mock_providers *mp = use_mock_providers(test, ctx);
++
++	KUNIT_EXPECT_EQ(test, sunxi_rproc_ops.stop(&ctx->rproc), 0);
++	KUNIT_EXPECT_TRUE(test, mp->asserted[RST_CORE]);
++
++	/* The core may still run: the caller must not free its memory */
++	mp->fail_rst = BIT(RST_CORE);
++	KUNIT_EXPECT_EQ(test, sunxi_rproc_ops.stop(&ctx->rproc), -EIO);
++}
++
 +/* ==================== prepare: power-up failure ==================== */
 +
 +static int mock_runtime_resume_fails(struct device *dev)
@@ -1324,6 +1338,7 @@ index 000000000000..ccd9aef18d71
 +	KUNIT_CASE(test_prepare_unprepare_order),
 +	KUNIT_CASE_PARAM(test_prepare_unwinds_failure, prepare_fail_gen_params),
 +	KUNIT_CASE(test_start_core_reset_failure),
++	KUNIT_CASE(test_stop_core_reset_failure),
 +	/* Firmware */
 +	KUNIT_CASE(test_sanity_check_machine),
 +	KUNIT_CASE(test_parse_fw_resource_table),

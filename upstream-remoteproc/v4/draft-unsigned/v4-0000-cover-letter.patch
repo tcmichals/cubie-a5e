@@ -1,6 +1,6 @@
-From d3d4d85172939724d266c8a3d1a2a686b7d5eac3 Mon Sep 17 00:00:00 2001
+From baa3c05b9ddd676e71cd3b0bed33d6ee5509befd Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
-Date: Sun, 20 Dec 2026 09:53:04 -0600
+Date: Sun, 20 Dec 2026 13:23:04 -0600
 Subject: [PATCH v4 0/7] Add Allwinner A523 message box and XuanTie E906
  remoteproc support
 
@@ -39,7 +39,7 @@ Changes in v4 (details in each patch):
   - Remoteproc: depends on PM, as the power domains need it (Sashiko;
     the kernel test robot reported a KUnit build error without it on
     v3). KUnit: __force on the __iomem casts (Sashiko).
-  - Rebased on next-20261105.
+  - Rebased on next-20261218.
 
 Notes for review:
   - The remap register (0x07010364, PRCM) is shared with the DSP: bit 1
@@ -64,9 +64,9 @@ Notes for review:
 
 Testing on a Radxa Cubie A5E (A527), Linux 7.1 PREEMPT_RT and PREEMPT
 with the same driver and test files:
-  - KUnit under UML with DEBUG_SPINLOCK: 64 results from the 58 test
+  - KUnit under UML with DEBUG_SPINLOCK: 65 results from the 59 test
     cases (one case runs 7 parameters), all passed.
-  - KUnit on the board, built in and as modules: 35 and 23 test
+  - KUnit on the board, built in and as modules: 35 and 24 test
     cases, all passed.
   - PREEMPT_RT: rpmsg ping and stress (100k messages, 16 in flight)
     from DDR and SRAM, message box unbind/bind, 100 remoteproc
@@ -81,18 +81,18 @@ with the same driver and test files:
     device_add() fails, rproc_add() calls put_device() and drops the
     only reference, so rproc_char_device_remove() then uses the freed
     rproc and the driver's rproc_free() puts it again (kobject_put()
-    WARN on a freed kobject). next-20261105 has the same code. A patch
+    WARN on a freed kobject). next-20261218 has the same code. A patch
     that removes that put_device() can follow, if wanted.
   - PREEMPT with PROVE_LOCKING and DEBUG_ATOMIC_SLEEP: the same rpmsg,
     unbind/bind and stop/start runs; no lockdep report. Unbinding while
     a program polls an rpmsg endpoint can hit the WARN_ON(!ept) in
     rpmsg_poll(): rpmsg_eptdev_poll() checks eptdev->ept before it
     takes ept_lock.
-  - On next-20261105, each patch on its own: W=1 with GCC 16.2 and
+  - On next-20261218, each patch on its own: W=1 with GCC 16.2 and
     clang 21.1, as modules, no warnings. On 7.1 also built in, and on
-    next-20261105 as COMPILE_TEST on 32-bit ARM (clang).
+    next-20261218 as COMPILE_TEST on 32-bit ARM (clang).
     dt_binding_check clean; dtbs_check (Cubie A5E) introduces no new
-    warnings (one unrelated thermal-zone warning remains). checkpatch
+    warnings (one pinctrl warning, not from this series, remains). checkpatch
     --strict: only the MAINTAINERS note on 1 and 3 (the entries come
     with the drivers in 2 and 4 and cover those files).
   - sparse (C=2) clean on the new files.
@@ -125,10 +125,10 @@ Tim Michals (7):
  drivers/mailbox/tests/sun55i_msgbox_kunit.c   | 1332 +++++++++++++++++
  drivers/remoteproc/Kconfig                    |   29 +
  drivers/remoteproc/Makefile                   |    2 +
- drivers/remoteproc/sunxi_rproc.c              |  831 ++++++++++
+ drivers/remoteproc/sunxi_rproc.c              |  834 +++++++++++
  drivers/remoteproc/sunxi_rproc.h              |  123 ++
- drivers/remoteproc/tests/sunxi_rproc_kunit.c  | 1228 +++++++++++++++
- 14 files changed, 4616 insertions(+)
+ drivers/remoteproc/tests/sunxi_rproc_kunit.c  | 1243 +++++++++++++++
+ 14 files changed, 4634 insertions(+)
  create mode 100644 Documentation/devicetree/bindings/mailbox/allwinner,sun55i-a523-msgbox.yaml
  create mode 100644 Documentation/devicetree/bindings/remoteproc/allwinner,sun55i-a523-rproc.yaml
  create mode 100644 drivers/mailbox/sun55i-msgbox.c
@@ -139,7 +139,7 @@ Tim Michals (7):
  create mode 100644 drivers/remoteproc/tests/sunxi_rproc_kunit.c
 
 
-base-commit: ddfe51b0a0f5dc9e415cc2c8ad8db17532dd426b
+base-commit: 1c7085b7b1c1af7a491a7c8275f02acb853e4045
 -- 
 2.53.0
 

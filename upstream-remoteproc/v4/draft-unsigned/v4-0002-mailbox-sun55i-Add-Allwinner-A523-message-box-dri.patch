@@ -1,4 +1,4 @@
-From 620232039e9afb8c8c54684247051f578b7ec065 Mon Sep 17 00:00:00 2001
+From dcb6bfb136a88ee00ad7df24ebe6f2515a75b52a Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:20 -0500
 Subject: [PATCH v4 2/7] mailbox: sun55i: Add Allwinner A523 message box driver
@@ -97,10 +97,10 @@ Changes in v3:
  create mode 100644 drivers/mailbox/sun55i-msgbox.h
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index aa647f5d37dd..cc2684340f01 100644
+index 006c0f8075d1..433aba71209f 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -955,6 +955,13 @@ S:	Maintained
+@@ -990,6 +990,13 @@ S:	Maintained
  F:	Documentation/devicetree/bindings/hwlock/allwinner,sun6i-a31-hwspinlock.yaml
  F:	drivers/hwspinlock/sun6i_hwspinlock.c
  
@@ -115,10 +115,10 @@ index aa647f5d37dd..cc2684340f01 100644
  M:	Vasily Khoruzhick <anarsoul@gmail.com>
  M:	Yangtao Li <tiny.windzz@gmail.com>
 diff --git a/drivers/mailbox/Kconfig b/drivers/mailbox/Kconfig
-index ab869769e278..370a55c8dc91 100644
+index cd51b05b9ff3..552c4e3e1dd5 100644
 --- a/drivers/mailbox/Kconfig
 +++ b/drivers/mailbox/Kconfig
-@@ -332,6 +332,18 @@ config SUN6I_MSGBOX
+@@ -356,6 +356,18 @@ config SUN6I_MSGBOX
  	  various Allwinner SoCs. This mailbox is used for communication
  	  between the application CPUs and the power management coprocessor.
  
@@ -138,10 +138,10 @@ index ab869769e278..370a55c8dc91 100644
  	tristate "Spreadtrum Mailbox"
  	depends on ARCH_SPRD || COMPILE_TEST
 diff --git a/drivers/mailbox/Makefile b/drivers/mailbox/Makefile
-index 45dc59bb3e7f..40024aa906a6 100644
+index e6c69e331003..abef0f5e65c4 100644
 --- a/drivers/mailbox/Makefile
 +++ b/drivers/mailbox/Makefile
-@@ -71,6 +71,8 @@ obj-$(CONFIG_ZYNQMP_IPI_MBOX)	+= zynqmp-ipi-mailbox.o
+@@ -74,6 +74,8 @@ obj-$(CONFIG_ZYNQMP_IPI_MBOX)	+= zynqmp-ipi-mailbox.o
  
  obj-$(CONFIG_SUN6I_MSGBOX)	+= sun6i-msgbox.o
  

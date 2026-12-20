@@ -145,5 +145,19 @@ No new finding. Board tests ran on 7.1, not on this base.
 - Patch 2 (`dcb6bfb136a8`), complete: missing Signed-off-by (expected); clocks off on unbind (D12, kept); late txdone / held message after
   -ETIME (settled: core limit, blocking clients only; it now also shows a held message lost that way); Low, new: RX drain shares the lock with
   send (latency only). No change.
-- Patch 4 (`5052eae2947b`): NOT finished, usage limit at post-verification. Continue: `sashiko review --resume 5052eae2947b`.
-- `draft-unsigned/` is still from the 20261105 base: regenerate after the sign-off.
+- Patch 4 (`5052eae2947b`), complete after a resume. **Fixed** (7.1 `0d226943889c`, folded into patches 4 and 7, tip `baa3c05b9ddd`):
+  `sunxi_rproc_suspend()` checks the state under `rproc->lock` (a boot in progress was missed); `.stop()` returns the reset error, so the
+  core does not free the vrings under a running core (new KUnit case). UML KUnit 65/65, GCC and clang W=1 clean for patches 4 to 7.
+  Board (PREEMPT_RT, 7.1 `0d226943889c`): KUnit 35/35 and 24/24, sleep refused with -EBUSY while running, 100 start/stop cycles BAD=0,
+  5 forced crashes recovered, 10 unbind/bind while running, 20000/20000 messages, no WARNING. Lockdep repeat: pending.
+  Not fixed: an auto boot still waiting for its firmware load can start after the suspend check.
+  Not changed, with the reason:
+  - sleep refused with -EBUSY, auto boot on: owner's decision; the cover letter states the refusal.
+  - SRAM pool by host address: known, in the cover letter; the firmware maps host SRAM addresses to its own view (SRAM suite passes).
+  - vring work holds `rproc->lock` around client callbacks: same as `stm32_rproc_mb_vq_work()` and `imx_dsp_rproc_vq_work()`.
+  - kick queue can fill in a long burst: known (UPSTREAM_LESSONS_LEARNED, -ENOBUFS); 100k stress passed. One pending kick per vring
+    is a possible later improvement.
+  - remap register and SRAM reset shared with the DSP: D9 and cover letter; no DSP driver in tree.
+  - KUnit hooks without a user in patch 4: the tests are patch 7 of the same series.
+  - Low, accepted: segment across both SRAMs is rejected; DMA pool also a carveout; `pm_sleep_ptr()` around the ops pointer.
+- `draft-unsigned/` regenerated on next-20261218 with these fixes; final files follow the sign-off.
