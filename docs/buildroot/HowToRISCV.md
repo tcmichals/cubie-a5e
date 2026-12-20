@@ -87,8 +87,8 @@ The E906 executes out of on-chip SRAM pools and dedicated DDR carveouts:
 > [!IMPORTANT]
 > ### HARDWARE TRUTH: CLEARING UP THE "PUBSRAM" CONFUSION ON T527
 > Any older documentation, recycled vendor BSP templates, or earlier assumptions labeling `0x00020000` as the E906's "Primary Boot & Execution window" are **dangerously incorrect** for the T527/A527 silicon:
-> 1. **`0x00020000` (128 KB) is HiFi4 DSP Memory**: This physical silicon is wired directly to the Cadence HiFi4 DSP as its local Instruction/Data RAM. If the E906 attempts to boot or execute from here, it will collide with the DSP and corrupt DSP audio algorithms. It is NOT used for OP-TEE.
-> 2. **`0x00044000` (160 KB) is OP-TEE / TrustZone Memory (`SRAM A2`)**: This memory is locked by the hardware firewall for secure booting, TF-A BL31, and OP-TEE. It is completely separate from the `0x00020000` block.
+> 1. **`0x00020000` (128 KB) is HiFi4 DSP Memory**: This physical silicon is wired directly to the Cadence HiFi4 DSP as its local Instruction/Data RAM. If the E906 attempts to boot or execute from here, it will collide with the DSP and corrupt DSP audio algorithms. **TF-A also uses it**: BL31 keeps its stacks, `.bss` and page table at `0x00021000`–`0x00025FFF` (`BL31_NOBITS_BASE`). E906 writes there hang the next CPU online/offline, and so every shutdown (A5E, 2026-12-20, `logs/a5e-v4-sweep-lockup-20261220/RESULTS.md`).
+> 2. **`0x00044000` (160 KB) is OP-TEE / TrustZone Memory (`SRAM A2`)**: This memory is locked by the hardware firewall for secure booting, TF-A BL31, and OP-TEE. It holds the BL31 code and data; BL31's stacks and `.bss` are in the `0x00020000` block.
 > 3. **Why the confusing "Shared PubSRAM" label in BSP code?** Allwinner frequently recycles documentation across SoC families (D1, V853, T527). In older chips, that lower address space was shared MCU SRAM. On the T527, it is physically the DSP's local RAM. It is only "shared" in the sense that Bit 0 of `REMAP_CTRL_REG` allows the ARM host to peek into it to send IPC messages to the DSP.
 > 4. **The Final Verdict for E906 Firmware**: Erase `0x00020000` from the E906 mental model and linker scripts entirely. E906 `.vectors`, `.text`, `.data`, and `.stack` must live **exclusively** in the on-chip SRAM pools (`0x3FFC0000` Space 0 and `0x40000000` Space 1, forming 512 KB continuous SRAM).
 
@@ -105,7 +105,7 @@ There are four strictly off-limits memory zones that RISC-V firmware and Linux R
 | Forbidden Zone | Address Range | Hardware Owner | Consequence of Access | Protection in Linux Driver (`sunxi_rproc.c`) |
 | :--- | :--- | :--- | :--- | :--- |
 | **Zone 1: Low Addresses / Fake TCM** | `< 0x00020000` (`0x00000000`–`0x0001FFFF`) | Silicon Mask ROM (BROM) | Hardware lockup (`WORK_MODE_REG` Bit 3 `BIT_LOCK_STA = 1`). No ITCM exists on E906. | Outright rejected with `-EINVAL` in `da_to_va()` |
-| **Zone 2: HiFi4 DSP Local RAM** | `0x00020000`–`0x0003FFFF` (128 KB) | Cadence HiFi4 Audio DSP | Bus collision with DSP; corrupts DSP execution. Only accessible to host when `REMAP[0]=1`. | Outright rejected with `-EINVAL` in `da_to_va()` |
+| **Zone 2: HiFi4 DSP Local RAM** | `0x00020000`–`0x0003FFFF` (128 KB) | Cadence HiFi4 Audio DSP, and TF-A BL31 (`0x00021000`–`0x00025FFF`) | Corrupts DSP execution; hangs CPU hotplug in EL3. Only accessible to host when `REMAP[0]=1`. | `da_to_va()` refuses to load firmware there. Nothing stops a running E906 from writing there |
 | **Zone 3: Secure SRAM A2** | `0x00040000`–`0x00067FFF` (160 KB) | TF-A BL31 / OP-TEE / PSCI | TrustZone / S-BUS security exception; kernel crash or bus lockup | Outright rejected with `-EINVAL` in `da_to_va()` |
 | **Zone 4: DSP Local Secondary RAM** | `0x00400000`–`0x0044FFFF` (128 KB) | Cadence HiFi4 Audio DSP | Corrupts DSP audio algorithms; bus collision once DSP takes ownership (`REMAP[0] = 0`) | Outright rejected with `-EINVAL` in `da_to_va()` |
 

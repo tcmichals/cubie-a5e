@@ -1,0 +1,323 @@
+Reviewing: cda1b0815f52~..cda1b0815f52
+Using prompts: /home/tcmichals/.local/share/sashiko/prompts/prompts-0a200158bc3d1470/kernel
+Running review for 1 patch
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Queued
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Planning stages...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+4 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+5 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+6 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+7 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+6 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+5 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+4 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Deduplication
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Post-Verification
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Report Generation
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Finished
+Review complete
+
+Findings:
+  Critical: 0  High: 2  Medium: 3  Low: 3
+
+  --- Patch [1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver ---
+  [High] remoteproc: sunxi: missing Signed-off-by trailer in commit message
+  [Low] remoteproc: sunxi: commit message gives wrong order of steps in parse_fw()
+  [Medium] remoteproc: sunxi: SUNXI_REMOTEPROC lacks a Kconfig dependency on PM
+  [High] remoteproc: sunxi: no system sleep handling, running core loses power in suspend
+  [Medium] remoteproc: sunxi: sunxi_rproc_kick() drops kicks for notify IDs 2 and above
+  [Low] remoteproc: sunxi: unserialized RMW of remap register shared with the DSP
+  [Medium] remoteproc: sunxi: sunxi_rproc_vq_work() can stall on blocking rpmsg_send()
+  [Low] remoteproc: sunxi: uncoalesced sunxi_rproc_kick() can fill the mailbox queue
+
+
+Inline Review:
+commit cda1b0815f520b180e2131c672bfc49f8c83da81
+Author: Tim Michals <tcmichals@gmail.com>
+
+> remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver
+>
+> Add a remoteproc driver for the XuanTie E906 RISC-V core in the
+> Allwinner A523, A527 and T527 (sun55i).
+>
+> .prepare() powers the RISC-V and SRAM power domains, holds the core in
+> reset, releases the configuration, SRAM and debug resets, enables the
+> clocks, shares SRAM A3_2 with the core's subsystem through bit 1 of the
+> remap register and clears both SRAM spaces. .parse_fw() registers the
+> memory-region entries as carveouts and both SRAMs and the carveouts as
+> crash dump segments, then loads the resource table. .start() writes the
+> ELF entry point to the boot address register and releases the core
+> reset.
+
+[Severity: Low]
+Is the order given for .parse_fw() reversed?  sunxi_rproc_parse_fw() calls
+rproc_elf_load_rsc_table() first, and only then registers the carveouts and
+dump segments.
+
+The code has it right, since the remoteproc core does not clean up those
+lists when parse_fw() fails, so only the message needs changing.
+
+> The driver translates the two SRAM windows, by core and by host address;
+> DRAM firmware, the trace buffer and the vrings are resolved by the core
+> from the carveouts. Vring kicks and the core's notifications use one
+> message box channel. The mailbox receive callback runs in atomic
+> context, so it queues work on an ordered workqueue; the work takes
+> rproc->lock and, while the core is running, calls rproc_vq_interrupt()
+> for every vring.
+>
+> Based on the vendor sunxi-rproc driver by Allwinner Technology Co.,
+> Ltd.
+>
+> ---
+> Changes in v4:
+> - The vring work takes rproc->lock and returns unless the core is
+>   running, as stm32 and imx_dsp do, so it cannot walk notifyids while
+>   the resources are freed. Reported on v2 too; v3 did not fix it
+>   (Sashiko)
+> - Drop the crash interrupt: the A523 has no line for it, and the
+>   arm/disarm handling was wrong. The crash dump segments stay.
+>   Reported on v2 too; v3 did not fix it (Sashiko)
+> - Use devm_of_reserved_mem_device_init(); the address range checks
+>   cannot wrap
+> - Drop <linux/mod_devicetable.h> (Uwe)
+>
+> Changes in v3:
+> - The core is an E906 (RV32IMAFCX), not an E907
+> - The mailbox receive callback runs in atomic context; queue work on an
+>   ordered workqueue instead of calling rproc_vq_interrupt() from it
+> - da_to_va() translates only the two SRAM windows and returns NULL for
+>   anything else; DRAM, the trace buffer and the vrings come from the
+>   core's carveout lookup. Unmatched addresses are no longer used as
+>   host addresses (Sashiko)
+> - All register regions, clocks and resets are required; no fallback to
+>   the configuration reset for the core reset (Sashiko). The mailbox is
+>   optional
+> - MAINTAINERS entry added here (it was in the binding patch)
+> - Handle the debug reset and the RISC-V and SRAM power domains
+> - One mailbox channel for kicks and notifications; a notification
+>   checks every vring in rproc->notifyids
+> - prepare() holds the core in reset before clearing the SRAM
+> - Kicks send static const per-vring payloads with knows_txdone = false
+>   instead of a shared kick_msg (Sashiko)
+> - Teardown: rproc_del(), then mbox_free_channel(), then
+>   cancel_work_sync() (Sashiko)
+> - The crash interrupt is armed once the core reset is released, with an
+>   atomic flag (Sashiko); lookup and request errors fail the probe
+> - Read back the boot address before releasing the core reset (Sashiko)
+> - Carveouts mapped MEMREMAP_WC; a region inside an SRAM reuses the
+>   SRAM mapping (Sashiko)
+> - Carveouts and crash dump segments are registered in parse_fw(), which
+>   the core undoes only once it has succeeded; registered in prepare()
+>   they stayed on the lists after a failed parse_fw()
+> - Crash dumps: the ELF info is set (ELFCLASS32, EM_RISCV) and both SRAMs
+>   and the carveouts are registered as segments; dumps were empty before
+> - sanity_check() refuses anything but a 32-bit RISC-V ELF
+> - memory-region[0] must be the DMA pool, released by a devm action;
+>   regions above 4 GiB are refused (the device address is a u32), and a
+>   region outside the SRAMs may not overlap a window of the core's
+>   address map
+> - The SRAM reg entries are checked against the SoC address map at probe
+> - A malformed firmware-name fails the probe; only an absent one keeps
+>   the default
+> - pm_runtime_put_sync() in unprepare(); the power domains are attached
+>   by name; the crash interrupt is looked up by index
+> - Register and SRAM access goes through helpers so the KUnit tests can
+>   model the hardware
+> - The SRAM reg-names are sram-a3-0 and sram-a3-1; the remap bit is
+>   described as the manual has it: it shares SRAM A3_2 (512 KiB at
+>   0x07300000) with the MCU subsystem
+
+[Severity: High]
+There is no Signed-off-by: trailer anywhere in this message, so the patch
+cannot be applied.  It needs to go above the "---" line, because git am
+discards what follows it.
+
+> diff --git a/drivers/remoteproc/Kconfig b/drivers/remoteproc/Kconfig
+> index 70dec8c3fe4e..d2929a3290c3 100644
+> --- a/drivers/remoteproc/Kconfig
+> +++ b/drivers/remoteproc/Kconfig
+> @@ -337,6 +337,17 @@ config STM32_RPROC
+>  
+>  	  This can be either built-in or a loadable module.
+>  
+> +config SUNXI_REMOTEPROC
+> +	tristate "Allwinner A523 XuanTie E906 RISC-V remoteproc support"
+> +	depends on (ARCH_SUNXI || COMPILE_TEST) && MAILBOX
+
+[Severity: Medium]
+Should this also depend on PM?  With CONFIG_PM=n the
+devm_pm_domain_attach_list() stub returns 0, which sunxi_rproc_probe()
+accepts, and pm_runtime_resume_and_get() also reports success.
+
+If the bootloader left the domains off, sunxi_rproc_prepare() then runs
+memset_io() on unpowered SRAM, which may hang or raise a bus error.
+
+[ ... ]
+
+> diff --git a/drivers/remoteproc/sunxi_rproc.c b/drivers/remoteproc/sunxi_rproc.c
+> new file mode 100644
+> index 000000000000..b4d433282dde
+> --- /dev/null
+> +++ b/drivers/remoteproc/sunxi_rproc.c
+> @@ -0,0 +1,809 @@
+
+[ ... ]
+
+> +/* One channel carries all notifications: check every vring */
+> +VISIBLE_IF_KUNIT
+> +void sunxi_rproc_vq_work(struct work_struct *work)
+> +{
+> +	struct sunxi_rproc *priv = container_of(work, struct sunxi_rproc, vq_work);
+> +	struct rproc *rproc = priv->rproc;
+> +
+> +	mutex_lock(&rproc->lock);
+> +	if (rproc->state == RPROC_RUNNING)
+> +		idr_for_each(&rproc->notifyids, sunxi_rproc_vq_notify, rproc);
+> +	mutex_unlock(&rproc->lock);
+> +}
+
+[Severity: Medium]
+Can this work item stall for 15 seconds when an rpmsg client calls
+rpmsg_send() from its receive callback and no tx buffer is free?
+rpmsg_client_sample sends from its callback this way:
+
+sunxi_rproc_vq_work()
+  mutex_lock(&rproc->lock)
+  ...
+    rpmsg_recv_done()
+      ...
+        rpmsg_sample_cb()
+          rpmsg_send()
+            ...
+              wait_event_interruptible_timeout(vrp->sendq, ...)
+                              <-- needs the tx vring callback
+
+The tx vring callback that wakes sendq only runs from this same work item.
+So the sender sleeps for the full timeout even if the remote returns a
+buffer right away.
+
+Meanwhile all rx processing stops, and shutdown and crash recovery block on
+rproc->lock.
+
+[ ... ]
+
+> +VISIBLE_IF_KUNIT
+> +int sunxi_rproc_prepare(struct rproc *rproc)
+> +{
+
+[ ... ]
+
+> +	/* 4. Share SRAM A3_2 with the MCU subsystem: REMAP bit 1 */
+> +	remap_val = sunxi_rproc_readl(priv->remap_va) | SUNXI_REMAP_SRAMA3_2_BIT;
+> +	sunxi_rproc_writel(remap_val, priv->remap_va);
+> +	sunxi_rproc_readl(priv->remap_va);
+
+[Severity: Low]
+What serializes this read-modify-write, and the one in
+sunxi_rproc_unprepare(), against the HiFi4 DSP side?  sunxi_rproc.h says the
+register is shared with it, but only this instance's rproc->lock is held
+here, so either side could revert the other's bits.
+
+No other in-tree writer exists today, but the binding makes this register a
+reg entry of this node, which is hard to change later.  Would a syscon
+phandle with regmap_update_bits() work better?
+
+[ ... ]
+
+> +static const u32 sunxi_rproc_kick_msg[] = { 0, 1 };
+> +
+> +VISIBLE_IF_KUNIT
+> +void sunxi_rproc_kick(struct rproc *rproc, int vqid)
+> +{
+> +	struct sunxi_rproc *priv = rproc->priv;
+> +	int ret;
+> +
+> +	if (!priv->mbox_chan) {
+> +		dev_warn_once(priv->dev, "vring kick without a mailbox (no mboxes in DT)\n");
+> +		return;
+> +	}
+> +
+> +	if (vqid < 0 || vqid >= ARRAY_SIZE(sunxi_rproc_kick_msg)) {
+> +		dev_err_ratelimited(priv->dev, "no kick payload for vring %d\n", vqid);
+> +		return;
+> +	}
+
+[Severity: Medium]
+Does this drop every kick for a second virtio device?  rproc_alloc_vring()
+allocates notify IDs across the whole rproc, so the vrings of a second vdev
+in the resource table get IDs 2 and 3.
+
+That device registers normally, but its queues stall because the core is
+never notified.  Could the table cover more IDs, or such firmware be refused
+at start?
+
+> +	ret = mbox_send_message(priv->mbox_chan,
+> +				(void *)&sunxi_rproc_kick_msg[vqid]);
+> +	if (ret < 0)
+> +		dev_err_ratelimited(priv->dev, "failed to send mailbox kick: %d\n", ret);
+> +}
+
+[Severity: Low]
+Can a burst of rpmsg sends fill the mailbox queue here when the firmware is
+slow to drain it?  Each kick is queued even if an identical one is still
+pending, and the mailbox core holds only MBOX_TX_QUEUE_LEN (20) messages.
+
+Once it is full, kicks for either vring are dropped and never retried.  Each
+failure also prints a dev_err() in mbox_send_message() that is not
+ratelimited.  A pending bit per vring, cleared from a tx_done callback, would
+bound the queue.
+
+[ ... ]
+
+> +static struct platform_driver sunxi_rproc_driver = {
+> +	.probe = sunxi_rproc_probe,
+> +	.remove = sunxi_rproc_remove,
+> +	.driver = {
+> +		.name = DRIVER_NAME,
+> +		.of_match_table = sunxi_rproc_of_match,
+> +	},
+> +};
+
+[Severity: High]
+What happens to a running core across system suspend, given that there are no
+.pm callbacks here?  The runtime PM reference taken in sunxi_rproc_prepare()
+does not keep the domains on, because genpd_finish_suspend() ignores the
+usage count:
+
+drivers/pmdomain/core.c:genpd_finish_suspend() {
+    ...
+	genpd->suspended_count++;
+	genpd_sync_power_off(genpd, true, 0);
+    ...
+}
+
+The sun20i-ppu driver sets no genpd flag that would keep the RISC-V and SRAM
+domains powered.  Once the other devices in them are suspended too, the
+firmware in SRAM and the boot address are lost.
+
+Resume restores only the power, so rproc->state still says RPROC_RUNNING and
+rpmsg users stall against a dead core until it is restarted by hand.
+
+Could the driver stop the core in suspend and boot it again in resume, or
+refuse to suspend while it runs, using pm_sleep_ptr() and pm_ptr() for the
+callbacks?
+
+Tokens: 4680178 in / 123649 out / 3492209 cached

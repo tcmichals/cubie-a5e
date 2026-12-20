@@ -1,0 +1,106 @@
+Reviewing: 5a3933773c9c~..5a3933773c9c
+Using prompts: /home/tcmichals/.local/share/sashiko/prompts/prompts-0a200158bc3d1470/kernel
+Running review for 1 patch
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Queued
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Planning stages...
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Reviewing...
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Goal Analysis
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Goal Analysis (+1 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+2 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+3 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+4 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+5 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+6 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+7 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+6 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+5 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+4 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+3 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+2 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+1 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Hardware Review
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Reviewing...
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Deduplication
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Reviewing...
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Verification
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Verification (+1 stages)
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Verification
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Reviewing...
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Report Generation
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Reviewing...
+      [Patch 1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Finished
+Review complete
+
+Findings:
+  Critical: 0  High: 1  Medium: 0  Low: 1
+
+  --- Patch [1] arm64: dts: allwinner: a523: Add message box and remoteproc nodes ---
+  [High] arm64: dts: a523: commit message has no Signed-off-by trailer
+  [Low] arm64: dts: a523: are msgbox DSP/RISC-V banks in switchable power domains?
+
+
+Inline Review:
+commit 5a3933773c9c039f9a7e0ef000fbb8a7d69490d0
+Author: Tim Michals <tcmichals@gmail.com>
+
+> arm64: dts: allwinner: a523: Add message box and remoteproc nodes
+>
+> Add the message box node, with its four register banks, bank clocks
+> and resets, bank interrupts, and the XuanTie E906 remoteproc node,
+> with the MCU CCU clocks and resets, the RISC-V and SRAM power domains
+> and message box channel 9.
+>
+> The remoteproc node is disabled; a board enables it together with its
+> firmware name and reserved memory regions.
+>
+> ---
+> Changes in v4:
+> - None
+>
+> Changes in v3:
+> - Message box: all four banks with their clocks and resets; the DSP and
+>   CPUS bank addresses were swapped in v2; remote bank interrupts
+>   corrected to SPI 181/174/205
+> - Message box: interrupt-names
+> - Remoteproc: debug reset, RISC-V and SRAM power domains, one message
+>   box channel; the message box clock and reset moved to the message box
+>   node; reg-names sram-a3-0 and sram-a3-1
+
+[Severity: High]
+This is missing a Signed-off-by trailer, so the patch can't be applied.  It
+needs to go above the "---" line, since git am drops everything below it.
+The four earlier patches in this series seem to be missing theirs as well.
+
+> diff --git a/arch/arm64/boot/dts/allwinner/sun55i-a523.dtsi b/arch/arm64/boot/dts/allwinner/sun55i-a523.dtsi
+> index 85ef492ffeae..316698b999c6 100644
+> --- a/arch/arm64/boot/dts/allwinner/sun55i-a523.dtsi
+> +++ b/arch/arm64/boot/dts/allwinner/sun55i-a523.dtsi
+> @@ -605,6 +605,31 @@ dma: dma-controller@3002000 {
+>  			#dma-cells = <1>;
+>  		};
+>  
+> +		msgbox: mailbox@3003000 {
+> +			compatible = "allwinner,sun55i-a523-msgbox";
+> +			reg = <0x03003000 0x1000>,
+> +			      <0x07120000 0x1000>,
+> +			      <0x07094000 0x1000>,
+> +			      <0x07136000 0x1000>;
+
+[Severity: Low]
+Are the DSP bank (0x07120000) and the RISC-V bank (0x07136000) inside
+switchable PPU domains such as PD_DSP and PD_RISCV?  This is a question
+about a hardware detail the review could not confirm.  If both banks are
+always on, nothing needs to change.
+
+If they are switchable, this node is enabled on every A523 board but has no
+power-domains property, and sun55i_msgbox_probe() accesses the write-IRQ
+enable register in each remote bank after handling only clocks and resets.
+Those accesses could reach an unpowered block.
+
+The rproc node does reference PD_RISCV, but sunxi_rproc_probe() requests its
+mailbox channel before prepare() powers the domains.  The threshold that
+sun55i_msgbox_startup() writes to the RISC-V bank could then be lost.  In
+that case the binding, this node and the driver would all need to handle the
+domains.
+
+Tokens: 2433702 in / 45167 out / 1580199 cached

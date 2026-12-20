@@ -340,7 +340,6 @@ MSGBOX_RV_LINE = "3003000.mailbox-rv"
 
 # testExtraRam regions: (name, host address Linux checks, None = no host view, size)
 EXTRA_RAM_REGIONS = [
-    ("dsp-ram", None, 128 * 1024),		# DSP local RAM, E906 0x00020000
     ("dram", 0x48100000, 1024 * 1024),	# dram@48100000 carveout
     ("sram-a3-2", 0x07300000, 512 * 1024),	# shared by REMAP_CTRL_REG bit 1
 ]
@@ -1536,10 +1535,10 @@ def main():
     print(out)
     results.append(("Profile 1", "FreeRTOS stress_rpmsg (100k, 16 in flight)", ping_exchanged(c, out, expected=100000)))
 
-    # 1.6b The RAM beyond SRAM spaces 0/1 (testExtraRam): DSP local RAM, the DRAM
+    # 1.6b The RAM beyond SRAM spaces 0/1 (testExtraRam): the DRAM
     # carveout, and SRAMA3_2 shared by remap bit 1. The E906 checks
     # each region; Linux then reads the signature it left in DRAM and SRAMA3_2.
-    print("\n--- 1.6b Running testExtraRam (DSP RAM, DRAM, SRAMA3_2) ---")
+    print("\n--- 1.6b Running testExtraRam (DRAM, SRAMA3_2) ---")
     run_ssh('echo "stop" > /sys/class/remoteproc/remoteproc0/state 2>/dev/null; echo "testExtraRam.elf" > /sys/class/remoteproc/remoteproc0/firmware; echo "start" > /sys/class/remoteproc/remoteproc0/state; sleep 6')
     c, trace, _ = run_ssh("tr -d '\\000' < /sys/kernel/debug/remoteproc/remoteproc0/trace0", timeout=10)
     trace = strip_ansi(trace)

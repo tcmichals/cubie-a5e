@@ -49,8 +49,9 @@ Notes for review:
     complete a newer request. Closing this needs a change in the core.
     The remoteproc driver does not block on sends (tx_block is false),
     so it is not affected.
-  - System suspend is not supported: the E906 runs next to a Linux that
-    stays up, so the driver has no PM callbacks.
+  - System suspend with the E906 running is not supported: sleep would
+    cut power to the core and its SRAM, so the driver refuses it with
+    -EBUSY until the core is stopped.
   - Merging: patches 1, 2 and 6 are for the mailbox tree, 3, 4 and 7
     for remoteproc, and 5 for sunxi. Patch 5 needs the bindings in
     patches 1 and 3.

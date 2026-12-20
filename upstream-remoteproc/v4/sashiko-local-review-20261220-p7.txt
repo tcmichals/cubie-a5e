@@ -1,0 +1,249 @@
+Reviewing: d89deeb8b54f~..d89deeb8b54f
+Using prompts: /home/tcmichals/.local/share/sashiko/prompts/prompts-0a200158bc3d1470/kernel
+Running review for 1 patch
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Queued
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Planning stages...
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Goal Analysis
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Goal Analysis (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+4 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+5 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+6 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+7 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+6 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+5 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+4 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Deduplication
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Verification
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Verification (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Verification
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Report Generation
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Finished
+Review complete
+
+Findings:
+  Critical: 0  High: 1  Medium: 1  Low: 5
+
+  --- Patch [1] remoteproc: sunxi: Add KUnit tests ---
+  [High] remoteproc: sunxi: missing Signed-off-by trailer in commit message
+  [Medium] remoteproc: sunxi: test_prepare_unprepare_order() never checks teardown order
+  [Low] remoteproc: sunxi: test open-codes kunit_device_add_software_node()
+  [Low] remoteproc: sunxi: undefined tag V3-S5 in mock_vq_notify() comment
+  [Low] remoteproc: sunxi: leftover linux/interrupt.h include in KUnit test
+  [Low] remoteproc: sunxi: test calls dev_pm_domain_set() without the device lock
+  [Low] remoteproc: sunxi: test_parse_fw_registers_memory() leaks on assertion abort
+
+
+Inline Review:
+commit d89deeb8b54fb9b594cedcbcc8e612fb3ad215ac
+Author: Tim Michals <tcmichals@gmail.com>
+
+> remoteproc: sunxi: Add KUnit tests
+>
+> Add 22 KUnit tests for the sunxi remoteproc driver: translation of both
+> SRAM windows by core and host address, their edges (the windows are
+> adjacent, and an access may not straddle them), rejection of zero
+> length, overflowing da + len and addresses near SRAM that are not E906
+> SRAM, DRAM and trace left to the core's carveout lookup, boot address
+> programming and the rejection of addresses above 32 bits, the remap bit
+> (leaving the DSP's bit alone) and SRAM clearing, the reset and clock
+> order of .prepare(), .start(), .stop() and .unprepare(), every
+> .prepare() failure unwound (one parameterised test per step, and a
+> power domain that does not power up), a core reset that fails in
+> .start(), the firmware machine check, .parse_fw() with no, a rejected
+> and a valid resource table and the memory it registers across two
+> boots, a kick queued behind another keeping its payload, the mailbox
+> receive callback deferring to the workqueue, and the work servicing
+> every vring only while the core is running.
+>
+> Register and SRAM access is redirected with KUnit static stubs to fake
+> buffers; fake clocks and a fake reset controller on a software node
+> stand in for the hardware, so the tests run on any architecture.
+>
+> ---
+> Changes in v4:
+> - depends on PM: the tests use runtime PM and a power domain that does
+>   not power up (Sashiko)
+> - __force on the casts to __iomem (Sashiko)
+> - The crash interrupt tests are dropped with the interrupt
+> - The vring work test also checks that nothing is notified unless the
+>   core is running
+>
+> Changes in v3:
+> - Moved after the drivers
+> - depends on SUNXI_REMOTEPROC (Sashiko)
+> - Register and SRAM access goes through KUnit static stubs, no readl()
+>   on plain memory, so no architecture restriction and no endianness
+>   issue (Sashiko); depends on COMMON_CLK and RESET_CONTROLLER for the
+>   fake clocks and reset controller
+> - File named sunxi_rproc_kunit.c (kunit/style.rst)
+> - The kick_msg test is replaced by one that queues a kick behind
+>   another and checks the payload when it is sent (Sashiko)
+> - New tests: DRAM left to the core carveouts, addresses near SRAM that
+>   are not E906 SRAM, both window edges, remap bit 0 (DSP) preserved,
+>   boot address rejected before STA_ADD is written, receive callback
+>   deferring to the workqueue, every prepare() failure unwound, reset
+>   and clock order, crash interrupt arming and handler, machine check,
+>   parse_fw(), the vring work
+> - Duplicate tests merged
+
+[Severity: High]
+This is missing a Signed-off-by: tag, so the patch can't be applied.  It
+needs to go above the "---" separator, because git am drops everything
+below that line.
+
+> diff --git a/drivers/remoteproc/tests/sunxi_rproc_kunit.c b/drivers/remoteproc/tests/sunxi_rproc_kunit.c
+> new file mode 100644
+> index 000000000000..3ec8705fb5cf
+> --- /dev/null
+> +++ b/drivers/remoteproc/tests/sunxi_rproc_kunit.c
+> @@ -0,0 +1,1172 @@
+
+[ ... ]
+
+> +#include <linux/firmware.h>
+> +#include <linux/interrupt.h>
+> +#include <linux/io.h>
+
+[Severity: Low]
+This isn't a bug, but is linux/interrupt.h left over from the crash
+interrupt tests dropped in v4?  Only local_irq_disable() and
+local_irq_enable() remain, and those come from linux/irqflags.h.
+
+[ ... ]
+
+> +static int mock_vq_notify(int id, void *ptr, void *data)
+> +{
+
+[ ... ]
+
+> +	/* The work holds rproc->lock while it walks notifyids (V3-S5) */
+> +	KUNIT_EXPECT_TRUE(kunit_get_current_test(), mutex_is_locked(&ctx->vq_rproc->lock));
+
+[Severity: Low]
+This isn't a bug, but what does "V3-S5" refer to?  It isn't defined in the
+file or the commit message, and the comment reads fine without it.
+
+[ ... ]
+
+> +static void mock_remove_swnode(void *dev)
+> +{
+> +	device_remove_software_node(dev);
+> +}
+> +
+> +static struct device *mock_swnode_device(struct kunit *test, const char *name,
+> +					 const struct software_node *node)
+> +{
+> +	struct device *dev = kunit_device_register(test, name);
+> +
+> +	KUNIT_ASSERT_NOT_ERR_OR_NULL(test, dev);
+> +	KUNIT_ASSERT_EQ(test, device_add_software_node(dev, node), 0);
+> +	KUNIT_ASSERT_EQ(test, kunit_add_action_or_reset(test, mock_remove_swnode, dev), 0);
+
+[Severity: Low]
+This isn't a bug, but could this use kunit_device_add_software_node()?  It
+does the same add and deferred removal, so mock_remove_swnode() could go
+away.
+
+[ ... ]
+
+> +static void test_prepare_unprepare_order(struct kunit *test)
+> +{
+
+[ ... ]
+
+> +	KUNIT_ASSERT_EQ(test, sunxi_rproc_prepare(&ctx->rproc), 0);
+> +	KUNIT_EXPECT_STREQ(test, mp->log, "A1D0D2D3C0C1C2");
+
+[ ... ]
+
+> +	KUNIT_ASSERT_EQ(test, sunxi_rproc_unprepare(&ctx->rproc), 0);
+> +	expect_powered_off(test, ctx, mp, true);
+> +}
+
+[Severity: Medium]
+Does this test check the teardown order at all?  The commit message says
+the reset and clock order of .stop() and .unprepare() is covered, but
+mp->log is only compared once, right after sunxi_rproc_prepare().
+
+expect_powered_off() looks only at the final state, so the test would
+still pass if sunxi_rproc_unprepare() asserted the resets before gating
+the clocks.  test_prepare_unwinds_failure() has the same gap for the error
+paths.
+
+mock_clk_ops also has no .unprepare callback, so clock shutdown is never
+logged.  Could one be added, and the log compared again after stop() and
+unprepare()?
+
+[ ... ]
+
+> +static void mock_remove_pd_dev(void *data)
+> +{
+> +	struct device *dev = data;
+> +
+> +	pm_runtime_disable(dev);
+> +	dev_pm_domain_set(dev, NULL);
+> +	device_unregister(dev);
+> +}
+
+[ ... ]
+
+> +	if (dev_set_name(dev, "sunxi-rproc-test-pd") || device_add(dev)) {
+> +		put_device(dev);
+> +		KUNIT_FAIL_AND_ABORT(test, "cannot add the device");
+> +	}
+> +	dev_pm_domain_set(dev, &mock_failing_pm_domain);
+
+[Severity: Low]
+Should this call, and the one in mock_remove_pd_dev(), be wrapped in
+device_lock()/device_unlock()?  The kernel-doc for dev_pm_domain_set()
+says it must be called with the device lock held.
+
+Nothing warns today, but the device is already registered at both points,
+so the dev->pm_domain store isn't serialized against an overlapping system
+sleep transition.
+
+[ ... ]
+
+> +static void test_parse_fw_registers_memory(struct kunit *test)
+> +{
+
+[ ... ]
+
+> +	struct rproc *rproc = mock_real_rproc(test, ctx);
+
+[ ... ]
+
+> +		list_for_each_entry(mem, &rproc->carveouts, node) {
+> +			KUNIT_ASSERT_LT(test, n, 2);
+
+[ ... ]
+
+> +		list_for_each_entry(seg, &rproc->dump_segments, node) {
+> +			KUNIT_ASSERT_LT(test, n, (int)ARRAY_SIZE(want));
+
+[ ... ]
+
+> +		/* The core's cleanup after a run */
+> +		rproc_resource_cleanup(rproc);
+
+[Severity: Low]
+Do the carveouts and dump segments leak if one of these KUNIT_ASSERT_LT()
+checks fails?  The abort skips rproc_resource_cleanup(), and the only
+deferred action for this rproc is rproc_free(), which doesn't free either
+list.
+
+Registering mock_rproc_cleanup() for the real rproc, after the
+mock_rproc_free() action so that it runs first, would cover this.
+
+Tokens: 4143811 in / 82504 out / 3296001 cached

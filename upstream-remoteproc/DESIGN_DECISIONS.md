@@ -192,8 +192,11 @@ in a later version only if a maintainer asks.
 
 ### No system suspend support (owner, 2026-10-27)
 The E906 is a co-processor next to a Linux that runs all the time; this is not a suspend/wake
-product, and suspend would need ARM Trusted Firmware support the board does not have. The
-remoteproc driver has no `dev_pm_ops`, and no platform `.shutdown` for kexec (`prepare()` holds the
+product, and suspend would need ARM Trusted Firmware support the board does not have.
+**Changed by the owner, 2026-12-20:** the driver refuses system sleep with `-EBUSY` and an error message
+unless the core is stopped (`sunxi_rproc_suspend()`), because sleep would cut power to the core and its
+SRAM while remoteproc still reports it running (Sashiko, High). Saving and restoring the core stays
+out of scope. The driver has no platform `.shutdown` for kexec (`prepare()` holds the
 core in reset when the next kernel boots it). The cover letter says suspend is not supported. The
 framework comparison (`peer-reviews/RPROC_FRAMEWORK_FEATURE_MATRIX_20261027.md`, N2/R3) raised both;
 do not re-raise them.

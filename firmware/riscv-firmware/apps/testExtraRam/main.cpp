@@ -8,11 +8,14 @@
  *   bit 1 SRAMA3_2_RAM_REMAP (reset 0): SRAMA3_2 (512 KB, 0x07300000) shared for MCU_SYS;
  *                                       sunxi_rproc prepare() sets it
  *
- * 1. DSP local RAM, 0x00020000, 128 KB: the AbstractX e906_repl_app MicroPython GC
- *    heap. Every word, then byte and halfword stores read back as words.
- * 2. DRAM, the E906 carveout dram@48100000 (1 MiB, no-map in Linux, 1:1 for the
- *    core): the same checks. The firmware runs from SRAM, so all of it is free.
- * 3. SRAMA3_2, 0x07300000, 512 KB: the same checks. Probed last: an address the
+ * The HiFi4 DSP's local RAM (0x00020000, 128 KB, bit 0) is off limits and not tested:
+ * TF-A (BL31) keeps its stacks, .bss and page table at 0x00021000-0x00025fff, and
+ * overwriting them hangs the next CPU hotplug in EL3 (A5E, 2026-12-20).
+ *
+ * 1. DRAM, the E906 carveout dram@48100000 (1 MiB, no-map in Linux, 1:1 for the
+ *    core): every word, then byte and halfword stores read back as words. The
+ *    firmware runs from SRAM, so all of it is free.
+ * 2. SRAMA3_2, 0x07300000, 512 KB: the same checks. Probed last: an address the
  *    E906 cannot reach traps into the crash handler, whose autopsy (mcause, mtval)
  *    goes to trace0 after the "probing" line.
  *
@@ -41,7 +44,6 @@ struct Region {
 };
 
 Region regions[] = {
-    { "dsp-ram", 0x00020000, 128 * 1024, -1, 0, 0, 0 },
     { "dram", 0x48100000, 1024 * 1024, -1, 0, 0, 0 },
     { "sram-a3-2", 0x07300000, 512 * 1024, -1, 0, 0, 0 },
 };

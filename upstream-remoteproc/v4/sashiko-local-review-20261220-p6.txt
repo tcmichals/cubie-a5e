@@ -1,0 +1,278 @@
+Reviewing: 7a5e323f9155~..7a5e323f9155
+Using prompts: /home/tcmichals/.local/share/sashiko/prompts/prompts-0a200158bc3d1470/kernel
+Running review for 1 patch
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Queued
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Planning stages...
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Reviewing...
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Goal Analysis
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Goal Analysis (+1 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Execution Flow (+2 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Execution Flow (+3 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Execution Flow (+4 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Execution Flow (+5 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Execution Flow (+6 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Execution Flow (+7 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Execution Flow (+6 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Execution Flow (+5 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Execution Flow (+4 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Execution Flow (+3 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Execution Flow (+2 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Implementation (+1 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Implementation
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Reviewing...
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Deduplication
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Reviewing...
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Verification
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Verification (+1 stages)
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Verification
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Reviewing...
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Report Generation
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Reviewing...
+      [Patch 1] mailbox: sun55i: Add KUnit tests | Finished
+Review complete
+
+Findings:
+  Critical: 0  High: 1  Medium: 1  Low: 5
+
+  --- Patch [1] mailbox: sun55i: Add KUnit tests ---
+  [High] mailbox: sun55i: missing Signed-off-by trailer in commit message
+  [Low] mailbox: sun55i: KUnit test lacks SPARSE_IRQ dependency for irq_alloc_desc()
+  [Low] mailbox: sun55i: fire_tx_irq() bypasses the registered interrupt handler
+  [Low] mailbox: sun55i: KUnit checks in mock_writel() may sleep under mbox->lock
+  [Low] mailbox: sun55i: KUnit checks expect 0 in already zeroed mock registers
+  [Medium] mailbox: sun55i: test_held_message_dropped_after_timeout() cannot detect failure
+  [Low] mailbox: sun55i: KUnit tests never verify the sun55i_msgbox_tx_irq() ack write
+
+
+Inline Review:
+commit 7a5e323f91553d2b7c9c94d5c0d7567b589872b7
+Author: Tim Michals <tcmichals@gmail.com>
+
+> mailbox: sun55i: Add KUnit tests
+>
+> Add 35 KUnit tests for the sun55i message box driver: the routing of
+> all 12 channels, sending on every channel, message order on receive and
+> send, a message for a full FIFO held until there is room (behind the
+> earlier ones, dropped by shutdown, and dropped when its blocking send
+> timed out), peek_data() against the FIFO count, startup and shutdown
+> dropping stale messages (bounded by the FIFO depth), and the interrupt
+> handler (spurious and disabled-channel interrupts, empty FIFOs, several
+> channels and routes in one pass, the drain bound, the pending bit
+> cleared after the drain, delivery outside the lock to a client that
+> replies from its callback, no crosstalk between channels). The TX-done
+> line runs on a real descriptor of the dummy irq chip: requested before
+> the receive interrupt is enabled, shared by the channels of a bank,
+> freed by the last shutdown, armed after every send, TX done reported to
+> the core, a held message written by the handler, and no send once
+> shutdown has started.
+>
+> The driver's register helpers are redirected with KUnit static stubs to
+> mock banks that model the hardware: each channel has an 8-deep FIFO,
+> reading it pops and writing it pushes (a write to a full FIFO fails the
+> test), a read pending bit clears only once its FIFO is empty, and a
+> write pending bit is raised while the FIFO has room and cleared only
+> while it is full, as measured on the board. Under forced interrupt
+> threading the registered handler is run from the test thread.
+>
+> ---
+> Changes in v4:
+> - Tests follow the driver: TX done by write interrupt only. The
+>   last_tx_done() test is dropped; the held message is written by the
+>   write interrupt handler; new test that send_data() is refused once
+>   shutdown() has started, which fails with that fix reverted
+>
+> Changes in v3:
+> - Moved after the drivers
+> - depends on SUN55I_MSGBOX (Sashiko)
+> - Register access is redirected with KUnit static stubs to mock banks
+>   that model the hardware (8-deep FIFOs, the read and write status as
+>   measured). No readl() on plain memory, so no architecture restriction
+>   and no endianness issue (Sashiko)
+> - File named sun55i_msgbox_kunit.c (kunit/style.rst)
+> - The startup flush test now checks that the FIFO is drained; it
+>   passed through the failsafe before (Sashiko)
+> - New tests: drain before clearing the pending bit, full FIFO never
+>   written (message held in timer mode), TX done by write interrupt,
+>   delivery outside the lock, message order, the abandoned held message,
+>   the TX-done line through a real interrupt descriptor, a refused
+>   message resent through the core
+> - Duplicate tests merged (routing is one table)
+
+[Severity: High]
+This is missing a Signed-off-by: tag, so the patch can't be applied.  The
+tag needs to go above the first --- line, since git am drops everything
+below it.
+
+> diff --git a/drivers/mailbox/Kconfig b/drivers/mailbox/Kconfig
+> index 370a55c8dc91..2ffdb09a4cd1 100644
+> --- a/drivers/mailbox/Kconfig
+> +++ b/drivers/mailbox/Kconfig
+> @@ -344,6 +344,22 @@ config SUN55I_MSGBOX
+>  	  To compile this driver as a module, choose M here: the module will
+>  	  be called sun55i-msgbox.
+>  
+> +config SUN55I_MSGBOX_KUNIT_TEST
+> +	tristate "KUnit tests for Allwinner sun55i msgbox" if !KUNIT_ALL_TESTS
+> +	depends on SUN55I_MSGBOX && KUNIT
+
+[Severity: Low]
+Should this also depend on SPARSE_IRQ, as IRQ_KUNIT_TEST does?
+
+Without it the descriptor space can't grow.  On m68k 68000, reachable
+through COMPILE_TEST, init_IRQ() sets a chip on every interrupt, which
+marks them all as allocated.  irq_alloc_desc() in mock_alloc_irq() then
+fails, and so does every test except test_chan_to_route_all().
+
+[ ... ]
+
+> diff --git a/drivers/mailbox/tests/sun55i_msgbox_kunit.c b/drivers/mailbox/tests/sun55i_msgbox_kunit.c
+> new file mode 100644
+> index 000000000000..34487abdba85
+> --- /dev/null
+> +++ b/drivers/mailbox/tests/sun55i_msgbox_kunit.c
+> @@ -0,0 +1,1305 @@
+
+[ ... ]
+
+> +static void mock_writel(u32 val, void __iomem *addr)
+> +{
+
+[ ... ]
+
+> +	/* Writing the message FIFO pushes one message; a full FIFO is corrupted */
+> +	if (mock_is_fifo(reg)) {
+> +		u32 *count = mock_fifo_count(r);
+> +
+> +		p = (reg - SUN55I_MSGBOX_MSG_FIFO(0, 0)) / 4;
+> +		KUNIT_EXPECT_LT_MSG(kunit_get_current_test(), *count & SUN55I_MSGBOX_MSG_NUM_MASK,
+> +				    (u32)SUN55I_FIFO_MAX, "write to a full FIFO");
+
+[Severity: Low]
+Can this sleep in atomic context when the check fails?  The driver writes
+the FIFO with mbox->lock held and interrupts off, and a failed expectation
+allocates with GFP_KERNEL:
+
+sun55i_msgbox_send_data()
+  spin_lock_irqsave(&mbox->lock, ...)
+  sun55i_msgbox_writel() -> mock_writel()
+    KUNIT_EXPECT_LT_MSG()
+      kunit_fail()
+        kunit_alloc_string_stream(test, GFP_KERNEL)
+
+A driver regression would then produce a sleeping-in-atomic splat on top
+of the intended test failure.  KUNIT_FAIL() in mock_decode() has the same
+problem.
+
+The KUNIT_ASSERTs in mock_fifo_push() and mock_fifo_pop() can't fail on
+the driver path today, but if one did, the test thread would exit with
+mbox->lock held and the shutdown() cleanup would deadlock.
+
+Could violations be recorded in the fixture and checked from the test body
+once the driver call returns?
+
+[ ... ]
+
+> +static void test_functional_send_data_null(struct kunit *test)
+> +{
+> +	struct mock_msgbox_fixture *fix = create_mock_fixture(test);
+> +	u32 reg_idx;
+> +
+> +	/* NULL data pointer writes 0 to FIFO without dereferencing */
+> +	sun55i_msgbox_chan_ops.send_data(&fix->chans[8], NULL);
+> +
+> +	reg_idx = SUN55I_MSGBOX_MSG_FIFO(2, 0) / 4;
+> +	KUNIT_EXPECT_EQ(test, mock_read_reg(fix, 3, reg_idx), 0U);
+
+[Severity: Low]
+Does this check anything?  The mock registers start out zeroed by
+kunit_kzalloc(), so it also passes if send_data() returns an error or
+writes nothing.
+
+The WRITE_IRQ_THRESHOLD check in
+test_tx_irq_startup_enables_rx_after_line() has the same problem, because
+SUN55I_MSGBOX_WR_IRQ_THR_ONE_FREE is 0.
+
+Preloading both registers with a non-zero value, and checking the return
+value and FIFO count here, would make these effective.
+
+[ ... ]
+
+> +static void test_tx_irq_handler_disarms_and_acks(struct kunit *test)
+> +{
+
+[ ... ]
+
+> +	mock_write_reg(fix, 3, wr_en, SUN55I_MSGBOX_WR_IRQ_EN_BIT(1));
+> +	KUNIT_EXPECT_EQ(test, sun55i_msgbox_tx_irq(0, rv), IRQ_HANDLED);
+> +	KUNIT_EXPECT_EQ(test, mock_read_reg(fix, 3, wr_en), 0U);
+> +	KUNIT_EXPECT_EQ(test, mock_read_reg(fix, 3, wr_sta) & SUN55I_MSGBOX_WR_IRQ_PEND_BIT(1),
+> +			SUN55I_MSGBOX_WR_IRQ_PEND_BIT(1));
+
+[Severity: Low]
+Is the ack in sun55i_msgbox_tx_irq() verified anywhere?  The FIFO has room
+here, so the mock ignores the clear and the pending bit stays set with or
+without the ack.  Deleting the ack from the driver would leave all 35
+tests passing.
+
+The ack does take effect in test_held_message_follows_earlier_ones(),
+where the handler refills the FIFO.  Could that test check that the
+pending bit is clear after the handler runs?
+
+[ ... ]
+
+> +static void test_held_message_dropped_after_timeout(struct kunit *test)
+> +{
+
+[ ... ]
+
+> +	for (i = 0; i < SUN55I_FIFO_MAX; i++)
+> +		mock_fifo_pop(fix, SUN55I_PROC_RV, 2, 1);
+> +	KUNIT_EXPECT_EQ(test, sun55i_msgbox_chan_ops.send_data(&fix->chans[9], &new), 0);
+> +
+> +	/* Only the new message went out; the abandoned one never follows it */
+> +	KUNIT_EXPECT_EQ(test, mock_fifo_pop(fix, SUN55I_PROC_RV, 2, 1), new);
+> +	KUNIT_EXPECT_EQ(test, fix->fifo[SUN55I_PROC_RV][2][1].len, 0);
+
+[Severity: Medium]
+Can this test fail if the driver stops dropping the abandoned message?
+
+With the __clear_bit(n, &mbox->tx_held) removed from
+sun55i_msgbox_send_data(), the second send still writes only new, so both
+checks pass.  The stale message would go out later, from
+sun55i_msgbox_tx_irq(), which the test never runs after that send.
+
+Checking that tx_held is clear after the second send, and running
+sun55i_msgbox_tx_irq() before looking at the FIFO, would catch this.
+
+[ ... ]
+
+> +static void fire_tx_irq(struct kunit *test, struct sun55i_tx_irq *tx)
+> +{
+> +	irqreturn_t ret;
+> +
+> +	KUNIT_ASSERT_TRUE(test, irq_has_action(tx->irq));
+> +	if (!IS_ENABLED(CONFIG_PREEMPT_RT))
+> +		local_irq_disable();
+> +	ret = sun55i_msgbox_tx_irq(tx->irq, tx);
+> +	if (!IS_ENABLED(CONFIG_PREEMPT_RT))
+> +		local_irq_enable();
+> +	KUNIT_EXPECT_EQ(test, ret, IRQ_HANDLED);
+> +}
+
+[ ... ]
+
+> +	/* Through the line startup() requested: the core hears TX done */
+> +	fire_tx_irq(test, rv);
+
+[Severity: Low]
+Is this really going through the requested line?  fire_tx_irq() always
+calls sun55i_msgbox_tx_irq() directly with its own dev_id, and
+irq_has_action() only shows that some action is installed.  A wrong
+handler or dev_id passed to request_irq() would go unnoticed.
+
+The commit message also implies that the direct call is only used under
+forced interrupt threading.  Could the interrupt be delivered through the
+descriptor where possible, or the commit message and comments be
+corrected?
+
+Tokens: 4540910 in / 85796 out / 3699249 cached
