@@ -49,6 +49,14 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
   - Deploy `libteflon.so` on live Cubie A5E, run `testing/npu_sweep.py --host <a5e> --stages preflight,ops,models,switch,leak`, save `testing/baselines/t527.json`, and fill the `T527` column in `docs/common/NPU_ACCELERATION_GUIDE.md` §4.1.
 - [ ] **Wi-Fi, Thermal/DVFS & Camera Backport**:
   - [ ] Re-test `aic8800-rfcv3` SDIO on live A5E board after the unified USB/SDIO refactor.
+  - [ ] **A5E hard lockup on CPU hotplug (2026-12-20)**: CPU 3 froze while `S20power-opt stop` brought cpu4-7 online, during the v4 sweep reboot. `logs/a5e-v4-sweep-lockup-20261220/RESULTS.md`. Blocks the rest of the v4 board test.
+  - [ ] **linux-sunxi patches for `cubie-linux-7.1`** (audit 2026-12-20 against next-20261218 and Patchwork since 2026-05; apply after the v4 board test). Trial cherry-pick on `435c5deac538`:
+    - Update: A523 thermal series, v7 is on the list (2026-12-04), the branch has the 2026-07 version (v5). A523 CPU CCU: v3 is the latest and is in.
+    - In linux-next, applies: `f43bed1fb1dd` `f2aee33d06d5` `1002cc9d6094` (single-divider clocks), `9ef62592b80c` (PLL lock wait), `4bcba49984ff` (mux rate), `81f4ddc9f7e0` (CCU probe error), `eaf84ff67340` `6b81aa0c8a4f` (A523 GPIO interrupt), `334f7bcbdc79` `a13f7f5d14af` (pinctrl), `5e32202f532d` (mmc), `ab1150115e68` `f472919f4c06` `9096bdc8d930` `c90b6973daa3` (DMA).
+    - In linux-next, needs a manual merge: `59dced16a82d` (MBUS, IOMMU and DRAM clocks), `ef56085dfd1d` (A523 pin voltage withstand). `c5895eadf287` (pinctrl npins) did not apply, not looked into.
+    - In linux-next, not tried: A523 CCU module aliases (2 patches), nkm 32-bit overflow.
+    - Only on the list: A523 GPU clock divider and OPPs, v2 (`20260803180755.288793-1`, Juan Manuel Lopez Carrillo).
+    - Finding patches: Patchwork API search (lore refuses scripted searches), then `t.mbox.gz` by message ID from lore.
   - [ ] Add A527/T527 CPUFreq OPP + thermal cooling ([`docs/common/CPUFREQ_DVFS_PLAN.md`](docs/common/CPUFREQ_DVFS_PLAN.md)).
   - [ ] Backport OV5647 + ISP 602 (`sun60i-isp`) pipeline after v4 remoteproc submission.
 - [ ] **Future E906 & HiFi4 Co-Processor Work**:
