@@ -59,7 +59,7 @@
 3. `dependencies:`: left as it is.
 4. SRAM in `/reserved-memory`: kept; `sram` phandle only if a maintainer asks.
 5. D12 (clocks released on unbind): kept.
-6. `power-domains` on the msgbox DSP and RISC-V banks: open, check on the board first (plan the read; a wrong one can hang the board).
+6. `power-domains` on the msgbox DSP and RISC-V banks: not needed. A5E, 7.1 `435c5deac538`, 2026-12-20: with the DSP, RISCV and SRAM power domains off and the bank clocks on, the driver rebinds with no fault, and a value written to an unused write threshold register reads back in both banks (DSP `0x0712008C`, RISC-V `0x0713628C`). The banks are not in those domains.
 
 ## Owner Questions (Yes/No)
 1. **Msgbox High**: Add a per-channel `tx_seq` generation guard to mitigate the delayed `tx_irq` completion after `tx_tick(chan, -ETIME)`?
@@ -119,4 +119,4 @@ changed on 2026-12-19. No new High, Medium or Low finding in the changed code.
 - Sashiko on patches 4-7: **not done**. The 2026-12-20 run hit the Claude limit with no patch finished
   (5.1M input tokens). `sashiko-local-review-20261220-p4to7.txt` has no findings because it is incomplete, not because it is clean.
 
-Verdict: ACTION REQUIRED: Sashiko on 4-7, board retest, msgbox `power-domains` check, owner Signed-off-by.
+Verdict: ACTION REQUIRED: Sashiko on 4-7, rest of the board retest (rpmsg sweep), owner Signed-off-by.

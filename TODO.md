@@ -44,7 +44,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
   - [ ] Patches 4-7: not done; the 2026-12-20 run hit the Claude limit with none finished (5.1M input tokens). Run one patch at a time, most important first (4/7: `cda1b0815f52~..cda1b0815f52`), in `~/projects/cubie/linux-v4-review`, with nothing else using the quota. Exit code 0 does not mean it finished: look for `Incomplete`.
   - [x] Review fixes (2026-12-19): on `cubie-linux-7.1` (`435c5deac538`, pushed), folded into the 7 patches (`v4-next-20261105-r2`, tip `d89deeb8b54f`, local only), per-patch builds and final /kreview done 2026-12-20.
   - [ ] Board test of that code (A5E image built 2026-12-20 07:45, `bld.a5e/images/sdcard.img`), then fill in the KUnit `TBD` in the cover letter.
-  - [ ] Check on the board whether the msgbox DSP and RISC-V banks answer with those power domains off (Sashiko, Low: `power-domains` missing in the binding). Plan the read first, a wrong one can hang the board.
+  - [x] Msgbox DSP and RISC-V banks work with those power domains off (A5E, 2026-12-20): no `power-domains` needed in the binding.
 - [ ] **Live T527 NPU Sweep (`0x9003`, `tcmichals/mesa-cubie`)** — on hold, only if someone asks for it (owner, 2026-12-16; the NPU release is A733 only):
   - Deploy `libteflon.so` on live Cubie A5E, run `testing/npu_sweep.py --host <a5e> --stages preflight,ops,models,switch,leak`, save `testing/baselines/t527.json`, and fill the `T527` column in `docs/common/NPU_ACCELERATION_GUIDE.md` §4.1.
 - [ ] **Wi-Fi, Thermal/DVFS & Camera Backport**:

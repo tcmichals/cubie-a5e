@@ -48,7 +48,9 @@ did not run: no `ply` module on this host.
       modules: 0 warnings in these drivers; `dt_binding_check` clean.
       Fold tip `d89deeb8b54f` (7.1: `435c5deac538`): each of patches 2 and 4-7 on its own, GCC 16.2 and clang
       21.1 W=1 as modules, 0 warnings; A5E `CHECK_DTBS` and `dt_binding_check` exit 0; checkpatch --strict:
-      missing Signed-off-by and the MAINTAINERS note on 1 and 3. Not repeated: 32-bit ARM
+      missing Signed-off-by and the MAINTAINERS note on 1 and 3. Not repeated: 32-bit ARM.
+      Board, A5E, 7.1 `435c5deac538` PREEMPT_RT, built in, 2026-12-20: KUnit 35/35 and 22/22, none skipped; msgbox
+      unbind/bind and 20 stop/start cycles clean. Left: full sweep, KUnit as modules, 100 cycles with pings, lockdep kernel
 
 ## 3. Review (the v3 lessons)
 
