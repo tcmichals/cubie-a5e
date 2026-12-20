@@ -1,0 +1,42 @@
+Reviewing: 5052eae2947b
+Using prompts: /home/tcmichals/.local/share/sashiko/prompts/prompts-0a200158bc3d1470/kernel
+Running review for 1 patch
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Queued
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Planning stages...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+4 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+5 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+6 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+7 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+6 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+5 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+4 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Hardware Review (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Implementation (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Implementation (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Implementation
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Deduplication
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Post-Verification
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Post-Verification (+1 stages)
+2026-12-20T16:26:22.227493Z  WARN sashiko::workflow::engine: Parallel stage 'post-verification-1' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 12:50pm (America/Chicago)
+2026-12-20T16:26:22.227650Z  WARN sashiko::workflow::engine: Parallel stage 'post-verification-2' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 12:50pm (America/Chicago)
+2026-12-20T16:26:22.229948Z ERROR sashiko::local_review: AI review for patch 1 failed with exception: All 2 parallel stages failed under BestEffort policy (first failure in stage 'post-verification-1')
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Incomplete
+Review incomplete
+Run it again with --resume to continue from the answers it recorded
+
+Error: patch 1: All 2 parallel stages failed under BestEffort policy (first failure in stage 'post-verification-1'): claude CLI error: You've hit your 5-hour limit · resets 12:50pm (America/Chicago)
+
+Tokens: 4406295 in / 118112 out / 3271196 cached

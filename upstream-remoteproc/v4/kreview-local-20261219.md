@@ -128,3 +128,22 @@ Sashiko on patches 4-7 is done (`sashiko-local-review-20261220-p4.txt` to `-p7.t
 - Finding, Low: `sunxi_rproc_suspend()` reads `rproc->state` without `rproc->lock`. User space is frozen at that point, but an
   auto boot whose firmware load is still pending could start the core after the check. Only in the first moments after probe.
 Verdict: no High or Medium finding open. 32-bit ARM build clean. Left: owner review and Signed-off-by.
+
+## Rebase to next-20261218 (2026-12-20)
+Branch `v4-next-20261105-r2` moved to `next-20261218`, range-diff: all 7 patches identical (tip `ecac7953c229`). UML KUnit 64/64; each patch
+alone GCC 16.2 and clang 21.1 W=1: no warning in these files (one existing `/soc` unit-name DT warning). Focused pass with review-prompts
+`5865de7` on the core changes between the two bases, read from source (semcode has no index of this base):
+- `mbox_free_channel()` now holds `con_mutex` around `shutdown()`: order `con_mutex` -> `tx_irq_lock`, the same as in `startup()`; the
+  vring work never takes `con_mutex`, and is cancelled after the channel is freed. No deadlock.
+- Direct (sync) channels: `sync_caps` is 0 from `devm_kcalloc()`, so the channels stay queued; fwnode lookup unchanged for DT.
+- remoteproc: `rvdevs` list removed, vring `da` reset to FW_RSC_ADDR_ANY, carveout range checks: the driver uses none of these directly.
+- `sun6i-msgbox` now reads the IRQ enable back before `synchronize_irq()` (41cdea157165). Not needed here: the sun55i handlers read the
+  enable register under the lock and ignore a channel that is disabled, so a late interrupt delivers nothing. Likely review question.
+No new finding. Board tests ran on 7.1, not on this base.
+
+## Sashiko on the rebased drivers (2026-12-20)
+- Patch 2 (`dcb6bfb136a8`), complete: missing Signed-off-by (expected); clocks off on unbind (D12, kept); late txdone / held message after
+  -ETIME (settled: core limit, blocking clients only; it now also shows a held message lost that way); Low, new: RX drain shares the lock with
+  send (latency only). No change.
+- Patch 4 (`5052eae2947b`): NOT finished, usage limit at post-verification. Continue: `sashiko review --resume 5052eae2947b`.
+- `draft-unsigned/` is still from the 20261105 base: regenerate after the sign-off.

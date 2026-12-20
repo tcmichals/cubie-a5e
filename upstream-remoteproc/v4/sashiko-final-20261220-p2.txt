@@ -1,0 +1,300 @@
+Reviewing: dcb6bfb136a8
+Using prompts: /home/tcmichals/.local/share/sashiko/prompts/prompts-0a200158bc3d1470/kernel
+Running review for 1 patch
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Queued
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Planning stages...
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Reviewing...
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Goal Analysis
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Goal Analysis (+1 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+2 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+3 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+4 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+5 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+6 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+7 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+6 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+5 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+4 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+3 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Hardware Review (+2 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Hardware Review (+1 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Hardware Review
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Reviewing...
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Deduplication
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Reviewing...
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Verification
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Verification (+1 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Verification (+2 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Verification (+1 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Verification
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Reviewing...
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Post-Verification
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Post-Verification (+1 stages)
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Post-Verification
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Reviewing...
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Report Generation
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Reviewing...
+      [Patch 1] mailbox: sun55i: Add Allwinner A523 message box driver | Finished
+Review complete
+
+Findings:
+  Critical: 0  High: 1  Medium: 2  Low: 2
+
+  --- Patch [1] mailbox: sun55i: Add Allwinner A523 message box driver ---
+  [High] mailbox: sun55i: commit message has no Signed-off-by trailer
+  [Medium] mailbox: sun55i: sun55i_msgbox_probe() lets devres gate shared remote bank clocks
+  [Medium] mailbox: sun55i: stale txdone in sun55i_msgbox_tx_irq() loses a newer message
+  [Low] mailbox: sun55i: sun55i_msgbox_tx_irq() sends a held message after -ETIME
+  [Low] mailbox: sun55i: sun55i_msgbox_irq() holds the shared lock across the RX drain
+
+
+Inline Review:
+commit dcb6bfb136a88ee00ad7df24ebe6f2515a75b52a
+Author: Tim Michals <tcmichals@gmail.com>
+
+> mailbox: sun55i: Add Allwinner A523 message box driver
+>
+> Add a mailbox controller driver for the sun55i message box. Linux uses
+> the Cortex-A55 host bank, which has 12 channels: 0-3 reach the CPUS,
+> 4-7 the HiFi4 DSP and 8-11 the XuanTie E906.
+>
+> A message is sent by writing the remote processor's FIFO for the
+> channel. Messages for the host raise the host bank interrupt; the
+> handler drains each FIFO under the controller lock, bounded by the FIFO
+> depth, clears the pending status, and delivers the messages after
+> dropping the lock, so a client may send from its rx callback.
+>
+> TX done is signalled by the receiver bank's write interrupt, which is
+> armed after every send and fires once the FIFO has room. A full FIFO is
+> never written: send_data() holds the message and the write interrupt
+> handler writes it once a slot is free. A remote bank's write interrupt
+> is requested while a channel to that bank is started.
+>
+> Clocks and shared resets are enabled for all four banks, since the host
+> writes into and reads status from remote banks; an unclocked bank drops
+> writes; the shared resets are deasserted at probe and never asserted.
+>
+> Based on the vendor sunxi-msgbox driver by Allwinner Technology Co.,
+> Ltd.
+>
+> ---
+> Changes in v4:
+> - TX done always uses the receiver bank's write interrupt; the poll
+>   mode, last_tx_done() and allwinner,tx-done-irq are removed
+>   (Krzysztof, Sashiko)
+> - A message for a full FIFO is held and send_data() returns 0; the
+>   write interrupt handler writes it, which completes it. Returning
+>   -EBUSY left the message queued in the core with no active request,
+>   so a blocking send that timed out left its pointer behind (Sashiko)
+> - The latched write status is cleared and the interrupt armed in the
+>   same locked section as the FIFO write, so a stale status cannot
+>   complete a message while the FIFO is full (Sashiko)
+> - shutdown() marks the channel under the lock and send_data() refuses
+>   it from then on (-ESHUTDOWN), so the write interrupt is never re-armed
+>   after shutdown() has started (Sashiko)
+> - The shared resets are deasserted one by one: the array helper asserts
+>   the earlier ones again if a later one fails
+> - Drop <linux/mod_devicetable.h> (Uwe)
+>
+> Changes in v3:
+> - Enable the bus clocks and resets of all four banks: the host writes
+>   into the remote banks, and an unclocked bank drops the writes
+> - Interrupt handler: drain the FIFO, then clear the pending bit. The
+>   hardware ignores the clear while the FIFO is not empty, so clearing
+>   first raised a second interrupt for every message
+> - last_tx_done() reports done while the receiver's FIFO has room
+>   (count < 8), and send_data() never writes a full FIFO: in timer mode
+>   it holds the message and last_tx_done() writes it once a slot is
+>   free (the core polls only after a successful send). Sashiko flagged
+>   "< FIFO_MAX" on v2 and v2 changed to count == 0; that made every
+>   queued kick wait for the 1 ms poll. A kick is a doorbell and the data
+>   is in shared memory, so it is done once the FIFO has taken it
+> - Optional TX done by the receiver bank's write interrupt
+>   (allwinner,tx-done-irq)
+> - Request only the host bank interrupt unless tx-done-irq is set; no
+>   array sized from the DT (Sashiko)
+> - Handler drains under the controller lock, bounded by the FIFO depth
+>   (Sashiko), and delivers outside it; shutdown() synchronizes with it
+> - Startup and shutdown share one bounded flush
+> - The host's write IRQs are disarmed at probe, and again in shutdown() once
+>   a running TX-done handler has finished
+> - Register access goes through sun55i_msgbox_readl()/_writel() so the
+>   KUnit tests can model the hardware
+> - Timer mode: send_data() and last_tx_done() check and write the FIFO
+>   under the controller lock, so the poll timer writing a held message
+>   and a new send cannot overfill it
+> - A held message whose blocking send timed out is dropped at the next
+>   send instead of being written after it
+> - probe() sets the channels up before requesting the interrupt (the
+>   handler walks them); devm_mutex_init()
+> - probe() requires four clocks and four resets; the interrupts are
+>   looked up by name; the TX-done lines are kept per remote bank and
+>   named after it (-cpus, -dsp, -rv)
+> - The receive handler reads each port's enable and status once
+> - Allwinner's copyright line: the register definitions come from the
+>   vendor driver
+> - The shared reset is deasserted at probe and never asserted, as in
+>   sun6i-msgbox: the other banks carry traffic between the other
+>   processors
+> - sun60i/A733 support dropped from this series
+
+[Severity: High]
+There is no Signed-off-by: line here, so the patch can't be applied.  If
+it was placed after the changelog in the original mail, git am dropped it;
+it needs to go above the "---" separator.
+
+> diff --git a/drivers/mailbox/sun55i-msgbox.c b/drivers/mailbox/sun55i-msgbox.c
+> new file mode 100644
+> index 000000000000..9c591a741fd3
+> --- /dev/null
+> +++ b/drivers/mailbox/sun55i-msgbox.c
+> @@ -0,0 +1,593 @@
+
+[ ... ]
+
+> +irqreturn_t sun55i_msgbox_irq(int irq, void *dev_id)
+> +{
+
+[ ... ]
+
+> +		spin_lock_irqsave(&mbox->lock, flags);
+> +		pending = sun55i_msgbox_readl(base + SUN55I_MSGBOX_READ_IRQ_ENABLE(local_n)) &
+> +			  sun55i_msgbox_readl(base + SUN55I_MSGBOX_READ_IRQ_STATUS(local_n));
+> +		for (p = 0; p < SUN55I_CHANS_PER_PROC; p++)
+> +			count[p] = pending & SUN55I_MSGBOX_RD_IRQ_PEND_BIT(p) ?
+> +				   sun55i_msgbox_rx_drain(mbox, local_n, p, msgs[p]) : -1;
+> +		spin_unlock_irqrestore(&mbox->lock, flags);
+
+[Severity: Low]
+This isn't a correctness problem, but does the receive drain need to share
+mbox->lock with the send path?
+
+One hold here can cover about 64 uncached reads (four channels, eight
+messages, two reads each).  A send_data() on another CPU spins for all of
+it with interrupts disabled, even when it targets a different processor.
+
+The receive path only touches the host bank, while send and TX-done only
+touch the remote banks, so separate RX and TX locks would avoid the wait.
+
+[ ... ]
+
+> +irqreturn_t sun55i_msgbox_tx_irq(int irq, void *dev_id)
+> +{
+
+[ ... ]
+
+> +		/*
+> +		 * A message held because the FIFO was full goes in now, which
+> +		 * completes it. The FIFO may be full again; send_data() holds
+> +		 * the next message if so.
+> +		 */
+> +		if (test_and_clear_bit(n, &mbox->tx_held))
+> +			sun55i_msgbox_writel(mbox->tx_held_msg[n],
+> +					     base + SUN55I_MSGBOX_MSG_FIFO(route->remote_n, p));
+
+[Severity: Low]
+Can this deliver a message whose sender was already told it failed?
+
+If the FIFO stays full for the whole tx_tout of a blocking send,
+mbox_send_message() returns -ETIME without telling the driver.  tx_held and
+the armed interrupt survive, so the message goes out when a slot frees.  A
+client that retries after that has its message delivered twice.
+
+The comment further down acknowledges the late write, but the held copy is
+still under software control.  Could startup() reject tx_block clients, or
+the core gain a hook to cancel it on timeout?
+
+[ ... ]
+
+> +	spin_unlock_irqrestore(&mbox->lock, flags);
+> +
+> +	/*
+> +	 * Outside the lock: txdone submits the next message (send_data).
+> +	 *
+> +	 * The core does not tell the driver when a blocking send times out,
+> +	 * so a message held for a full FIFO may still be written after its
+> +	 * sender got -ETIME, and this txdone may then complete whichever
+> +	 * request is active. Clients that do not block (tx_block = false),
+> +	 * such as a remoteproc kick, are not affected: a kick is a doorbell
+> +	 * and the data is in shared memory.
+> +	 */
+> +	for_each_set_bit(p, &done, SUN55I_CHANS_PER_PROC)
+> +		mbox_chan_txdone(&chans[p], 0);
+
+[ ... ]
+
+> +static int sun55i_msgbox_send_data(struct mbox_chan *chan, void *data)
+> +{
+
+[ ... ]
+
+> +	/*
+> +	 * The core calls send_data() only with no request active, so a message
+> +	 * still held here is one it gave up on (a blocking send timed out):
+> +	 * drop it rather than send it after this newer one.
+> +	 */
+> +	__clear_bit(n, &mbox->tx_held);
+
+[Severity: Medium]
+Can this drop a message that was already reported as sent?  The comment in
+sun55i_msgbox_tx_irq() says txdone may complete whichever request is
+active, but that request may exist only in tx_held_msg.
+
+With a tx_block client, A held and its timeout about to expire:
+
+CPU0                              CPU1
+sun55i_msgbox_tx_irq()
+  writes A, FIFO is full again
+  spin_unlock_irqrestore(...)
+                                  mbox_send_message(A) times out
+                                    tx_tick(chan, -ETIME)
+                                  mbox_send_message(B)
+                                    send_data(B)
+                                      FIFO full, B is held
+  mbox_chan_txdone(chan, 0)
+    completes B with status 0
+                                  mbox_send_message(C)
+                                    send_data(C)
+                                      __clear_bit(n, &mbox->tx_held)
+                                      <-- B is lost
+
+The sender of B sees success, but B never reaches the remote.  The
+completion needs to be tied to the request that was actually written, for
+example with a per-channel sequence number.
+
+[ ... ]
+
+> +static int sun55i_msgbox_probe(struct platform_device *pdev)
+> +{
+
+[ ... ]
+
+> +	ret = devm_clk_bulk_get_all_enabled(dev, &clks);
+> +	if (ret < 0)
+> +		return dev_err_probe(dev, ret, "failed to enable clocks\n");
+
+[ ... ]
+
+> +	/*
+> +	 * The DSP, CPUS and RISC-V banks also carry traffic between the other
+> +	 * processors, which may already be running. Asserting the reset would
+> +	 * wipe their FIFOs, so deassert each one individually (avoiding
+> +	 * reset_control_array_deassert()'s rollback asserts on failure) and
+> +	 * never assert them, on unbind or on a probe failure, as in
+> +	 * sun6i-msgbox.
+> +	 */
+
+[Severity: Medium]
+Doesn't the same concern apply to the clocks?  On unbind or a later probe
+failure, devres disables all four clocks from
+devm_clk_bulk_get_all_enabled(), including those of the remote banks.
+
+The msgbox gates in the A523 CCU drivers have no CLK_IS_CRITICAL flag, so
+they close once the last Linux user is gone.  As the earlier comment in
+probe says, an unclocked bank drops writes, so messages between the other
+processors would be silently lost.
+
+Could the remote bank clocks be left enabled once turned on, like the
+resets?
+
+Tokens: 3726399 in / 98768 out / 2804581 cached

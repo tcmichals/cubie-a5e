@@ -30,10 +30,12 @@ Changes in v4 (details in each patch):
     and vring descriptor addresses are host physical addresses (mapped
     to the E906 address space by the firmware).
   - Both drivers: <linux/mod_devicetable.h> dropped (Uwe).
-  - Remoteproc KUnit: depends on PM (Sashiko; the kernel test robot
-    reported the same build error on v3); __force on the __iomem casts
-    (Sashiko).
-  - Rebased on next-20261105.
+  - Remoteproc: system sleep is refused unless the core is stopped, and
+    the vrings of up to four virtio devices can be kicked (Sashiko).
+  - Remoteproc: depends on PM, as the power domains need it (Sashiko;
+    the kernel test robot reported a KUnit build error without it on
+    v3). KUnit: __force on the __iomem casts (Sashiko).
+  - Rebased on next-20261218.
 
 Notes for review:
   - The remap register (0x07010364, PRCM) is shared with the DSP: bit 1
@@ -75,18 +77,18 @@ with the same driver and test files:
     device_add() fails, rproc_add() calls put_device() and drops the
     only reference, so rproc_char_device_remove() then uses the freed
     rproc and the driver's rproc_free() puts it again (kobject_put()
-    WARN on a freed kobject). next-20261105 has the same code. A patch
+    WARN on a freed kobject). next-20261218 has the same code. A patch
     that removes that put_device() can follow, if wanted.
   - PREEMPT with PROVE_LOCKING and DEBUG_ATOMIC_SLEEP: the same rpmsg,
     unbind/bind and stop/start runs; no lockdep report. Unbinding while
     a program polls an rpmsg endpoint can hit the WARN_ON(!ept) in
     rpmsg_poll(): rpmsg_eptdev_poll() checks eptdev->ept before it
     takes ept_lock.
-  - On next-20261105, each patch on its own: W=1 with GCC 16.2 and
+  - On next-20261218, each patch on its own: W=1 with GCC 16.2 and
     clang 21.1, as modules, no warnings. On 7.1 also built in, and on
-    next-20261105 as COMPILE_TEST on 32-bit ARM (clang).
+    next-20261218 as COMPILE_TEST on 32-bit ARM (clang).
     dt_binding_check clean; dtbs_check (Cubie A5E) introduces no new
-    warnings (one unrelated thermal-zone warning remains). checkpatch
+    warnings (one pinctrl warning, not from this series, remains). checkpatch
     --strict: only the MAINTAINERS note on 1 and 3 (the entries come
     with the drivers in 2 and 4 and cover those files).
   - sparse (C=2) clean on the new files.
