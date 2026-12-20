@@ -39,7 +39,10 @@ So firmware that runs only from the SRAMs and does not use virtio
 needs no memory-region at all. When the property is present, vram is
 always first, then dram and trace, in that order. v4 says this in the
 binding description, the same way xlnx,zynqmp-r5fss describes its
-optional virtio regions.
+optional virtio regions. fsl,imx-rproc also has minItems: 1 on
+memory-region-names since commit ebb21cc5d1c0 ("dt-bindings:
+remoteproc: imx_rproc: Document memory-region-names to avoid implicit
+ABI").
 
 The crash interrupt is dropped: the A523 has no line for it.
 

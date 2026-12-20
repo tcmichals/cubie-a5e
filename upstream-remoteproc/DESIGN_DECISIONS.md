@@ -48,6 +48,11 @@ comment.
 > `d685a4cd8d49`, folded into v4 3/7. Closest precedent: `xlnx,zynqmp-r5fss.yaml` (`r5f@` child
 > node), `minItems: 1` with positional items and optional virtio regions after the firmware
 > region. `[vram, trace]` stays invalid (needs `dram` before it).
+>
+> **Owner, 2026-12-19 (local /kreview and Sashiko flagged it again):** kept. The binding description
+> now also says that firmware with a DRAM region or a trace buffer but no virtio pool is not supported.
+> New precedent (2026-12-20): mainline `ebb21cc5d1c0` (`fsl,imx-rproc.yaml`, Reviewed-by Rob Herring)
+> adds `memory-region-names` with `minItems: 1`. Difference: i.MX lists the names in any order.
 
 The binding lists the `memory-region` items in order: `vram` (the DMA pool, index 0), then
 `dram`, then `trace`, with matching `memory-region-names`. Krzysztof asked for listed items
@@ -81,6 +86,8 @@ mapping. The final review expected DT maintainers to object to SRAM in `/reserve
 (mainline also uses `mmio-sram` + a `sram` phandle, TI K3, meson-mx-ao-arc): keep both, say so in
 the cover letter, and offer the `sram` phandle form only if a maintainer asks. The series DTS
 itself has no `memory-region`.
+Owner, 2026-12-19: confirmed for v4 after the local /kreview raised it; no switch to the `sram`
+phandle now.
 
 ### SRAM reg-names follow the manual (owner, 2026-10-27)
 The rproc `reg-names` for the two SRAMs are `sram-a3-0` and `sram-a3-1`: the T527 manual (V0.92,
@@ -124,6 +131,11 @@ Original text kept below for the record.
 reset is only deasserted at probe and never asserted, on unbind or on a probe failure, as in
 `sun6i-msgbox`: the other banks carry traffic between the other processors. The bus clocks
 are still released on unbind (devm), as `sun6i-msgbox` disables its clock in `remove()`.
+
+**Owner, 2026-12-19 (Sashiko flagged the clock release):** kept. If a remote bank's clock must stay
+on without this driver, that belongs in the CCU driver (`CLK_IS_CRITICAL`). The resets are now
+deasserted one by one: `reset_control_array_deassert()` asserts the earlier ones again if a later
+one fails, which would break the rule above.
 
 #### Original D12 text
 The msgbox node enables only the ARM host bank's clock and reset, like the vendor DT and the
@@ -222,6 +234,12 @@ chose how the driver works. The `ti,mbox-send-noirq` precedent did not carry it.
   core after a blocking timeout (Sashiko v3 2/7, UAF).
 - Clearing the latched write status and arming happen in the locked section that wrote the FIFO,
   and a channel is never re-armed once its `shutdown()` has started (Sashiko v3 2/7).
+- Blocking clients (owner, 2026-12-19): the core does not tell the driver when a blocking send times
+  out, so a held message may still be sent after `-ETIME`, and a late `mbox_chan_txdone()` may
+  complete a newer request (C1 in `v4/review/CONCURRENCY_PASS_20261107.md`). No code change: a
+  sequence counter in the driver would not close the race, which needs the core's `chan->lock`.
+  `sunxi_rproc` uses `tx_block = false` and is not affected. Documented in the handler's comment and
+  the cover letter.
 - Lesson: UPSTREAM_LESSONS_LEARNED.md §6. Tracker: TODO.md §5.6b.
 
 ### Message box TX completion: the device tree selects timer or ISR (owner, 2026-10-16) — superseded 2026-11-03

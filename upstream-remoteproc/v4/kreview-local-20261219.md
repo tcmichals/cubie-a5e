@@ -1,0 +1,122 @@
+# v4 /kreview Local Review Report (2026-12-19)
+
+**Tree**: `/home/tcmichals/projects/cubie/linux-v4-review` (`v4-next-20261105-r2`, range `ddfe51b0a0f5..6de836483230`)
+**Tools**: Chris Mason's `review-prompts` (`5865de7`), `semcode-v4` MCP (live, indexed at `5436e1a6`), `/kreview` 6-tier checklist, `DESIGN_DECISIONS.md`, peer driver comparison.
+**Sashiko**: Patches 1–3 completed (`sashiko-local-review-20261219.txt`); Patches 4–7 hit Claude CLI 5-hour limit (resets **5:50pm America/Chicago**, continue with `--resume`).
+
+## Reviewed Commits
+1. `6229bd708e9d` `dt-bindings: mailbox: Add Allwinner A523 message box`
+2. `a35b28481c43` `mailbox: sun55i: Add Allwinner A523 message box driver`
+3. `7fd74de3f355` `dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor`
+4. `71f78289fd49` `remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver`
+5. `77adc3e7db5f` `arm64: dts: allwinner: a523: Add message box and remoteproc nodes`
+6. `59fb873f7572` `mailbox: sun55i: Add KUnit tests`
+7. `6de836483230` `remoteproc: sunxi: Add KUnit tests`
+
+## Verdict: **ACTION REQUIRED**
+
+| Patch | Area | Status | Findings |
+| :--- | :--- | :--- | :--- |
+| 1 | DT binding: msgbox | PASS | 3 Low |
+| 2 | Driver: `sun55i-msgbox` | ACTION REQUIRED | 1 High, 1 Low |
+| 3 | DT binding: rproc | ACTION REQUIRED | 1 High (`CONFLICTS WITH DECISION D10`), 2 Medium, 2 Low |
+| 4 | Driver: `sunxi_rproc` | PASS | 3 Low (D9 noted as settled) |
+| 5 | DTS: `sun55i-a523.dtsi` | PASS | 1 Low |
+| 6 | KUnit: msgbox | PASS | 4 Low |
+| 7 | KUnit: rproc | PASS | 2 Low |
+
+## High & Medium Findings
+
+### [HIGH] Patch 2 — Stale `tx_irq` completion after blocking timeout
+- **Location**: `drivers/mailbox/sun55i-msgbox.c:195-224`, `285-315`
+- **Issue**: `sun55i_msgbox_tx_irq()` drops `mbox->lock` before calling `mbox_chan_txdone()`. If `msg_A` times out (`tx_tick(chan, -ETIME)` clears `active_req`), then `msg_B` is submitted and held (`tx_held_msg[n]`), a delayed `tx_irq` for `msg_A` calls `mbox_chan_txdone()` and prematurely completes `msg_B`. A subsequent `msg_C` then calls `__clear_bit(n, &tx_held)` and silently drops `msg_B` after reporting success.
+- **Mitigation**: Snapshot a per-channel `tx_seq[n]` counter incremented in `send_data()` and check `READ_ONCE(mbox->tx_seq[n]) == seq[p]` before `mbox_chan_txdone()`. (A strictly race-free fix requires serializing with `tx_tick()` under `chan->lock` in mailbox core.)
+
+### [HIGH — CONFLICTS WITH DECISION D10] Patch 3 — `minItems: 1` on `memory-region` / `memory-region-names`
+- **Location**: `Documentation/devicetree/bindings/remoteproc/allwinner,sun55i-a523-rproc.yaml:83,90`
+- **Issue**: Set for a firmware reason rather than hardware variability (previously rejected by Krzysztof in v2 and v3). Only `xlnx,zynqmp-r5fss.yaml` combines `minItems: 1` with positional `items:` (and it omits `memory-region-names`).
+
+### [MEDIUM] Patch 3 — Asymmetric `dependencies:`
+- **Location**: `Documentation/devicetree/bindings/remoteproc/allwinner,sun55i-a523-rproc.yaml:117-118`
+- **Issue**: Allows `memory-region` without `memory-region-names`. Add `memory-region: [ memory-region-names ]`.
+
+### [MEDIUM] Patch 3 — E906 SRAM in `/reserved-memory`
+- **Location**: `Documentation/devicetree/bindings/remoteproc/allwinner,sun55i-a523-rproc.yaml:79`
+- **Issue**: Matches owner decision; cover letter should explain and offer `sram` phandle only if maintainers ask.
+
+## Low Polish Items
+- `MAINTAINERS`: add `F: drivers/mailbox/tests/sun55i_msgbox_kunit.c` and `F: drivers/remoteproc/tests/sunxi_rproc_kunit.c`.
+- Commit messages: Patch 6 says 37 KUnit tests (actual: 35); Patch 7 says 23 (actual: 22).
+- `sun55i_msgbox_kunit.c`: fix stale header comment on handler re-arming and inaccurate claim that core calls `shutdown()` after failed `startup()`; add a core-integrated timeout + `tx_irq` test.
+- `sunxi_rproc.c`: optional `devm_of_reserved_mem_device_init()` cleanup and subtraction-based bounds checks in `sunxi_rproc_sys_to_da()` / `sunxi_rproc_sram_va()`.
+- `allwinner,sun55i-a523-msgbox.yaml`: `"rv"` vs `"riscv"` naming, `"E906"` in item descriptions, optional `|` block scalar.
+- `allwinner,sun55i-a523-rproc.yaml`: note why `mboxes` is optional; consider adding a `reserved-memory` node to `examples:`.
+- `sun55i-a523.dtsi`: `msgbox` enabled by default while `rproc` is `status = "disabled"` (matches `dma`/`sid`/`gic`).
+
+## Owner Answers (2026-12-19)
+1. `tx_seq` guard: no. Comment in `sun55i_msgbox_tx_irq()` and a cover letter note; same for a held message sent after `-ETIME`.
+2. D10 (`minItems: 1`, fixed order): kept, plus one sentence in the binding on the unsupported layouts.
+3. `dependencies:`: left as it is.
+4. SRAM in `/reserved-memory`: kept; `sram` phandle only if a maintainer asks.
+5. D12 (clocks released on unbind): kept.
+6. `power-domains` on the msgbox DSP and RISC-V banks: open, check on the board first (plan the read; a wrong one can hang the board).
+
+## Owner Questions (Yes/No)
+1. **Msgbox High**: Add a per-channel `tx_seq` generation guard to mitigate the delayed `tx_irq` completion after `tx_tick(chan, -ETIME)`?
+2. **Rproc High (D10)**: Keep `minItems: 1` and strict positional `items:` (`vram`, `dram`, `trace`) for v4 despite v2/v3 rejections?
+3. **Rproc Medium**: Add `memory-region: [ memory-region-names ]` to `dependencies:`?
+4. **Rproc Medium**: Keep allowing E906 SRAM in `/reserved-memory` for `memory-region[0]`?
+
+## Sashiko Local Review Findings (Patches 1–3; Patches 4–7 hit 10:50pm quota limit)
+- **Patch 1**:
+  - High `missing Signed-off-by:` (expected on draft commits; owner adds DCO before sending).
+  - **Low [NEW, 2nd run]**: `power-domains` not described for DSP and RISC-V banks. `sun20i-ppu.c` registers both domains without an always-on flag; worth checking on silicon/manual whether host accesses to those msgbox banks work while DSP/RISCV power domains are off.
+- **Patch 2 (`sun55i-msgbox.c`)**:
+  - High `missing Signed-off-by:` (draft commit).
+  - **Medium [NEW]**: Held message (`tx_held`) stays armed and is sent after the core reported `-ETIME` on a blocking send timeout.
+  - **Low**: Late `mbox_chan_txdone()` can complete a newer request (same race as our local High / C1).
+  - **Medium [NEW — `CONFLICTS WITH DECISION D12`, KEPT]**: `devm_clk_bulk_get_all_enabled()` disables all 4 bank clocks on unbind or probe failure. Owner decided (2026-12-19) to keep D12 as-is, matching `sun6i-msgbox`; any always-on requirement for remote banks belongs in the CCU driver (`CLK_IS_CRITICAL`).
+  - **Low [NEW]**: `reset_control_array_deassert()` rolls back by calling `reset_control_assert()` on already-deasserted entries if a later reset fails; deasserting individually avoids wiping FIFOs.
+- **Patch 3 (`allwinner,sun55i-a523-rproc.yaml`)**:
+  - High `missing Signed-off-by:` (draft commit).
+  - **Medium (`CONFLICTS WITH DECISION D9`, settled)**: Shared PRCM `remap` register modelled as private `reg`.
+  - **Low**: Positional `memory-region` list rejects `dram`-only (no virtio) and `vram`+`trace` (no `dram`) firmware layouts.
+
+## Build & Validation Checks Run
+- `dt_binding_check` (`dt-validate` 2026.9, `linux-v4-review`, `O=kbuild-v4-dt`):
+  - `mailbox/allwinner,sun55i-a523-msgbox.yaml`: **PASS** (`CHKDT`, `LINT`, `STYLE`, `DTEX`, `DTC [C]`, 0 warnings/errors).
+  - `remoteproc/allwinner,sun55i-a523-rproc.yaml`: **PASS** (`CHKDT`, `LINT`, `STYLE`, `DTEX`, `DTC [C]`, 0 warnings/errors).
+- 2026-12-20, with the edits below: UML KUnit 63/63 (35 msgbox and 22 rproc cases, none skipped with `DEBUG_SPINLOCK`); arm64 GCC `W=1 C=2`, GCC `W=1` with `CONFIG_PM=n` (built in), clang `W=1`: no warnings in these files; `dt_binding_check` clean.
+- Pending: Sashiko on patches 4-7 (the 2026-12-19 22:52 run did not happen); board retest.
+
+## Applied Fixes (Uncommitted in `linux-v4-review`)
+- `MAINTAINERS`: added `F: drivers/mailbox/tests/sun55i_msgbox_kunit.c` and `F: drivers/remoteproc/tests/sunxi_rproc_kunit.c`.
+- `drivers/mailbox/tests/sun55i_msgbox_kunit.c`: fixed stale handler re-arming comment and inaccurate claim that core calls `shutdown()` after failed `startup()`.
+- `Documentation/devicetree/bindings/remoteproc/allwinner,sun55i-a523-rproc.yaml`: added `"Required only when exchanging notifications with the host."` to `mboxes` (re-verified with `dt_binding_check`, 0 warnings/errors).
+- `drivers/mailbox/sun55i-msgbox.c`: replaced `devm_reset_control_array_get_shared()` + `reset_control_deassert()` with per-index `devm_reset_control_get_shared_by_index()` + `reset_control_deassert()` so a partial probe failure cannot roll back and assert already-deasserted resets (Sashiko Patch 2 Low).
+- `drivers/remoteproc/sunxi_rproc.c`: switched to `devm_of_reserved_mem_device_init()` (dropping `sunxi_rproc_release_dma_pool()`) and subtraction-based bounds checks in `sunxi_rproc_sys_to_da()` / `sunxi_rproc_sram_va()` (local `/kreview` Low).
+
+## Settled Decisions (Not Re-opened)
+- `sunxi_rproc.c` remap register `0x07010364` RMW (D9).
+- `compatible: allwinner,sun55i-a523-rproc` (2026-10-27).
+- No `dev_pm_ops` / suspend support (2026-10-27).
+- Crash IRQ removed (2026-11-03).
+- `txdone_irq` only, no `allwinner,tx-done-irq` (2026-11-03).
+
+## Final pass on the folded series (2026-12-20)
+Range `ddfe51b0a0f5..d89deeb8b54f` (branch `v4-next-20261105-r2`), review-prompts `5865de7`, project tiers 1-6. Focus: the code
+changed on 2026-12-19. No new High, Medium or Low finding in the changed code.
+- `devm_of_reserved_mem_device_init()`: same release call and same devres position as the action it replaces; nothing is
+  left behind if it fails. Eight in-tree files use or define it. 7.1 needs the backport `be91967713b3`.
+- Range checks: `len <= size` is tested before the subtraction, so neither side wraps. Both callers of each helper checked.
+  Window edges are covered by `test_da_to_va_sram_bounds`.
+- Resets one by one: an earlier bank stays deasserted if a later get or deassert fails; nothing asserts it, as in `sun6i-msgbox`.
+  No KUnit test covers this probe path.
+- Vring work: `rproc->lock` and `RPROC_RUNNING`, as `stm32_rproc_mb_vq_work()` and `imx_dsp_rproc_vq_work()`.
+- Changelogs: three "sorry" and one "Our" removed (patches 2, 3, 4); the 2026-11-08 wording check in PRESEND_CHECKLIST missed them.
+- Limits: the semcode server still answered from `5436e1a6` (before the fixes), so the changed functions were read from
+  source; semcode was used for callers only. This pass was done by the same AI session that folded the fixes.
+- Sashiko on patches 4-7: **not done**. The 2026-12-20 run hit the Claude limit with no patch finished
+  (5.1M input tokens). `sashiko-local-review-20261220-p4to7.txt` has no findings because it is incomplete, not because it is clean.
+
+Verdict: ACTION REQUIRED: Sashiko on 4-7, board retest, msgbox `power-domains` check, owner Signed-off-by.

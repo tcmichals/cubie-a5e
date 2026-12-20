@@ -40,6 +40,16 @@ did not run: no `ply` module on this host.
       100% line coverage of both drivers (V4-COV, `review/COVERAGE_20261107.md`). PREEMPT (non-RT) + PROVE_LOCKING + DEBUG_ATOMIC_SLEEP + DEBUG_OBJECTS, KUnit as modules: full sweep 42/42 PASS, 100 stop/start cycles 0 failures, `debug_locks: 1`, no reports
 - [x] Owner board-tests the final series — 2026-11-08 (owner: "do 2"), 7.1 `c98ae2c88913` (driver, header, test and binding files equal fold tip `6250bc6f4df3`), board PREEMPT_RT config + PROVE_LOCKING + DEBUG_ATOMIC_SLEEP, GCC 15.1, KUnit built in (image md5 cf2765dc): boot KUnit sun55i_msgbox 37/37, sunxi_rproc 23/23 (29 results); full sweep all 3 profiles PASS (31 checks, dmesg clean, metrics in range of the last 10 runs); 100 stop/start cycles with a 50-ping run each, 0 failures, 0 reports, `debug_locks: 1`. Board restored to the Buildroot Image `7f115d26` and its modules (backup in `board-backups/a5e/*7f115d26-rt-20261108*`)
 
+- [ ] Repeat the board tests on the code after the 2026-12-19 review fixes (resets deasserted one by one,
+      `devm_of_reserved_mem_device_init()`, bounds checks): the board results above are from before them.
+      Then fill in the KUnit `TBD` in the cover letter. Host checks on the edits (uncommitted, on
+      `6de836483230`), 2026-12-20: UML KUnit 63/63 (35 + 22 cases, DEBUG_SPINLOCK on, none skipped);
+      arm64 GCC W=1 C=2 (sparse 84ec0658) as modules, GCC W=1 built in with `CONFIG_PM=n`, clang W=1 as
+      modules: 0 warnings in these drivers; `dt_binding_check` clean.
+      Fold tip `d89deeb8b54f` (7.1: `435c5deac538`): each of patches 2 and 4-7 on its own, GCC 16.2 and clang
+      21.1 W=1 as modules, 0 warnings; A5E `CHECK_DTBS` and `dt_binding_check` exit 0; checkpatch --strict:
+      missing Signed-off-by and the MAINTAINERS note on 1 and 3. Not repeated: 32-bit ARM
+
 ## 3. Review (the v3 lessons)
 
 - [x] Concurrency pass through the subsystem core, not only the driver: for each callback,

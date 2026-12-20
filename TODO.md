@@ -28,6 +28,23 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 - [ ] **Upstream Linux Kernel v4 Submission (`linux-remoteproc` / `linux-sunxi`)**:
   - All driver fixes, 60/60 KUnit, 100% line coverage, `C=2` sparse, `dtbs_check`, `checkpatch.pl --strict`, and lockdep sweeps are complete (`V3_TO_V4_RECONCILIATION_CHECKLIST.md`, `PRESEND_CHECKLIST.md`).
   - Remaining: review drafted patch changelogs (`v4-next-20261105`), add owner `Signed-off-by`, run `git format-patch -v4`, update recipients (`wens@kernel.org`, Cc Uwe Kleine-König), and `git send-email`.
+- [ ] **Semcode for `/kreview` (V4 `linux-v4-71` + A7A `linux-cubie` `a7a_remoteproc_camera_usb`)** — started 2026-12-19 (Claude session crashed; continued by Gemini). Status, so either tool can pick it up:
+  - [x] Clone: `~/projects/cubie/downloads/semcode` (`facebookexperimental/semcode`, commit `48acec1`).
+  - [x] Toolchain: system rustc 1.93.1 is too old (lancedb/parking_lot need ≥1.95). User-local rustup installed in `~/.cargo` / `~/.rustup` (not on PATH; no system change), `rustup override set stable` (1.100.1) in the semcode dir only.
+  - [x] Build: `~/projects/cubie/downloads/semcode/target/release/{semcode,semcode-index,semcode-lsp,semcode-mcp}` (`rc=0`, log `downloads/semcode-build.log`).
+  - [x] Index V4: `linux-v4-71/.semcode.db` (1.3 GB, `cubie-linux-7.1`, `rc=0` in 11m32s, log `downloads/semcode-index-v4.log`).
+  - [ ] Index A7A: running on `linux-cubie` (verified branch `a7a_remoteproc_camera_usb`) → `linux-cubie/.semcode.db` (log `downloads/semcode-index-a7a.log`).
+  - [x] MCP: configured `semcode-v4` and `semcode-a7a` (`--include-profile linux`) in both Claude (`cubie-a5e/.mcp.json`) and Gemini/Antigravity (`~/.gemini/config/mcp_config.json`). Do not run review-prompts' `setup.sh` (owner, 2026-12-18).
+  - [x] Added semcode and Sashiko notes to `.agents/skills/kreview/SKILL.md` (`testing/test_ai_config.py` passing).
+- [ ] **Sashiko local review (needed before v4 send)** — started 2026-12-19:
+  - [x] Clone: `~/projects/cubie/downloads/sashiko` (commit `f2afd12`, pins rustc 1.93.1 via `rust-toolchain.toml`).
+  - [x] Config: `~/.config/sashiko.toml`, `provider = "claude-cli"`, `model = "opus"`, concurrency 2 (owner choice: Claude backend, so it differs from the Gemini kreview). Needs Claude Code ≥2.1.325 (installed 2.1.353), signed in.
+  - [x] Build: `~/projects/cubie/downloads/sashiko/target/release/sashiko` (`rc=0`, log `downloads/sashiko-build.log`). Dry run (`--no-ai`) passed on `ddfe51b0a0f5..HEAD` in `linux-v4-review` (`v4-next-20261105-r2`).
+  - [x] Patches 1-3 (2026-12-19, run twice: `--resume` started over instead of skipping them). Findings and the owner's answers: `upstream-remoteproc/v4/kreview-local-20261219.md`.
+  - [ ] Patches 4-7: not done; the 2026-12-20 run hit the Claude limit with none finished (5.1M input tokens). Run one patch at a time, most important first (4/7: `cda1b0815f52~..cda1b0815f52`), in `~/projects/cubie/linux-v4-review`, with nothing else using the quota. Exit code 0 does not mean it finished: look for `Incomplete`.
+  - [x] Review fixes (2026-12-19): on `cubie-linux-7.1` (`435c5deac538`, pushed), folded into the 7 patches (`v4-next-20261105-r2`, tip `d89deeb8b54f`, local only), per-patch builds and final /kreview done 2026-12-20.
+  - [ ] Board test of that code (A5E image built 2026-12-20 07:45, `bld.a5e/images/sdcard.img`), then fill in the KUnit `TBD` in the cover letter.
+  - [ ] Check on the board whether the msgbox DSP and RISC-V banks answer with those power domains off (Sashiko, Low: `power-domains` missing in the binding). Plan the read first, a wrong one can hang the board.
 - [ ] **Live T527 NPU Sweep (`0x9003`, `tcmichals/mesa-cubie`)** — on hold, only if someone asks for it (owner, 2026-12-16; the NPU release is A733 only):
   - Deploy `libteflon.so` on live Cubie A5E, run `testing/npu_sweep.py --host <a5e> --stages preflight,ops,models,switch,leak`, save `testing/baselines/t527.json`, and fill the `T527` column in `docs/common/NPU_ACCELERATION_GUIDE.md` §4.1.
 - [ ] **Wi-Fi, Thermal/DVFS & Camera Backport**:

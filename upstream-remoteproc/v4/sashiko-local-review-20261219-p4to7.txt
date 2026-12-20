@@ -1,0 +1,596 @@
+Reviewing: ddfe51b0a0f5..HEAD
+Using prompts: /home/tcmichals/.local/share/sashiko/prompts/prompts-0a200158bc3d1470/kernel
+WARNING: Working directory is dirty. The review reads commits only, so uncommitted changes are not reviewed; local_exec (if enabled) builds the working tree and does see them.
+Running review for 7 patches
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Queued
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Queued
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Queued
+      [Patch 4] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Queued
+      [Patch 5] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Queued
+      [Patch 6] mailbox: sun55i: Add KUnit tests | Queued
+      [Patch 7] remoteproc: sunxi: Add KUnit tests | Queued
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Planning stages...
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Reviewing...
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Goal Analysis
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Goal Analysis (+1 stages)
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Execution Flow (+2 stages)
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Execution Flow (+3 stages)
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Execution Flow (+4 stages)
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Execution Flow (+5 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Planning stages...
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Reviewing...
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Goal Analysis
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Goal Analysis (+1 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+2 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+3 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+4 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+5 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+6 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+7 stages)
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Goal Analysis (+4 stages)
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Hardware Review (+3 stages)
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Hardware Review (+2 stages)
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Hardware Review (+1 stages)
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Hardware Review
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Execution Flow (+6 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Goal Analysis (+5 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Goal Analysis (+4 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Goal Analysis (+3 stages)
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Reviewing...
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Deduplication
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Reviewing...
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Verification
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Goal Analysis (+2 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Implementation (+1 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Implementation
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Reviewing...
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Deduplication
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Reviewing...
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Report Generation
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Reviewing...
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Verification
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Verification (+1 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Verification (+2 stages)
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Reviewing...
+      [Patch 1] dt-bindings: mailbox: Add Allwinner A523 message box | Finished
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Verification (+1 stages)
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Planning stages...
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Reviewing...
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Goal Analysis
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Goal Analysis (+1 stages)
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Execution Flow (+2 stages)
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Execution Flow (+3 stages)
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Execution Flow (+4 stages)
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Execution Flow (+5 stages)
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Execution Flow (+4 stages)
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Execution Flow (+3 stages)
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Execution Flow (+2 stages)
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Verification
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Implementation (+1 stages)
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Security Audit
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Reviewing...
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Deduplication
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Reviewing...
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Report Generation
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Reviewing...
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Verification
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Reviewing...
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Reviewing...
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Report Generation
+      [Patch 2] mailbox: sun55i: Add Allwinner A523 message box driver | Finished
+      [Patch 4] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Planning stages...
+      [Patch 4] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 4] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis
+      [Patch 4] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis (+1 stages)
+      [Patch 4] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+2 stages)
+      [Patch 4] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+3 stages)
+      [Patch 4] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+4 stages)
+      [Patch 4] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+5 stages)
+      [Patch 4] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+6 stages)
+      [Patch 4] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+7 stages)
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Reviewing...
+      [Patch 3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor | Finished
+      [Patch 5] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Planning stages...
+      [Patch 5] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Reviewing...
+      [Patch 5] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Goal Analysis
+      [Patch 5] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Goal Analysis (+1 stages)
+      [Patch 5] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+2 stages)
+      [Patch 5] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+3 stages)
+      [Patch 5] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+4 stages)
+      [Patch 5] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+5 stages)
+      [Patch 5] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+6 stages)
+      [Patch 5] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+7 stages)
+2026-12-19T23:56:57.363277Z  WARN sashiko::workflow::engine: Parallel stage 'goal' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:56:57.365875Z  WARN sashiko::workflow::engine: Parallel stage 'implementation' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:56:57.365978Z  WARN sashiko::workflow::engine: Parallel stage 'execution-flow' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:56:57.366047Z  WARN sashiko::workflow::engine: Parallel stage 'resources' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:56:57.366107Z  WARN sashiko::workflow::engine: Parallel stage 'locking' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:56:57.366154Z  WARN sashiko::workflow::engine: Parallel stage 'security' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:56:57.366217Z  WARN sashiko::workflow::engine: Parallel stage 'performance' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:56:57.366251Z  WARN sashiko::workflow::engine: Parallel stage 'hardware' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:56:57.369700Z ERROR sashiko::local_review: AI review for patch 5 failed with exception: All 8 parallel stages failed under BestEffort policy (first failure in stage 'goal')
+      [Patch 5] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Incomplete
+      [Patch 6] mailbox: sun55i: Add KUnit tests | Planning stages...
+2026-12-19T23:57:07.078438Z ERROR sashiko::local_review: AI review for patch 6 failed with exception: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+      [Patch 6] mailbox: sun55i: Add KUnit tests | Incomplete
+      [Patch 7] remoteproc: sunxi: Add KUnit tests | Planning stages...
+2026-12-19T23:57:15.621029Z ERROR sashiko::local_review: AI review for patch 7 failed with exception: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+      [Patch 7] remoteproc: sunxi: Add KUnit tests | Incomplete
+2026-12-19T23:57:26.630674Z  WARN sashiko::workflow::engine: Parallel stage 'goal' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:57:26.630749Z  WARN sashiko::workflow::engine: Parallel stage 'implementation' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:57:26.630836Z  WARN sashiko::workflow::engine: Parallel stage 'execution-flow' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:57:26.630873Z  WARN sashiko::workflow::engine: Parallel stage 'resources' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:57:26.630914Z  WARN sashiko::workflow::engine: Parallel stage 'locking' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:57:26.630947Z  WARN sashiko::workflow::engine: Parallel stage 'security' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:57:26.630973Z  WARN sashiko::workflow::engine: Parallel stage 'performance' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:57:26.631001Z  WARN sashiko::workflow::engine: Parallel stage 'hardware' failed under BestEffort policy: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+2026-12-19T23:57:26.631183Z ERROR sashiko::local_review: AI review for patch 4 failed with exception: All 8 parallel stages failed under BestEffort policy (first failure in stage 'goal')
+      [Patch 4] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Incomplete
+Review incomplete
+Run it again with --resume to continue from the answers it recorded
+
+Error: patch 4: All 8 parallel stages failed under BestEffort policy (first failure in stage 'goal'): claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago); patch 5: All 8 parallel stages failed under BestEffort policy (first failure in stage 'goal'): claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago); patch 6: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago); patch 7: claude CLI error: You've hit your 5-hour limit · resets 10:50pm (America/Chicago)
+
+Findings:
+  Critical: 0  High: 3  Medium: 3  Low: 4
+
+  --- Patch [1] dt-bindings: mailbox: Add Allwinner A523 message box ---
+  [High] dt-bindings: mailbox: missing Signed-off-by trailer in commit message
+  [Low] dt-bindings: mailbox: power-domains not described for DSP and RISC-V banks
+
+  --- Patch [2] mailbox: sun55i: Add Allwinner A523 message box driver ---
+  [High] mailbox: sun55i: missing Signed-off-by trailer in commit message
+  [Medium] mailbox: sun55i: held message still sent after its send timed out with -ETIME
+  [Low] mailbox: sun55i: stale txdone in sun55i_msgbox_tx_irq() completes a newer message
+  [Medium] mailbox: sun55i: unbind or probe failure gates clocks of banks others use
+  [Low] mailbox: sun55i: partial reset deassert failure asserts shared bank resets
+
+  --- Patch [3] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor ---
+  [High] dt-bindings: remoteproc: missing Signed-off-by trailer in commit message
+  [Medium] dt-bindings: remoteproc: shared SRAM remap register modelled as private reg
+  [Low] dt-bindings: remoteproc: memory-region list rejects valid region combinations
+
+
+Inline Review:
+--- Patch [1]: dt-bindings: mailbox: Add Allwinner A523 message box ---
+commit 6229bd708e9da2b6c8dd254572c866bf201c6e47
+Author: Tim Michals <tcmichals@gmail.com>
+
+> dt-bindings: mailbox: Add Allwinner A523 message box
+>
+> The Allwinner A523, A527 and T527 (sun55i) message box connects the
+> Cortex-A55 host with the HiFi4 DSP, the CPUS power management core and
+> the XuanTie E906 RISC-V core. Each processor has its own register bank.
+> A sender writes a message into the receiving processor's bank, and a
+> channel has an 8-entry FIFO in each direction.
+>
+> The host bank has 12 channels, four for each remote processor. The
+> binding lists all four banks, since the host writes to and reads the
+> FIFO status of the remote banks, and lists the bank interrupts in the
+> same order: the host bank read interrupt and the write interrupts of
+> the three remote banks, which every A523 has. Each bank has its own bus
+> clock and reset, and an unclocked bank drops writes, so all four are
+> described.
+>
+> ---
+> Changes in v4:
+> - Drop allwinner,tx-done-irq: it only chose how the driver detects TX
+>   done, on hardware every A523 has (Krzysztof, Sashiko)
+>
+> Changes in v3:
+> - One compatible, allwinner,sun55i-a523-msgbox: the A523, A527 and T527
+>   are the same die; the A733 entry is dropped
+> - reg, clocks and resets list all four banks in a fixed order, with
+>   clock-names and reset-names: every bank has its own bus clock and reset
+> - interrupts and interrupt-names are a fixed list (arm, dsp, cpus, rv),
+>   all four required: every A523 has the four lines, and
+>   allwinner,tx-done-irq only selects how TX done is detected. This
+>   answers the v1 question of how an interrupt can be optional; no
+>   free-form text (Krzysztof)
+> - Remote bank interrupts in the example corrected to SPI 181/174/205
+>   (T527 manual, Table 2-15; checked on the board)
+> - reg: the DSP and CPUS bank addresses were swapped in v2
+>   (0x07120000 is the DSP bank, 0x07094000 the CPUS bank)
+> - Add allwinner,tx-done-irq
+> - Description rewritten to describe the hardware; "schema" dropped from
+>   the subject (Krzysztof)
+> - Samuel Holland dropped from the maintainers
+
+[Severity: High]
+The Signed-off-by trailer is missing, and the patch can't be applied
+without it.  It needs to go above the "---" line, since git am discards
+everything below that separator.
+
+> diff --git a/Documentation/devicetree/bindings/mailbox/allwinner,sun55i-a523-msgbox.yaml b/Documentation/devicetree/bindings/mailbox/allwinner,sun55i-a523-msgbox.yaml
+> new file mode 100644
+> index 000000000000..f661f701394f
+> --- /dev/null
+> +++ b/Documentation/devicetree/bindings/mailbox/allwinner,sun55i-a523-msgbox.yaml
+> @@ -0,0 +1,136 @@
+
+[ ... ]
+
+> +  reg:
+> +    items:
+> +      - description: Cortex-A55 host bank
+> +      - description: HiFi4 DSP bank
+> +      - description: CPUS bank
+> +      - description: XuanTie RISC-V bank
+
+[ ... ]
+
+> +required:
+> +  - compatible
+> +  - reg
+> +  - reg-names
+> +  - clocks
+> +  - clock-names
+> +  - resets
+> +  - reset-names
+> +  - interrupts
+> +  - interrupt-names
+> +  - '#mbox-cells'
+> +
+> +additionalProperties: false
+
+[Severity: Low]
+Do the DSP and RISC-V banks stay accessible when the DSP and RISCV power
+domains are off?
+
+The A523 PPU driver (sun20i-ppu.c) registers both domains without an
+always-on flag, so genpd can power them off when they have no active
+consumer.  The tree doesn't show whether the banks sit in those domains, so
+this needs checking against the manual or on a board.
+
+If they do, host accesses to these banks could be lost or fault, and this
+binding rejects a node with power-domains.  In that case, could
+power-domains and power-domain-names be added after interrupt-names?
+
+--- Patch [2]: mailbox: sun55i: Add Allwinner A523 message box driver ---
+commit a35b28481c43e8044a1607f508d853464647d46a
+Author: Tim Michals <tcmichals@gmail.com>
+
+> mailbox: sun55i: Add Allwinner A523 message box driver
+>
+> Add a mailbox controller driver for the sun55i message box. Linux uses
+> the Cortex-A55 host bank, which has 12 channels: 0-3 reach the CPUS,
+> 4-7 the HiFi4 DSP and 8-11 the XuanTie E906.
+>
+> A message is sent by writing the remote processor's FIFO for the
+> channel. Messages for the host raise the host bank interrupt; the
+> handler drains each FIFO under the controller lock, bounded by the FIFO
+> depth, clears the pending status, and delivers the messages after
+> dropping the lock, so a client may send from its rx callback.
+>
+> TX done is signalled by the receiver bank's write interrupt, which is
+> armed after every send and fires once the FIFO has room. A full FIFO is
+> never written: send_data() holds the message and the write interrupt
+> handler writes it once a slot is free. A remote bank's write interrupt
+> is requested while a channel to that bank is started.
+>
+> Clocks and shared resets are enabled for all four banks, since the host
+> writes into and reads status from remote banks; an unclocked bank drops
+> writes; the shared resets are deasserted at probe and never asserted.
+>
+> Based on the vendor sunxi-msgbox driver by Allwinner Technology Co.,
+> Ltd.
+>
+> ---
+> Changes in v4:
+> - TX done always uses the receiver bank's write interrupt; the poll
+>   mode, last_tx_done() and allwinner,tx-done-irq are removed
+>   (Krzysztof, Sashiko)
+> - A message for a full FIFO is held and send_data() returns 0; the
+>   write interrupt handler writes it, which completes it. Returning
+>   -EBUSY left the message queued in the core with no active request,
+>   so a blocking send that timed out left its pointer behind (Sashiko)
+> - The latched write status is cleared and the interrupt armed in the
+>   same locked section as the FIFO write, so a stale status cannot
+>   complete a message while the FIFO is full (Sashiko)
+> - shutdown() marks the channel under the lock and send_data() refuses
+>   it from then on (-ESHUTDOWN), so the write interrupt is never re-armed
+>   after shutdown() has started (Sashiko)
+> - Drop <linux/mod_devicetable.h> (Uwe)
+>
+> Changes in v3:
+> - Enable the bus clocks and resets of all four banks: the host writes
+>   into the remote banks, and an unclocked bank drops the writes
+> - Interrupt handler: drain the FIFO, then clear the pending bit. The
+>   hardware ignores the clear while the FIFO is not empty, so clearing
+>   first raised a second interrupt for every message
+> - last_tx_done() reports done while the receiver's FIFO has room
+>   (count < 8), and send_data() never writes a full FIFO: in timer mode
+>   it holds the message and last_tx_done() writes it once a slot is
+>   free (the core polls only after a successful send). Sashiko flagged
+>   "< FIFO_MAX" on v2 and v2 changed to count == 0; that made every
+>   queued kick wait for the 1 ms poll. A kick is a doorbell and the data
+>   is in shared memory, so it is done once the FIFO has taken it
+> - Optional TX done by the receiver bank's write interrupt
+>   (allwinner,tx-done-irq)
+> - Request only the host bank interrupt unless tx-done-irq is set; no
+>   array sized from the DT (Sashiko)
+> - Handler drains under the controller lock, bounded by the FIFO depth
+>   (Sashiko), and delivers outside it; shutdown() synchronizes with it
+> - Startup and shutdown share one bounded flush
+> - Our write IRQs are disarmed at probe, and again in shutdown() once
+>   a running TX-done handler has finished
+> - Register access goes through sun55i_msgbox_readl()/_writel() so the
+>   KUnit tests can model the hardware
+> - Timer mode: send_data() and last_tx_done() check and write the FIFO
+>   under the controller lock, so the poll timer writing a held message
+>   and a new send cannot overfill it
+> - A held message whose blocking send timed out is dropped at the next
+>   send instead of being written after it
+> - probe() sets the channels up before requesting the interrupt (the
+>   handler walks them); devm_mutex_init()
+> - probe() requires four clocks and four resets; the interrupts are
+>   looked up by name; the TX-done lines are kept per remote bank and
+>   named after it (-cpus, -dsp, -rv)
+> - The receive handler reads each port's enable and status once
+> - Allwinner's copyright line: the register definitions come from the
+>   vendor driver
+> - The shared reset is deasserted at probe and never asserted, as in
+>   sun6i-msgbox: the other banks carry traffic between the other
+>   processors
+> - sun60i/A733 support dropped from this series
+
+[Severity: High]
+This is missing a Signed-off-by: line, so the patch can't be applied.  It
+needs to go above the "---" separator, because git am drops everything
+below it.
+
+> diff --git a/drivers/mailbox/sun55i-msgbox.c b/drivers/mailbox/sun55i-msgbox.c
+> new file mode 100644
+> index 000000000000..f4c3c802be87
+> --- /dev/null
+> +++ b/drivers/mailbox/sun55i-msgbox.c
+> @@ -0,0 +1,578 @@
+
+[ ... ]
+
+> +VISIBLE_IF_KUNIT
+> +irqreturn_t sun55i_msgbox_tx_irq(int irq, void *dev_id)
+> +{
+
+[ ... ]
+
+> +		/*
+> +		 * A message held because the FIFO was full goes in now, which
+> +		 * completes it. The FIFO may be full again; send_data() holds
+> +		 * the next message if so.
+> +		 */
+> +		if (test_and_clear_bit(n, &mbox->tx_held))
+> +			sun55i_msgbox_writel(mbox->tx_held_msg[n],
+> +					     base + SUN55I_MSGBOX_MSG_FIFO(route->remote_n, p));
+
+[Severity: Medium]
+Can this send a message that the client was already told had failed?
+
+If a tx_block client times out while its message is held,
+mbox_send_message() returns -ETIME and clears active_req without telling
+the driver.  The held message is only dropped by the next send_data() or
+by shutdown(), so with nothing else queued it stays armed.
+
+Once the remote frees a slot, the abandoned message goes out.  The client
+may have retried or reused the shared memory by then, so the remote sees a
+duplicate or acts on stale data.
+
+> +
+> +		/* Level: mask it before acking */
+> +		en &= ~SUN55I_MSGBOX_WR_IRQ_EN_BIT(p);
+> +		sun55i_msgbox_writel(en, base + SUN55I_MSGBOX_WRITE_IRQ_ENABLE(route->remote_n));
+> +		sun55i_msgbox_writel(SUN55I_MSGBOX_WR_IRQ_PEND_BIT(p),
+> +				     base + SUN55I_MSGBOX_WRITE_IRQ_STATUS(route->remote_n));
+> +		__set_bit(p, &done);
+> +	}
+> +
+> +	spin_unlock_irqrestore(&mbox->lock, flags);
+> +
+> +	/* Outside the lock: txdone submits the next message (send_data) */
+> +	for_each_set_bit(p, &done, SUN55I_CHANS_PER_PROC)
+> +		mbox_chan_txdone(&chans[p], 0);
+
+[Severity: Low]
+Can this txdone complete a newer message than the one the interrupt was
+for?  mbox_chan_txdone() completes whatever is in active_req, and a
+blocking send can time out after the lock is dropped:
+
+CPU0                              CPU1
+sun55i_msgbox_tx_irq()  [M1]
+  spin_unlock_irqrestore(...)
+                                  mbox_send_message(M1) times out
+                                    tx_tick(chan, -ETIME)
+                                  mbox_send_message(M2)
+                                    send_data(M2)
+                                      FIFO full, M2 held
+  mbox_chan_txdone(chan, 0)
+    tx_tick() completes M2
+                                  mbox_send_message(M3)
+                                    send_data(M3)
+                                      __clear_bit(n, &mbox->tx_held)
+                                      <-- M2 lost
+
+M2 is reported as sent while it is still held.  send_data() for M3 then
+assumes the core gave up on the held message and silently discards it.
+
+[ ... ]
+
+> +static int sun55i_msgbox_probe(struct platform_device *pdev)
+> +{
+
+[ ... ]
+
+> +	/*
+> +	 * Every bank has its own bus clock and reset. The host writes messages
+> +	 * into the remote banks and reads their FIFO status, so all of them
+> +	 * must be clocked and out of reset; an unclocked bank drops writes and
+> +	 * reads back as zero. A DT missing one would fail silently, so check.
+> +	 */
+> +	ret = devm_clk_bulk_get_all_enabled(dev, &clks);
+
+[Severity: Medium]
+Does this gate the remote banks' clocks on unbind, or when a later probe
+step fails?
+
+The devm release disables all four clocks.  The A523 clock drivers define
+the remote msgbox clocks as plain gates with no critical flag, so dropping
+the last reference closes them even if firmware had opened them.
+
+The reset comment below says these banks may be carrying traffic between
+the other processors, and the comment above says an unclocked bank drops
+writes.  Those processors could then lose messages, which is what never
+asserting the reset is meant to avoid.
+
+[ ... ]
+
+> +	/*
+> +	 * The DSP, CPUS and RISC-V banks also carry traffic between the other
+> +	 * processors, which may already be running. Asserting the reset would
+> +	 * wipe their FIFOs, so it is never asserted, on unbind or on a probe
+> +	 * failure, as in sun6i-msgbox.
+> +	 */
+> +	ret = reset_control_deassert(rst);
+
+[Severity: Low]
+Is "never asserted" true if this call fails part way?  For a reset array,
+reset_control_array_deassert() rolls back by asserting the entries it had
+already deasserted:
+
+drivers/reset/core.c:reset_control_array_deassert() {
+    ...
+	while (i--)
+		reset_control_assert(resets->rstc[i]);
+    ...
+}
+
+With no other consumer of the shared resets, that really asserts the lines
+and wipes the FIFOs this comment wants to protect.  Deasserting each reset
+individually, without rollback, would match the comment.
+
+--- Patch [3]: dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor ---
+commit 7fd74de3f355940eb9f0ee69cb34793ad6f528aa
+Author: Tim Michals <tcmichals@gmail.com>
+
+> dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor
+>
+> The Allwinner A523, A527 and T527 (sun55i) contain a T-Head XuanTie E906
+> RISC-V core. It runs from a dedicated 256 KiB SRAM and can use a second
+> 256 KiB SRAM and DRAM; a bit in a PRCM remap register shares a further
+> 512 KiB SRAM (SRAM A3_2) with its subsystem. Its reset vector is set in
+> its configuration block.
+>
+> Describe the configuration block, both SRAMs and the remap register,
+> the bus, core and SRAM clocks, the configuration, core, SRAM and debug
+> resets, the RISC-V and SRAM power domains, one message box channel and
+> the reserved memory regions (a pool for virtio, DRAM for firmware, a
+> trace buffer).
+>
+> ---
+> Changes in v4:
+> - Drop the crash interrupt: the A523 has no line for it. Fixed, sorry
+>   I missed it in v3 (Krzysztof)
+> - memory-region: the description says why only the pool is required:
+>   the regions depend on the firmware, not on the SoC. Firmware linked
+>   to run only from the two SRAMs has no DRAM sections, and firmware
+>   without a trace buffer needs no trace region. v2 and v3 did not say
+>   it (Krzysztof)
+>
+> Changes in v3:
+> - File renamed to allwinner,sun55i-a523-rproc.yaml to match the
+>   compatible
+> - reg and reg-names are a fixed list of four (cfg, sram-a3-0,
+>   sram-a3-1, remap), all required (Krzysztof); the SRAMs are named as
+>   in the T527 manual (SRAMA3_0, SRAMA3_1); the description says the
+>   remap bit shares SRAM A3_2, not SRAM space 1
+> - clocks and resets are fixed lists, no minItems (Krzysztof); add the
+>   debug reset. The msgbox and parent clocks and the msgbox reset are
+>   dropped: they belong to the message box node
+> - Add the RISC-V and SRAM power domains
+> - One message box channel; mbox-names dropped. mboxes is optional: a
+>   user can drive the message box from userspace (UIO) instead
+> - The crash interrupt description says the A523 has no dedicated line
+>   for it; it is the only interrupt, so no interrupt-names
+> - memory-region[0] is a shared-dma-pool; the example has the memory
+>   regions
+> - "schema" dropped from the subject (Krzysztof)
+> - Jernej Skrabec and Samuel Holland dropped from the maintainers; the
+>   MAINTAINERS entry moves to the driver patch
+
+[Severity: High]
+This patch has no Signed-off-by: line, so it can't be applied.  The tag
+needs to go above the "---" separator, since git am drops everything
+below it.
+
+> diff --git a/Documentation/devicetree/bindings/remoteproc/allwinner,sun55i-a523-rproc.yaml b/Documentation/devicetree/bindings/remoteproc/allwinner,sun55i-a523-rproc.yaml
+> new file mode 100644
+> index 000000000000..1607d8541be7
+> --- /dev/null
+> +++ b/Documentation/devicetree/bindings/remoteproc/allwinner,sun55i-a523-rproc.yaml
+> @@ -0,0 +1,150 @@
+
+[ ... ]
+
+> +description:
+> +  The Allwinner A523, A527 and T527 (sun55i) SoCs contain a T-Head XuanTie
+> +  E906 RISC-V core next to the Cortex-A55 cluster. The core runs from a
+> +  dedicated 256 KiB SRAM, can also use a second 256 KiB SRAM and DRAM,
+> +  and a remap register shared with the HiFi4 DSP shares a further 512 KiB
+> +  SRAM (SRAM A3_2) with the core's subsystem. Its reset vector is set in a
+
+[ ... ]
+
+> +  reg:
+> +    items:
+> +      - description: Configuration block, including the boot address register
+> +      - description: SRAM A3_0, the core's dedicated SRAM space 0
+> +      - description: SRAM A3_1, the core's SRAM space 1
+> +      - description: SRAM remap control register
+
+[Severity: Medium]
+Should the remap register be a private reg entry of this node, when the
+description says it is shared with the HiFi4 DSP?
+
+A later DSP node would have to list the same address, with no common owner
+to serialise updates.  The driver added later in this series already does
+an unlocked read-modify-write of this register, so a DSP driver doing the
+same could lose an update.
+
+Since the entry is required, moving it out later would change the DT ABI.
+Could it be referenced by phandle through a syscon or SRAM controller node
+instead?
+
+[ ... ]
+
+> +  memory-region:
+> +    description:
+> +      Reserved memory shared with the E906. Which regions are needed
+> +      depends on the firmware, not on the SoC; firmware that runs only from
+> +      the two SRAMs and does not use virtio needs none. When the property is
+> +      present, the first region is always the virtio vring and buffer pool,
+> +      a shared-dma-pool, in DRAM or in one of the E906 SRAMs. A region for
+> +      firmware code and data in DRAM, and then a trace buffer, may follow
+> +      in that order.
+> +    minItems: 1
+> +    items:
+> +      - description: Virtio vring and buffer pool, a shared-dma-pool
+> +      - description: Firmware code and data in DRAM
+> +      - description: Trace buffer
+> +
+> +  memory-region-names:
+> +    minItems: 1
+> +    items:
+> +      - const: vram
+> +      - const: dram
+> +      - const: trace
+
+[Severity: Low]
+Can this describe firmware that runs from DRAM without virtio?  It needs
+only "dram", but the first entry must be "vram".  Likewise, SRAM-only
+firmware with virtio and a trace buffer can't use "vram", "trace".
+
+Such boards would have to reserve unused memory or mislabel a region.
+Could the schema allow these combinations by name and require
+memory-region-names whenever memory-region is present, or else could the
+description say they are unsupported?
+
+Tokens: 6001353 in / 199846 out / 4360278 cached

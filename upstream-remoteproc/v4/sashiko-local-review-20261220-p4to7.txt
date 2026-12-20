@@ -1,0 +1,64 @@
+Reviewing: 773c19fa333b..HEAD
+Using prompts: /home/tcmichals/.local/share/sashiko/prompts/prompts-0a200158bc3d1470/kernel
+Running review for 4 patches
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Queued
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Queued
+      [Patch 3] mailbox: sun55i: Add KUnit tests | Queued
+      [Patch 4] remoteproc: sunxi: Add KUnit tests | Queued
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Planning stages...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Planning stages...
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Reviewing...
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Goal Analysis
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Goal Analysis (+1 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+2 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+3 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+4 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+5 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+6 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+7 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+4 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+5 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+6 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+7 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+6 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+5 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+4 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+6 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+3 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+2 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow (+1 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Execution Flow
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+5 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Reviewing...
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Deduplication
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+4 stages)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Reviewing...
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Verification
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Verification (+1 stages)
+2026-12-20T13:47:33.291742Z ERROR sashiko::local_review: AI review for patch 2 failed with exception: claude CLI error: You've hit your 5-hour limit · resets 12:30pm (America/Chicago)
+      [Patch 2] arm64: dts: allwinner: a523: Add message box and remoteproc nodes | Incomplete
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+2 stages)
+      [Patch 3] mailbox: sun55i: Add KUnit tests | Planning stages...
+2026-12-20T13:47:42.743350Z ERROR sashiko::local_review: AI review for patch 3 failed with exception: claude CLI error: You've hit your 5-hour limit · resets 12:30pm (America/Chicago)
+      [Patch 3] mailbox: sun55i: Add KUnit tests | Incomplete
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Implementation (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Security Audit
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Deduplication
+2026-12-20T13:47:55.045875Z ERROR sashiko::local_review: AI review for patch 1 failed with exception: claude CLI error: You've hit your 5-hour limit · resets 12:30pm (America/Chicago)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Incomplete
+      [Patch 4] remoteproc: sunxi: Add KUnit tests | Planning stages...
+2026-12-20T13:47:56.980503Z ERROR sashiko::local_review: AI review for patch 4 failed with exception: claude CLI error: You've hit your 5-hour limit · resets 12:30pm (America/Chicago)
+      [Patch 4] remoteproc: sunxi: Add KUnit tests | Incomplete
+Review incomplete
+Run it again with --resume to continue from the answers it recorded
+
+Error: patch 1: claude CLI error: You've hit your 5-hour limit · resets 12:30pm (America/Chicago); patch 2: claude CLI error: You've hit your 5-hour limit · resets 12:30pm (America/Chicago); patch 3: claude CLI error: You've hit your 5-hour limit · resets 12:30pm (America/Chicago); patch 4: claude CLI error: You've hit your 5-hour limit · resets 12:30pm (America/Chicago)
+
+Tokens: 5115277 in / 130443 out / 3709546 cached
