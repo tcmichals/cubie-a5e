@@ -120,3 +120,11 @@ changed on 2026-12-19. No new High, Medium or Low finding in the changed code.
   (5.1M input tokens). `sashiko-local-review-20261220-p4to7.txt` has no findings because it is incomplete, not because it is clean.
 
 Verdict: ACTION REQUIRED: Sashiko on 4-7, rest of the board retest (rpmsg sweep), owner Signed-off-by.
+
+## Code after the final pass (2026-12-20)
+Sashiko on patches 4-7 is done (`sashiko-local-review-20261220-p4.txt` to `-p7.txt`). Changes after `d89deeb8b54f`, read again at
+`d3d4d8517293` with the review-prompts and project tiers: system sleep refused with -EBUSY unless offline, kick payloads for 8 vrings
+(index checked against the array), `depends on PM`, `SPARSE_IRQ` for the msgbox test. Semcode re-indexed on 7.1 `2d5b04a9ed7c`.
+- Finding, Low: `sunxi_rproc_suspend()` reads `rproc->state` without `rproc->lock`. User space is frozen at that point, but an
+  auto boot whose firmware load is still pending could start the core after the check. Only in the first moments after probe.
+Verdict: no High or Medium finding open. 32-bit ARM build clean. Left: owner review and Signed-off-by.

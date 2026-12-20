@@ -24,7 +24,9 @@ import time
 import subprocess
 import re
 import fcntl
+import base64
 import json
+import zlib
 import os
 import shutil
 
@@ -457,7 +459,42 @@ def parse_target_json_report():
             pass
     return None
 
+g_temps = []
+
+def record_temp(label):
+    """Read every thermal zone and keep it for the report."""
+    _, out, _ = run_ssh("for z in /sys/class/thermal/thermal_zone*; do echo $(cat $z/type) $(cat $z/temp); done")
+    zones = {}
+    for line in out.splitlines():
+        f = line.split()
+        if len(f) == 2 and f[1].lstrip("-").isdigit():
+            zones[f[0].replace("-thermal", "")] = round(int(f[1]) / 1000, 1)
+    g_temps.append({"step": label, "zones_c": zones})
+    print(f"[TEMP] {label}: " + (", ".join(f"{k} {v}" for k, v in zones.items()) or "no thermal zones"))
+
+def push_target_tools(names):
+    """Copy Python tools from the repo's rootfs overlay to /usr/bin on the target."""
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "project-cubie-a5e", "board", "radxa",
+                       "cubie_a5e", "rootfs-overlay", "usr", "bin")
+    for name in names:
+        with open(os.path.join(src, name), "rb") as f:
+            data = base64.b64encode(zlib.compress(f.read(), 9)).decode()
+        run_ssh("rm -f /tmp/push.b64")
+        # dropbear closes the connection on a command of more than about 9000 bytes
+        for k in range(0, len(data), 6000):
+            run_ssh(f"printf %s '{data[k:k + 6000]}' >> /tmp/push.b64")
+        c, out, _ = run_ssh("python3 -c \"import base64,zlib;d=zlib.decompress(base64.b64decode(open('/tmp/push.b64').read()));"
+                            f"open('/usr/bin/{name}','wb').write(d);print(len(d))\" && chmod 755 /usr/bin/{name}; rm -f /tmp/push.b64")
+        if out.strip() != str(os.path.getsize(os.path.join(src, name))):
+            print(f"  \033[91m[FAIL] could not copy {name} to the target: {out}\033[0m")
+            return False
+    return True
+
 def check_kernel_dmesg_health(stage_name="Test", allowed_patterns=None):
+    record_temp(stage_name)
+    return _check_kernel_dmesg_health(stage_name, allowed_patterns)
+
+def _check_kernel_dmesg_health(stage_name="Test", allowed_patterns=None):
     """Inspect dmesg for kernel errors, oopses, panics, or call traces."""
     if allowed_patterns is None:
         allowed_patterns = []
@@ -1189,14 +1226,36 @@ def record_and_compare_history(report_bundle, history_json_file, history_md_file
             print(f"  {label:<35} | {prev_val:<12} | {cur_val:<12} | {badge} ({delta_str})")
         print("=" * 76)
 
+BOARD_IPS = {"a5e": "192.168.3.3", "a7a": "192.168.1.12", "a7z": "192.168.1.11"}
+
+def run_all_boards():
+    """Run the sweep of each board; a board that is off or fails is a FAIL. TARGET_IP_A7A=... overrides an address."""
+    rc = {}
+    for board, ip in BOARD_IPS.items():
+        ip = os.environ.get(f"TARGET_IP_{board.upper()}", ip)
+        print(f"\n########## {board.upper()} at {ip} ##########", flush=True)
+        rc[board] = subprocess.run([sys.executable, os.path.abspath(__file__), "--target", board, "--ip", ip]).returncode
+    print("\nALL BOARDS: " + ", ".join(f"{b.upper()} {'PASS' if r == 0 else 'FAIL'}" for b, r in rc.items()))
+    return 1 if any(rc.values()) else 0
+
 def run_sweep_a7a(args):
     global g_active_overlay
+    b = "A7Z" if args.target == "a7z" else "A7A"
     results = []
     aggregated_profile_data = []
 
     # 1.0 RemoteProc & Lifecycle Check on A7A
-    log_banner(1, "Testing Radxa Cubie A7A E902 RemoteProc", "Overlay: cubie-a7a-rproc, Base DTB: sun60i-a733-cubie-a7a.dtb")
+    log_banner(1, f"Testing Radxa Cubie {b} E902 RemoteProc", f"Overlay: cubie-a7a-rproc, Base DTB: sun60i-a733-cubie-{b.lower()}.dtb")
+    # The boards have different device trees: never run one board's sweep on the other
+    _, model, _ = run_ssh("tr -d '\\0' < /proc/device-tree/model")
+    if not model.strip().endswith(b):
+        print(f"  \033[91m[FAIL] target is '{model.strip()}', not a Cubie {b}\033[0m")
+        return 1
     rproc_ok = report_remoteproc_presence()
+    if not rproc_ok and b == "A7Z":
+        # config.txt of the shared A733 image selects the A7Z's overlays itself: do not rewrite it
+        print("  \033[91m[FAIL] no remoteproc0: check dtoverlay_a7z in /boot/config.txt\033[0m")
+        return 1
     if not rproc_ok:
         print("[CONFIG] Ensuring cubie-a7a-rproc overlay is active...")
         set_overlay_and_reboot("cubie-a7a-rproc", base_dtb="sun60i-a733-cubie-a7a.dtb")
@@ -1204,13 +1263,19 @@ def run_sweep_a7a(args):
     # 1.0b Kernel KUnit Driver Tests (if present)
     kunit_summary = validate_kunit_tests()
     for suite_name, s in kunit_summary.get("suites", {}).items():
-        results.append(("A7A", f"KUnit: {s['title']} ({s['passed']}/{s['total']} tests)", s["status"]))
+        results.append((b, f"KUnit: {s['title']} ({s['passed']}/{s['total']} tests)", s["status"]))
+
+    # The A733 image does not carry the two Python tools: send the repo's versions
+    if not push_target_tools(["run_tests.py", "ping_rpmsg.py"]):
+        return 1
+    run_ssh("modprobe rpmsg_ctrl")  # a module here; gives the ping tools /dev/rpmsg_ctrl0
+    record_temp("start")
 
     # 1.1 run_tests.py on Target
     print("\n--- 1.1 Running automated test suite (run_tests.py) ---")
     c, out, _ = run_ssh("python3 /usr/bin/run_tests.py", timeout=300)
     print(out)
-    results.append(("A7A", "run_tests.py (A7A Suite)", "PASS" if c == 0 else "FAIL"))
+    results.append((b, f"run_tests.py ({b} Suite)", "PASS" if c == 0 else "FAIL"))
     prof_data = parse_target_json_report()
     if prof_data:
         aggregated_profile_data.append(prof_data)
@@ -1220,32 +1285,28 @@ def run_sweep_a7a(args):
     run_ssh('echo "stop" > /sys/class/remoteproc/remoteproc0/state 2>/dev/null; echo "testPingRpmsg.elf" > /sys/class/remoteproc/remoteproc0/firmware; echo "start" > /sys/class/remoteproc/remoteproc0/state; sleep 2')
     c, out, _ = run_ssh("/usr/bin/ping_rpmsg -n 1000 -D 0", timeout=30)
     print(out)
-    results.append(("A7A", "C++ ping_rpmsg (1000 pkts)", ping_exchanged(c, out)))
+    results.append((b, "C++ ping_rpmsg (1000 pkts)", ping_exchanged(c, out)))
 
     print("\n--- 1.2b Running C++ stress_rpmsg (100,000 msgs, 16 in flight) ---")
     c, out, _ = run_ssh("/usr/bin/stress_rpmsg -n 100000 -w 16", timeout=120)
     print(out)
-    results.append(("A7A", "C++ stress_rpmsg (100k, 16 in flight)", ping_exchanged(c, out, expected=100000)))
+    results.append((b, "C++ stress_rpmsg (100k, 16 in flight)", ping_exchanged(c, out, expected=100000)))
 
     # 1.3 Python ping_rpmsg.py
     print("\n--- 1.3 Running Python ping_rpmsg.py (1,000 pings) ---")
     c, out, _ = run_ssh("python3 /usr/bin/ping_rpmsg.py -n 1000 -d 0", timeout=30)
     print(out)
-    results.append(("A7A", "Python ping_rpmsg.py (1000 pkts)", ping_exchanged(c, out)))
+    results.append((b, "Python ping_rpmsg.py (1000 pkts)", ping_exchanged(c, out)))
 
-    # 1.4 C++ ping_dram
-    print("\n--- 1.4 Running C++ ping_dram (1,000 pings) ---")
-    run_ssh('echo "stop" > /sys/class/remoteproc/remoteproc0/state 2>/dev/null; echo "testDRAMMsg.elf" > /sys/class/remoteproc/remoteproc0/firmware; echo "start" > /sys/class/remoteproc/remoteproc0/state; sleep 1')
-    c, out, _ = run_ssh("/usr/bin/ping_dram -n 1000 -s 512", timeout=30)
-    print(out)
-    results.append(("A7A", "C++ ping_dram (1000 pkts)", ping_exchanged(c, out)))
+    # No testDRAMMsg here: it is T527 only (its DRAM pool at 0x48000000 is Linux's memory on the A733)
+    record_temp("after rpmsg")
 
     # 1.5 Python monitor_trace.py
     print("\n--- 1.5 Running Python monitor_trace.py ---")
     run_ssh('echo "stop" > /sys/class/remoteproc/remoteproc0/state 2>/dev/null; echo "testStringBinaryTrace0.elf" > /sys/class/remoteproc/remoteproc0/firmware; echo "start" > /sys/class/remoteproc/remoteproc0/state; sleep 1')
     c, out, _ = run_ssh("python3 /usr/bin/monitor_trace.py -n 3", timeout=15)
     print(out)
-    results.append(("A7A", "Python monitor_trace.py", "PASS" if c == 0 else "FAIL"))
+    results.append((b, "Python monitor_trace.py", "PASS" if c == 0 else "FAIL"))
 
     # 1.6 exampleRiscv baseline lifecycle
     print("\n--- 1.6 Running exampleRiscv (Diagnostic Baseline) ---")
@@ -1253,17 +1314,17 @@ def run_sweep_a7a(args):
     _, state, _ = run_ssh("cat /sys/class/remoteproc/remoteproc0/state", timeout=5)
     state = state.strip()
     run_ssh('echo "stop" > /sys/class/remoteproc/remoteproc0/state 2>/dev/null')
-    results.append(("A7A", "exampleRiscv lifecycle (start/running/stop)", "PASS" if state == "running" else "FAIL"))
+    results.append((b, "exampleRiscv lifecycle (start/running/stop)", "PASS" if state == "running" else "FAIL"))
 
     # 1.7 Kernel dmesg health check
-    dmesg_ok, dmesg_err = check_kernel_dmesg_health("A7A E902", allowed_patterns=["testCrash"])
-    results.append(("A7A", "Kernel Health (dmesg clean)", "PASS" if dmesg_ok else "FAIL"))
+    dmesg_ok, dmesg_err = check_kernel_dmesg_health(f"{b} E902", allowed_patterns=["testCrash"])
+    results.append((b, "Kernel Health (dmesg clean)", "PASS" if dmesg_ok else "FAIL"))
 
     # -------------------------------------------------------------------------
     # FINAL SUMMARY REPORT FOR A7A
     # -------------------------------------------------------------------------
     print("\n" + "=" * 76)
-    print("             RADXA CUBIE A7A E902 SILICON SWEEP REPORT")
+    print(f"             RADXA CUBIE {b} E902 SILICON SWEEP REPORT")
     print("=" * 76)
     print(f"  {'Profile':<12} | {'Test / Tool':<42} | {'Result'}")
     print("  " + "-" * 12 + "-+-" + "-" * 42 + "-+--------")
@@ -1279,7 +1340,8 @@ def run_sweep_a7a(args):
     report_bundle = {
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         "target": f"{TARGET_USER}@{TARGET_IP}",
-        "board": "Radxa Cubie A7A (Allwinner A733)",
+        "board": f"Radxa Cubie {b} (Allwinner A733)",
+        "temperatures": g_temps,
         "coprocessor": "XuanTie E902 RISC-V (RV32EMC)",
         "kunit_tests": kunit_summary,
         "sweep_summary": results,
@@ -1291,16 +1353,16 @@ def run_sweep_a7a(args):
     try:
         with open(args.json_out, "w") as f:
             json.dump(report_bundle, f, indent=2)
-        print(f"[REPORT] Saved A7A sweep JSON results to: {args.json_out}")
+        print(f"[REPORT] Saved {b} sweep JSON results to: {args.json_out}")
     except Exception as e:
         print(f"[WARN] Failed to write {args.json_out}: {e}")
 
     try:
         with open(args.report_out, "w") as f:
-            f.write("# Radxa Cubie A7A Silicon Sweep Results\n\n")
+            f.write(f"# Radxa Cubie {b} Silicon Sweep Results\n\n")
             f.write(f"- **Timestamp**: {report_bundle['timestamp']}\n")
             f.write(f"- **Target**: {TARGET_IP} (Linux 7.1 PREEMPT_RT)\n")
-            f.write(f"- **Board**: Radxa Cubie A7A (Allwinner A733)\n")
+            f.write(f"- **Board**: Radxa Cubie {b} (Allwinner A733)\n")
             f.write(f"- **Co-Processor**: XuanTie E902 RISC-V (RV32EMC @ 200 MHz, 208 KB SRAM A2)\n")
             f.write(f"- **Overall Status**: **{report_bundle['overall_status']}**\n\n")
 
@@ -1326,7 +1388,7 @@ def run_sweep_a7a(args):
                         integ = "PASS (0 errors)" if m.get("data_integrity") and "PASS" in m.get("data_integrity") else (m.get("data_integrity") or "Verified")
                         f.write(f"| {r.get('name')} | **{r.get('status')}** | {pkts} | {avg_rtt} | {rate} | {bw} | {integ} |\n")
                     f.write("\n")
-        print(f"[REPORT] Saved A7A sweep Markdown results to: {args.report_out}")
+        print(f"[REPORT] Saved {b} sweep Markdown results to: {args.report_out}")
     except Exception as e:
         print(f"[WARN] Failed to write {args.report_out}: {e}")
 
@@ -1340,8 +1402,8 @@ def main():
     global TARGET_IP, TARGET_USER, TARGET_PORT, TARGET_PASSWORD, TARGET_KEY, g_serial_logger, g_coverage
     import argparse
     parser = argparse.ArgumentParser(description="Autonomous Silicon Sweep for Radxa Cubie (E906 / E902 RISC-V)")
-    parser.add_argument("--target", "--board", choices=["a5e", "a7a"], default=os.environ.get("TARGET_BOARD", "a5e"),
-                        help="Target board: 'a5e' (Allwinner T527 / E906) or 'a7a' (Allwinner A733 / E902)")
+    parser.add_argument("--target", "--board", choices=["a5e", "a7a", "a7z", "all"], default=os.environ.get("TARGET_BOARD", "a5e"),
+                        help="Target board: 'a5e' (Allwinner T527 / E906) or 'a7a' / 'a7z' (Allwinner A733 / E902); 'all' runs every board in turn")
     parser.add_argument("--ip", default=os.environ.get("TARGET_IP", TARGET_IP), help=f"Target board IP address (default: {TARGET_IP})")
     parser.add_argument("--user", default=os.environ.get("TARGET_USER", TARGET_USER), help=f"Target SSH user (default: {TARGET_USER})")
     parser.add_argument("--password", "-p", default=os.environ.get("TARGET_PASSWORD", None), help="SSH password for target board authentication")
@@ -1365,16 +1427,19 @@ def main():
                         help="Only replay the range check for every recorded run against the passing runs before it")
     args = parser.parse_args()
 
+    if args.target == "all":
+        return run_all_boards()
+
     # Per-target defaults
-    if args.target == "a7a":
+    if args.target in ("a7a", "a7z"):
         if not args.json_out:
-            args.json_out = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "test_sweep_results_a7a.json"))
+            args.json_out = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", f"test_sweep_results_{args.target}.json"))
         if not args.report_out:
-            args.report_out = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "test_sweep_results_a7a.md"))
+            args.report_out = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", f"test_sweep_results_{args.target}.md"))
         if not args.serial:
             args.serial = "/dev/ttyUSB1" if os.path.exists("/dev/ttyUSB1") else SERIAL_PORT
         if not args.serial_log:
-            args.serial_log = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "serial_console_a7a.log"))
+            args.serial_log = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", f"serial_console_{args.target}.log"))
     else:
         if not args.json_out:
             args.json_out = SWEEP_JSON_OUT
@@ -1441,9 +1506,9 @@ def main():
         g_serial_logger = SerialLogger(args.serial, baud=args.serial_baud, log_path=args.serial_log)
         g_serial_logger.start()
 
-    if args.target == "a7a":
+    if args.target in ("a7a", "a7z"):
         print("========================================================================")
-        print("  Autonomous Silicon Sweep (Radxa Cubie A7A)")
+        print(f"  Autonomous Silicon Sweep (Radxa Cubie {args.target.upper()})")
         print("  Co-Processor: XuanTie E902 RISC-V (RV32EMC @ 200 MHz, 208 KB SRAM A2)")
         print(f"  Target: {TARGET_USER}@{TARGET_IP}:{TARGET_PORT} (Linux 7.1 PREEMPT_RT)")
         if args.serial:
@@ -1459,6 +1524,11 @@ def main():
         print(f"  Serial Console: {args.serial} @ {args.serial_baud} baud -> {args.serial_log}")
     print("========================================================================\n")
 
+
+    _, model, _ = run_ssh("tr -d '\\0' < /proc/device-tree/model")
+    if not model.strip().endswith("A5E"):
+        print(f"  \033[91m[FAIL] target is '{model.strip()}', not a Cubie A5E\033[0m")
+        return 1
 
     results = []
     aggregated_profile_data = []
@@ -1725,6 +1795,7 @@ def main():
         "kunit_tests": kunit_summary,
         "sweep_summary": results,
         "msgbox_tx_modes": msgbox_tx_modes,
+        "temperatures": g_temps,
         "profiles": aggregated_profile_data,
         "driver_coverage": driver_coverage,
         "kernel_flavor": flavor,

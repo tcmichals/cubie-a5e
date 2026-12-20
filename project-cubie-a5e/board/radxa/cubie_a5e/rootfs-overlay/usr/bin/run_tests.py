@@ -50,7 +50,7 @@ PROFILE_2 = 2  # Pure On-Chip SRAM VirtIO
 PROFILE_3 = 3  # Userspace UIO Mode
 PROFILE_4 = 4  # Hardware Mailbox Isolation & Dual-Core Test
 PROFILE_5 = 5  # Cadence HiFi4 DSP Mailbox Isolation
-PROFILE_A7A = 10 # Radxa Cubie A7A E902 RemoteProc (SRAM A2 + DDR Carveout)
+PROFILE_A7A = 10 # Radxa Cubie A7A/A7Z E902 RemoteProc (SRAM A2)
 
 PROFILE_INFO = {
     PROFILE_1: {
@@ -89,11 +89,11 @@ PROFILE_INFO = {
         "compatible_tests": ["dsp-msgbox"],
     },
     PROFILE_A7A: {
-        "name": "Radxa Cubie A7A E902 RemoteProc (SRAM A2 + DDR Carveout)",
+        "name": "Radxa Cubie A7A/A7Z E902 RemoteProc (SRAM A2)",
         "overlay_config": "dtoverlay=cubie-a7a-rproc",
         "test_overlays": ["cubie-a7a-rproc"],
-        "node_desc": "System SRAM A2 (0x00040000, 208 KB) + DDR Carveout (0x4E000000, 16 MB)",
-        "compatible_tests": ["basic", "trace", "crash", "rpmsg", "dram", "example"],
+        "node_desc": "System SRAM A2 (0x00040000, 208 KB)",
+        "compatible_tests": ["basic", "trace", "crash", "rpmsg", "example"],
     },
 }
 
@@ -359,7 +359,7 @@ def detect_active_dt_profile():
                 with open(p, "rb") as f:
                     compat_str = f.read().decode("latin1", errors="replace").lower()
                 if "a733" in compat_str or "sun60i" in compat_str or "cubie-a7a" in compat_str or "cubie_a7a" in compat_str:
-                    return PROFILE_A7A, "System SRAM A2 (0x00040000, 208 KB) + DDR Carveout (0x4E000000, 16 MB)"
+                    return PROFILE_A7A, "System SRAM A2 (0x00040000, 208 KB)"
             except Exception:
                 pass
 
@@ -415,7 +415,7 @@ def verify_profile_or_halt(test_id, allowed_profiles):
 
     # Special handling for A7A Profile: allows basic, trace, crash, rpmsg, dram, example
     if active_profile == PROFILE_A7A:
-        if test_id in ["testBasic", "testStringBinaryTrace0", "testCrash", "testPingRpmsg", "testPingRpmsgSram", "testDRAMMsg", "exampleRiscv"]:
+        if test_id in ["testBasic", "testStringBinaryTrace0", "testCrash", "testPingRpmsg", "testPingRpmsgSram", "exampleRiscv"]:
             return
 
     if active_profile not in allowed_profiles:
@@ -1563,7 +1563,10 @@ def main():
             append_results(test_string_binary_trace0())
             append_results(test_crash())
             append_results(test_ping_rpmsg())
-            append_results(test_dram_msg())
+            # T527 only: its SRAM window and its reserved DRAM at 0x48000000 do not exist on the A733,
+            # where 0x48000000 is Linux's own memory
+            if active_profile == PROFILE_1:
+                append_results(test_dram_msg())
         elif active_profile == PROFILE_2:
             append_results(test_basic())
             append_results(test_string_binary_trace0())

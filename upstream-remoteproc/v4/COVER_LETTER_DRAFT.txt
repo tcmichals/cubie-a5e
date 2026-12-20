@@ -58,14 +58,16 @@ Notes for review:
 
 Testing on a Radxa Cubie A5E (A527), Linux 7.1 PREEMPT_RT and PREEMPT
 with the same driver and test files:
-  - KUnit under UML with DEBUG_SPINLOCK: 63 results from the 57 test
+  - KUnit under UML with DEBUG_SPINLOCK: 64 results from the 58 test
     cases (one case runs 7 parameters), all passed.
-  - KUnit on the board, built in and as modules: TBD (rerun on the
-    final code; 35 and 22 test cases).
+  - KUnit on the board, built in and as modules: 35 and 23 test
+    cases, all passed.
   - PREEMPT_RT: rpmsg ping and stress (100k messages, 16 in flight)
     from DDR and SRAM, message box unbind/bind, 100 remoteproc
     stop/start cycles; no errors in dmesg.
-    The same with PROVE_LOCKING and DEBUG_ATOMIC_SLEEP: no reports.
+    The same with PROVE_LOCKING and DEBUG_ATOMIC_SLEEP: one report, in
+    virtio_rpmsg_bus.c and not in these drivers (get_a_tx_buf() takes a
+    mutex in a wait_event_interruptible_timeout() condition).
   - Every slab allocation in remoteproc start, stop and probe and in
     message box probe failed once (fail-nth): each error path in these
     drivers unwinds, and the next attempt succeeds.
@@ -76,10 +78,13 @@ with the same driver and test files:
     WARN on a freed kobject). next-20261105 has the same code. A patch
     that removes that put_device() can follow, if wanted.
   - PREEMPT with PROVE_LOCKING and DEBUG_ATOMIC_SLEEP: the same rpmsg,
-    unbind/bind and stop/start runs, no reports.
+    unbind/bind and stop/start runs; no lockdep report. Unbinding while
+    a program polls an rpmsg endpoint can hit the WARN_ON(!ept) in
+    rpmsg_poll(): rpmsg_eptdev_poll() checks eptdev->ept before it
+    takes ept_lock.
   - On next-20261105, each patch on its own: W=1 with GCC 16.2 and
-    clang 21.1, as modules, no warnings. On 7.1 also built in, with
-    CONFIG_PM=n, and as COMPILE_TEST on 32-bit ARM.
+    clang 21.1, as modules, no warnings. On 7.1 also built in, and on
+    next-20261105 as COMPILE_TEST on 32-bit ARM (clang).
     dt_binding_check clean; dtbs_check (Cubie A5E) introduces no new
     warnings (one unrelated thermal-zone warning remains). checkpatch
     --strict: only the MAINTAINERS note on 1 and 3 (the entries come

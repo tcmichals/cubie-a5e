@@ -40,7 +40,7 @@ did not run: no `ply` module on this host.
       100% line coverage of both drivers (V4-COV, `review/COVERAGE_20261107.md`). PREEMPT (non-RT) + PROVE_LOCKING + DEBUG_ATOMIC_SLEEP + DEBUG_OBJECTS, KUnit as modules: full sweep 42/42 PASS, 100 stop/start cycles 0 failures, `debug_locks: 1`, no reports
 - [x] Owner board-tests the final series — 2026-11-08 (owner: "do 2"), 7.1 `c98ae2c88913` (driver, header, test and binding files equal fold tip `6250bc6f4df3`), board PREEMPT_RT config + PROVE_LOCKING + DEBUG_ATOMIC_SLEEP, GCC 15.1, KUnit built in (image md5 cf2765dc): boot KUnit sun55i_msgbox 37/37, sunxi_rproc 23/23 (29 results); full sweep all 3 profiles PASS (31 checks, dmesg clean, metrics in range of the last 10 runs); 100 stop/start cycles with a 50-ping run each, 0 failures, 0 reports, `debug_locks: 1`. Board restored to the Buildroot Image `7f115d26` and its modules (backup in `board-backups/a5e/*7f115d26-rt-20261108*`)
 
-- [ ] Repeat the board tests on the code after the 2026-12-19 review fixes (resets deasserted one by one,
+- [x] Done 2026-12-20 on 7.1 `2d5b04a9ed7c` (`logs/a5e-v4-final-20261220/`; results at the end of this item). Repeat the board tests on the code after the 2026-12-19 review fixes (resets deasserted one by one,
       `devm_of_reserved_mem_device_init()`, bounds checks): the board results above are from before them.
       Then fill in the KUnit `TBD` in the cover letter. Host checks on the edits (uncommitted, on
       `6de836483230`), 2026-12-20: UML KUnit 63/63 (35 + 22 cases, DEBUG_SPINLOCK on, none skipped);
@@ -51,6 +51,12 @@ did not run: no `ply` module on this host.
       missing Signed-off-by and the MAINTAINERS note on 1 and 3. Not repeated: 32-bit ARM.
       Board, A5E, 7.1 `435c5deac538` PREEMPT_RT, built in, 2026-12-20: KUnit 35/35 and 22/22, none skipped; msgbox
       unbind/bind and 20 stop/start cycles clean. Left: full sweep, KUnit as modules, 100 cycles with pings, lockdep kernel
+      Final, `2d5b04a9ed7c`: full sweep 3 profiles PASS, 58/58. PREEMPT_RT + lockdep: KUnit 35 and 23, stress, unbind/bind 20/20,
+      100 cycles 0 failures, SRAM suite PASS; one `__might_sleep` WARNING in core `virtio_rpmsg_bus.c`. PREEMPT + lockdep,
+      KUnit as modules: 35 and 23, DDR and SRAM suites PASS, 100k stress, unbind/bind 20/20, 100 cycles 0 failures, one WARNING in
+      core `rpmsg_poll()`; fail-nth: start 227, stop 60, rproc probe 241, msgbox probe 77 allocations each failed once,
+      0 recovery failures, 24 `kobject_put()` WARNs, all core `rproc_add()`. `debug_locks: 1` in both.
+- [x] 32-bit ARM COMPILE_TEST on the final code (`d3d4d8517293`, clang W=1, both drivers and tests as modules): 0 warnings, 2026-12-20; `CONFIG_PM=n` no longer applies (the driver depends on PM).
 
 ## 3. Review (the v3 lessons)
 

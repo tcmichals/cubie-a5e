@@ -1,0 +1,1729 @@
+ debug_locks:                             1
+      1 [  383.563326] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#3: sh/1911
+      1 [  383.130935] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#1: sh/1911
+      1 [  382.571853] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#2: sh/1911
+      1 [  382.155974] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#3: sh/1911
+      1 [  381.453050] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#2: sh/1911
+      1 [  380.747352] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#0: sh/1911
+      1 [  380.321621] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#3: sh/1911
+      1 [  379.903343] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#0: sh/1911
+      1 [  379.485678] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#3: sh/1911
+      1 [  379.070801] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#2: sh/1911
+[  373.284896] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  373.308049] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  373.324500] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  373.337468] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  373.347496] remoteproc remoteproc1: 7130000.remoteproc is available
+[  373.354867] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  373.361260] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  373.372310] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  373.379901] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  373.403049] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  373.425720] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  373.446556] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  373.459668] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  373.469798] remoteproc remoteproc1: 7130000.remoteproc is available
+[  373.477186] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  373.483509] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  373.494554] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  373.502318] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  373.527036] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  373.549937] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  373.569472] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  373.582551] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  373.592551] remoteproc remoteproc1: 7130000.remoteproc is available
+[  373.599985] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  373.606331] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  373.617388] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  373.625097] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  373.649070] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  373.672061] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  373.689021] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  373.702062] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  373.712242] remoteproc remoteproc1: 7130000.remoteproc is available
+[  373.719584] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  373.725925] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  373.736911] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  373.744652] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  373.767897] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  373.790782] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  373.798971] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  373.818511] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  373.831699] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  373.841679] remoteproc remoteproc1: 7130000.remoteproc is available
+[  373.849010] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  373.855489] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  373.866465] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  373.874051] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  373.898060] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  373.921901] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  373.930235] sunxi-rproc 7130000.remoteproc: error -ENXIO: failed to map rmem0
+[  373.948438] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  373.961593] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  373.971782] remoteproc remoteproc1: 7130000.remoteproc is available
+[  373.979236] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  373.985571] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  373.996562] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  374.004264] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  374.031273] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.054066] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  374.062416] sunxi-rproc 7130000.remoteproc: error -ENXIO: failed to map rmem0
+[  374.085916] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.099175] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  374.109299] remoteproc remoteproc1: 7130000.remoteproc is available
+[  374.116700] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  374.123044] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  374.134331] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  374.141995] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  374.169958] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.192773] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  374.200993] sunxi-rproc 7130000.remoteproc: error -ENXIO: failed to map rmem0
+[  374.215823] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.228824] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  374.239045] remoteproc remoteproc1: 7130000.remoteproc is available
+[  374.246433] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  374.252790] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  374.264080] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  374.271804] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  374.300077] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.323086] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  374.343481] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.356699] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  374.366724] remoteproc remoteproc1: 7130000.remoteproc is available
+[  374.374278] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  374.380639] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  374.391640] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  374.399225] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  374.436333] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.459082] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  374.467392] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  374.484402] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.497438] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  374.507637] remoteproc remoteproc1: 7130000.remoteproc is available
+[  374.515085] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  374.521538] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  374.532872] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  374.540580] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  374.570709] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.593725] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  374.602058] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  374.622433] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.635384] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  374.645353] remoteproc remoteproc1: 7130000.remoteproc is available
+[  374.652944] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  374.659301] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  374.670453] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  374.678039] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  374.710097] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.733204] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  374.741339] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  374.758710] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.771860] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  374.781987] remoteproc remoteproc1: 7130000.remoteproc is available
+[  374.789365] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  374.795712] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  374.806723] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  374.814351] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  374.844907] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.868032] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  374.876365] sunxi-rproc 7130000.remoteproc: error -ENXIO: failed to map rmem0
+[  374.895420] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  374.908537] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  374.918587] remoteproc remoteproc1: 7130000.remoteproc is available
+[  374.926250] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  374.932621] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  374.943605] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  374.951190] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  374.978804] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.001968] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.010211] sunxi-rproc 7130000.remoteproc: error -ENXIO: failed to map rmem0
+[  375.029439] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.042334] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.052336] remoteproc remoteproc1: 7130000.remoteproc is available
+[  375.059694] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  375.066390] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  375.077402] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  375.085086] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  375.117200] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.140214] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.149238] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  375.166506] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.179742] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.189786] remoteproc remoteproc1: 7130000.remoteproc is available
+[  375.197072] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  375.203555] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  375.214551] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  375.222337] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  375.250638] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.273963] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.283629] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  375.304471] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.317768] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.327802] remoteproc remoteproc1: 7130000.remoteproc is available
+[  375.340770] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  375.347204] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  375.358572] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  375.366285] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  375.393910] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.416906] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.426296] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  375.447012] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.459994] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.470298] remoteproc remoteproc1: 7130000.remoteproc is available
+[  375.477757] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  375.484213] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  375.495287] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  375.503078] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  375.532035] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.554931] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.563422] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  375.587567] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.600776] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.610750] remoteproc remoteproc1: 7130000.remoteproc is available
+[  375.618083] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  375.624521] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  375.635524] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  375.643153] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  375.671234] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.693931] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.702640] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  375.722467] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.735730] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.745758] remoteproc remoteproc1: 7130000.remoteproc is available
+[  375.753066] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  375.759709] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  375.770710] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  375.778296] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  375.806247] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.829026] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.838983] remoteproc remoteproc1: 7130000.remoteproc is available
+[  375.846358] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  375.852732] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  375.863760] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  375.871344] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  375.903678] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  375.915884] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  375.926012] remoteproc remoteproc1: 7130000.remoteproc is available
+[  375.933367] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  375.939712] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  375.950713] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  375.958298] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  375.985924] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  376.008890] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  376.018947] remoteproc remoteproc1: 7130000.remoteproc is available
+[  376.026756] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  376.033301] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  376.044462] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  376.052178] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  376.085200] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  376.097875] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  376.108004] remoteproc remoteproc1: 7130000.remoteproc is available
+[  376.115355] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  376.121692] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  376.132733] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  376.140319] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  376.165816] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  376.188760] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  376.197628] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  376.214512] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  376.227829] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  376.237895] remoteproc remoteproc1: 7130000.remoteproc is available
+[  376.245271] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  376.251595] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  376.262608] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  376.270195] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  376.296882] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  376.319673] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  376.329697] remoteproc remoteproc1: 7130000.remoteproc is available
+[  376.337749] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  376.344097] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  376.355279] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  376.362981] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  376.393099] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  376.405461] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  376.415457] remoteproc remoteproc1: 7130000.remoteproc is available
+[  376.423009] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  376.429335] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  376.440379] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  376.448054] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  376.473848] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  376.496880] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  376.505562] remoteproc remoteproc1: Failed to add char dev for 7130000.remoteproc
+[  376.513322] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  376.530492] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  376.543694] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  376.553784] remoteproc remoteproc1: 7130000.remoteproc is available
+[  376.561196] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  376.567515] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  376.578501] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  376.586086] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  376.617218] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  376.640210] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  376.648704] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  376.654924] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  376.675549] ------------[ cut here ]------------
+[  376.680304] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (00000000c00c497b): is not initialized, yet kobject_put() is being called.
+[  376.692492] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#3: sh/1911
+[  376.699926] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  376.714393] CPU: 3 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  376.723626] Tainted: [W]=WARN, [N]=TEST
+[  376.727473] Hardware name: Radxa Cubie A5E (DT)
+[  376.732013] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  376.738986] pc : kobject_put+0xdc/0x120
+[  376.742844] lr : kobject_put+0xdc/0x120
+[  376.746701] sp : ffff800089bcbac0
+[  376.750028] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  376.757200] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  376.764371] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  376.771543] x20: ffff800089bcbb88 x19: ffff0000c176a300 x18: 000000000000000a
+[  376.778713] x17: 6237393463303063 x16: 3030303030303030 x15: 2820273030303033
+[  376.785885] x14: 313740636f727065 x13: 2e64656c6c616320 x12: 676e696562207369
+[  376.793056] x11: 0000000000000058 x10: 0000000000000018 x9 : ffff800081e37018
+[  376.800226] x8 : 000000000001cb40 x7 : 0000000000000058 x6 : 0000000000002539
+[  376.807397] x5 : ffff800081e8f018 x4 : 0000000000001538 x3 : 0000000000000000
+[  376.814567] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  376.821738] Call trace:
+[  376.824198]  kobject_put+0xdc/0x120 (P)
+[  376.828058]  put_device+0x14/0x30
+[  376.831399]  devm_rproc_free+0x18/0x30
+[  376.835171]  dr_node_release+0x2c/0x40
+[  376.838941]  release_nodes+0x5c/0x90
+[  376.842537]  devres_release_all+0x90/0x100
+[  376.846655]  device_unbind_cleanup+0x18/0x90
+[  376.850947]  really_probe+0x200/0x2c0
+[  376.854631]  __driver_probe_device+0x80/0x150
+[  376.859008]  device_driver_attach+0x48/0xb0
+[  376.863213]  bind_store+0x7c/0xd0
+[  376.866547]  drv_attr_store+0x24/0x40
+[  376.870230]  sysfs_kf_write+0x50/0x80
+[  376.873917]  kernfs_fop_write_iter+0x138/0x210
+[  376.878382]  vfs_write+0x240/0x380
+[  376.881809]  ksys_write+0x64/0x100
+[  376.885234]  __arm64_sys_write+0x18/0x30
+[  376.889179]  invoke_syscall.constprop.0+0x40/0x110
+[  376.893992]  el0_svc_common.constprop.0+0x38/0xe0
+[  376.898717]  do_el0_svc+0x1c/0x30
+[  376.902052]  el0_svc+0x50/0x310
+[  376.905216]  el0t_64_sync_handler+0xa0/0xf0
+[  376.909421]  el0t_64_sync+0x198/0x19c
+[  376.913105] irq event stamp: 2248496
+[  376.916692] hardirqs last  enabled at (2248495): [<ffff800080186b3c>] __up_console_sem+0x6c/0x80
+[  376.925494] hardirqs last disabled at (2248496): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  376.933685] softirqs last  enabled at (2248482): [<ffff8000800ea150>] handle_softirqs+0x570/0x5d0
+[  376.942574] softirqs last disabled at (2248473): [<ffff800080010324>] __do_softirq+0x14/0x20
+[  376.951025] ---[ end trace 0000000000000000 ]---
+[  376.963009] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  376.973078] remoteproc remoteproc1: 7130000.remoteproc is available
+[  376.980737] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  376.991242] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  377.002792] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  377.010404] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  377.042693] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  377.065491] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  377.074010] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  377.080309] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  377.108633] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  377.118941] remoteproc remoteproc1: 7130000.remoteproc is available
+[  377.126302] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  377.132620] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  377.143618] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  377.151203] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  377.178069] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  377.201197] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  377.209705] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  377.215929] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  377.236469] ------------[ cut here ]------------
+[  377.241219] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (00000000f1b29466): is not initialized, yet kobject_put() is being called.
+[  377.253527] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#3: sh/1911
+[  377.260963] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  377.275429] CPU: 3 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  377.284662] Tainted: [W]=WARN, [N]=TEST
+[  377.288508] Hardware name: Radxa Cubie A5E (DT)
+[  377.293050] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  377.300023] pc : kobject_put+0xdc/0x120
+[  377.303880] lr : kobject_put+0xdc/0x120
+[  377.307737] sp : ffff800089bcbac0
+[  377.311062] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  377.318235] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  377.325405] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  377.332577] x20: ffff800089bcbb88 x19: ffff0000c176a300 x18: 000000000000000a
+[  377.339748] x17: 3636343932623166 x16: 3030303030303030 x15: 2820273030303033
+[  377.346919] x14: 313740636f727065 x13: 2e64656c6c616320 x12: 676e696562207369
+[  377.354090] x11: 0000000000000058 x10: 0000000000000018 x9 : ffff800081e37018
+[  377.361261] x8 : 000000000001e3a8 x7 : 0000000000000058 x6 : 0000000000002580
+[  377.368432] x5 : ffff800081e8f018 x4 : 000000000000157f x3 : 0000000000000000
+[  377.375602] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  377.382774] Call trace:
+[  377.385234]  kobject_put+0xdc/0x120 (P)
+[  377.389095]  put_device+0x14/0x30
+[  377.392437]  devm_rproc_free+0x18/0x30
+[  377.396209]  dr_node_release+0x2c/0x40
+[  377.399979]  release_nodes+0x5c/0x90
+[  377.403575]  devres_release_all+0x90/0x100
+[  377.407693]  device_unbind_cleanup+0x18/0x90
+[  377.411985]  really_probe+0x200/0x2c0
+[  377.415668]  __driver_probe_device+0x80/0x150
+[  377.420046]  device_driver_attach+0x48/0xb0
+[  377.424250]  bind_store+0x7c/0xd0
+[  377.427586]  drv_attr_store+0x24/0x40
+[  377.431269]  sysfs_kf_write+0x50/0x80
+[  377.434956]  kernfs_fop_write_iter+0x138/0x210
+[  377.439421]  vfs_write+0x240/0x380
+[  377.442849]  ksys_write+0x64/0x100
+[  377.446274]  __arm64_sys_write+0x18/0x30
+[  377.450219]  invoke_syscall.constprop.0+0x40/0x110
+[  377.455032]  el0_svc_common.constprop.0+0x38/0xe0
+[  377.459755]  do_el0_svc+0x1c/0x30
+[  377.463090]  el0_svc+0x50/0x310
+[  377.466254]  el0t_64_sync_handler+0xa0/0xf0
+[  377.470449]  el0t_64_sync+0x198/0x19c
+[  377.474134] irq event stamp: 2256632
+[  377.477720] hardirqs last  enabled at (2256631): [<ffff800080186b3c>] __up_console_sem+0x6c/0x80
+[  377.486523] hardirqs last disabled at (2256632): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  377.494713] softirqs last  enabled at (2256628): [<ffff8000800ea150>] handle_softirqs+0x570/0x5d0
+[  377.503602] softirqs last disabled at (2256599): [<ffff800080010324>] __do_softirq+0x14/0x20
+[  377.512052] ---[ end trace 0000000000000000 ]---
+[  377.523945] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  377.534232] remoteproc remoteproc1: 7130000.remoteproc is available
+[  377.541570] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  377.547894] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  377.559258] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  377.566932] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  377.591668] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  377.614824] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  377.623521] kobject: kobject_add_internal failed for remoteproc1 (error: -12 parent: remoteproc)
+[  377.632515] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  377.638731] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  377.668232] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  377.678440] remoteproc remoteproc1: 7130000.remoteproc is available
+[  377.685791] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  377.692289] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  377.703351] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  377.710984] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  377.738698] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  377.761618] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  377.770318] kobject: kobject_add_internal failed for remoteproc1 (error: -12 parent: remoteproc)
+[  377.779300] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  377.785518] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  377.813930] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  377.823964] remoteproc remoteproc1: 7130000.remoteproc is available
+[  377.831422] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  377.837747] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  377.848741] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  377.856326] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  377.887981] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  377.910613] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  377.919619] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  377.925879] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  377.947697] ------------[ cut here ]------------
+[  377.952492] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (00000000c00c497b): is not initialized, yet kobject_put() is being called.
+[  377.964693] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#3: sh/1911
+[  377.972127] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  377.986596] CPU: 3 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  377.995828] Tainted: [W]=WARN, [N]=TEST
+[  377.999675] Hardware name: Radxa Cubie A5E (DT)
+[  378.004216] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  378.011189] pc : kobject_put+0xdc/0x120
+[  378.015047] lr : kobject_put+0xdc/0x120
+[  378.018903] sp : ffff800089bcbac0
+[  378.022230] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  378.029403] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  378.036574] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  378.043745] x20: ffff800089bcbb88 x19: ffff0000c66dcb40 x18: 000000000000000a
+[  378.050916] x17: 6237393463303063 x16: 3030303030303030 x15: 2820273030303033
+[  378.058087] x14: 313740636f727065 x13: 2e64656c6c616320 x12: 676e696562207369
+[  378.065258] x11: 0000000000000058 x10: 0000000000000018 x9 : ffff800081e37018
+[  378.072429] x8 : 0000000000020030 x7 : 0000000000000058 x6 : 00000000000025d3
+[  378.079600] x5 : ffff800081e8f018 x4 : 00000000000015d2 x3 : 0000000000000000
+[  378.086770] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  378.093941] Call trace:
+[  378.096401]  kobject_put+0xdc/0x120 (P)
+[  378.100261]  put_device+0x14/0x30
+[  378.103603]  devm_rproc_free+0x18/0x30
+[  378.107375]  dr_node_release+0x2c/0x40
+[  378.111146]  release_nodes+0x5c/0x90
+[  378.114742]  devres_release_all+0x90/0x100
+[  378.118860]  device_unbind_cleanup+0x18/0x90
+[  378.123151]  really_probe+0x200/0x2c0
+[  378.126835]  __driver_probe_device+0x80/0x150
+[  378.131212]  device_driver_attach+0x48/0xb0
+[  378.135417]  bind_store+0x7c/0xd0
+[  378.138754]  drv_attr_store+0x24/0x40
+[  378.142436]  sysfs_kf_write+0x50/0x80
+[  378.146123]  kernfs_fop_write_iter+0x138/0x210
+[  378.150588]  vfs_write+0x240/0x380
+[  378.154015]  ksys_write+0x64/0x100
+[  378.157440]  __arm64_sys_write+0x18/0x30
+[  378.161385]  invoke_syscall.constprop.0+0x40/0x110
+[  378.166198]  el0_svc_common.constprop.0+0x38/0xe0
+[  378.170923]  do_el0_svc+0x1c/0x30
+[  378.174258]  el0_svc+0x50/0x310
+[  378.177422]  el0t_64_sync_handler+0xa0/0xf0
+[  378.181626]  el0t_64_sync+0x198/0x19c
+[  378.185311] irq event stamp: 2268878
+[  378.188897] hardirqs last  enabled at (2268877): [<ffff800080186b3c>] __up_console_sem+0x6c/0x80
+[  378.197701] hardirqs last disabled at (2268878): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  378.205891] softirqs last  enabled at (2268864): [<ffff8000800ea150>] handle_softirqs+0x570/0x5d0
+[  378.214780] softirqs last disabled at (2268845): [<ffff800080010324>] __do_softirq+0x14/0x20
+[  378.223231] ---[ end trace 0000000000000000 ]---
+[  378.235305] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  378.245336] remoteproc remoteproc1: 7130000.remoteproc is available
+[  378.252707] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  378.259031] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  378.270019] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  378.277673] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  378.306036] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  378.329222] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  378.338240] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  378.344504] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  378.365534] ------------[ cut here ]------------
+[  378.370396] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (00000000c00c497b): is not initialized, yet kobject_put() is being called.
+[  378.382588] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#1: sh/1911
+[  378.390022] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  378.404489] CPU: 1 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  378.413722] Tainted: [W]=WARN, [N]=TEST
+[  378.417568] Hardware name: Radxa Cubie A5E (DT)
+[  378.422110] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  378.429083] pc : kobject_put+0xdc/0x120
+[  378.432941] lr : kobject_put+0xdc/0x120
+[  378.436797] sp : ffff800089bcbac0
+[  378.440124] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  378.447297] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  378.454468] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  378.461639] x20: ffff800089bcbb88 x19: ffff0000c66dcb40 x18: 000000000000000a
+[  378.468811] x17: 6237393463303063 x16: 3030303030303030 x15: 2820273030303033
+[  378.475981] x14: 313740636f727065 x13: 2e64656c6c616320 x12: 676e696562207369
+[  378.483153] x11: 0000000000000058 x10: 0000000000000018 x9 : ffff800081e37018
+[  378.490324] x8 : 0000000000021528 x7 : 0000000000000058 x6 : 0000000000002610
+[  378.497496] x5 : ffff800081e8f018 x4 : 000000000000160f x3 : 0000000000000000
+[  378.504666] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  378.511837] Call trace:
+[  378.514297]  kobject_put+0xdc/0x120 (P)
+[  378.518158]  put_device+0x14/0x30
+[  378.521498]  devm_rproc_free+0x18/0x30
+[  378.525270]  dr_node_release+0x2c/0x40
+[  378.529041]  release_nodes+0x5c/0x90
+[  378.532637]  devres_release_all+0x90/0x100
+[  378.536752]  device_unbind_cleanup+0x18/0x90
+[  378.541044]  really_probe+0x200/0x2c0
+[  378.544727]  __driver_probe_device+0x80/0x150
+[  378.549105]  device_driver_attach+0x48/0xb0
+[  378.553309]  bind_store+0x7c/0xd0
+[  378.556646]  drv_attr_store+0x24/0x40
+[  378.560329]  sysfs_kf_write+0x50/0x80
+[  378.564015]  kernfs_fop_write_iter+0x138/0x210
+[  378.568480]  vfs_write+0x240/0x380
+[  378.571907]  ksys_write+0x64/0x100
+[  378.575333]  __arm64_sys_write+0x18/0x30
+[  378.579279]  invoke_syscall.constprop.0+0x40/0x110
+[  378.584092]  el0_svc_common.constprop.0+0x38/0xe0
+[  378.588817]  do_el0_svc+0x1c/0x30
+[  378.592154]  el0_svc+0x50/0x310
+[  378.595318]  el0t_64_sync_handler+0xa0/0xf0
+[  378.599522]  el0t_64_sync+0x198/0x19c
+[  378.603207] irq event stamp: 2273094
+[  378.606794] hardirqs last  enabled at (2273093): [<ffff800080186b3c>] __up_console_sem+0x6c/0x80
+[  378.615597] hardirqs last disabled at (2273094): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  378.623787] softirqs last  enabled at (2273080): [<ffff8000800ea150>] handle_softirqs+0x570/0x5d0
+[  378.632675] softirqs last disabled at (2273043): [<ffff800080010324>] __do_softirq+0x14/0x20
+[  378.641126] ---[ end trace 0000000000000000 ]---
+[  378.653270] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  378.663372] remoteproc remoteproc1: 7130000.remoteproc is available
+[  378.670713] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  378.677059] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  378.688194] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  378.695887] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  378.727788] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  378.750473] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  378.759598] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  378.765811] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  378.790719] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  378.800748] remoteproc remoteproc1: 7130000.remoteproc is available
+[  378.808732] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  378.815078] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  378.826479] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  378.834221] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  378.861747] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  378.884792] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  378.894064] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  378.900314] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  378.929874] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  378.939936] remoteproc remoteproc1: 7130000.remoteproc is available
+[  378.947716] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  378.954066] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  378.965058] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  378.972737] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  378.995784] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  379.018917] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  379.028419] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  379.034631] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  379.053799] ------------[ cut here ]------------
+[  379.058598] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (00000000c074b05a): is not initialized, yet kobject_put() is being called.
+[  379.070801] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#2: sh/1911
+[  379.078236] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  379.092702] CPU: 2 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  379.101934] Tainted: [W]=WARN, [N]=TEST
+[  379.105780] Hardware name: Radxa Cubie A5E (DT)
+[  379.110322] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  379.117295] pc : kobject_put+0xdc/0x120
+[  379.121153] lr : kobject_put+0xdc/0x120
+[  379.125009] sp : ffff800089bcbac0
+[  379.128334] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  379.135506] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  379.142676] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  379.149848] x20: ffff800089bcbb88 x19: ffff0000c2a30000 x18: 000000000000000a
+[  379.157018] x17: 6135306234373063 x16: 3030303030303030 x15: 2820273030303033
+[  379.164189] x14: 313740636f727065 x13: 2e64656c6c616320 x12: 676e696562207369
+[  379.171361] x11: 0000000000000058 x10: 0000000000000018 x9 : ffff800081e37018
+[  379.178532] x8 : 0000000000023100 x7 : 0000000000000058 x6 : 0000000000002661
+[  379.185702] x5 : ffff800081e8f018 x4 : 0000000000001660 x3 : 0000000000000000
+[  379.192873] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  379.200043] Call trace:
+[  379.202504]  kobject_put+0xdc/0x120 (P)
+[  379.206364]  put_device+0x14/0x30
+[  379.209706]  devm_rproc_free+0x18/0x30
+[  379.213478]  dr_node_release+0x2c/0x40
+[  379.217249]  release_nodes+0x5c/0x90
+[  379.220846]  devres_release_all+0x90/0x100
+[  379.224963]  device_unbind_cleanup+0x18/0x90
+[  379.229255]  really_probe+0x200/0x2c0
+[  379.232939]  __driver_probe_device+0x80/0x150
+[  379.237317]  device_driver_attach+0x48/0xb0
+[  379.241521]  bind_store+0x7c/0xd0
+[  379.244857]  drv_attr_store+0x24/0x40
+[  379.248540]  sysfs_kf_write+0x50/0x80
+[  379.252227]  kernfs_fop_write_iter+0x138/0x210
+[  379.256692]  vfs_write+0x240/0x380
+[  379.260119]  ksys_write+0x64/0x100
+[  379.263544]  __arm64_sys_write+0x18/0x30
+[  379.267490]  invoke_syscall.constprop.0+0x40/0x110
+[  379.272304]  el0_svc_common.constprop.0+0x38/0xe0
+[  379.277029]  do_el0_svc+0x1c/0x30
+[  379.280364]  el0_svc+0x50/0x310
+[  379.283528]  el0t_64_sync_handler+0xa0/0xf0
+[  379.287732]  el0t_64_sync+0x198/0x19c
+[  379.291416] irq event stamp: 2285328
+[  379.295003] hardirqs last  enabled at (2285327): [<ffff800080186b3c>] __up_console_sem+0x6c/0x80
+[  379.303806] hardirqs last disabled at (2285328): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  379.311996] softirqs last  enabled at (2285314): [<ffff8000800ea150>] handle_softirqs+0x570/0x5d0
+[  379.320885] softirqs last disabled at (2285295): [<ffff800080010324>] __do_softirq+0x14/0x20
+[  379.329334] ---[ end trace 0000000000000000 ]---
+[  379.341439] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  379.351417] remoteproc remoteproc1: 7130000.remoteproc is available
+[  379.358769] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  379.365205] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  379.376262] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  379.383845] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  379.409101] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  379.432473] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  379.441852] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  379.448081] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  379.468613] ------------[ cut here ]------------
+[  379.473474] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (00000000d0b1327c): is not initialized, yet kobject_put() is being called.
+[  379.485678] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#3: sh/1911
+[  379.493112] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  379.507579] CPU: 3 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  379.516811] Tainted: [W]=WARN, [N]=TEST
+[  379.520658] Hardware name: Radxa Cubie A5E (DT)
+[  379.525199] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  379.532172] pc : kobject_put+0xdc/0x120
+[  379.536030] lr : kobject_put+0xdc/0x120
+[  379.539886] sp : ffff800089bcbac0
+[  379.543214] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  379.550386] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  379.557557] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  379.564729] x20: ffff800089bcbb88 x19: ffff0000c66dcb40 x18: 000000000000000a
+[  379.571900] x17: 6337323331623064 x16: 3030303030303030 x15: 2820273030303033
+[  379.579071] x14: 313740636f727065 x13: 2e64656c6c616320 x12: 676e696562207369
+[  379.586242] x11: 0000000000000058 x10: 0000000000000018 x9 : ffff800081e37018
+[  379.593413] x8 : 00000000000245f8 x7 : 0000000000000058 x6 : 000000000000269e
+[  379.600584] x5 : ffff800081e8f018 x4 : 000000000000169d x3 : 0000000000000000
+[  379.607755] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  379.614925] Call trace:
+[  379.617385]  kobject_put+0xdc/0x120 (P)
+[  379.621246]  put_device+0x14/0x30
+[  379.624586]  devm_rproc_free+0x18/0x30
+[  379.628358]  dr_node_release+0x2c/0x40
+[  379.632129]  release_nodes+0x5c/0x90
+[  379.635725]  devres_release_all+0x90/0x100
+[  379.639843]  device_unbind_cleanup+0x18/0x90
+[  379.644134]  really_probe+0x200/0x2c0
+[  379.647818]  __driver_probe_device+0x80/0x150
+[  379.652195]  device_driver_attach+0x48/0xb0
+[  379.656399]  bind_store+0x7c/0xd0
+[  379.659734]  drv_attr_store+0x24/0x40
+[  379.663416]  sysfs_kf_write+0x50/0x80
+[  379.667103]  kernfs_fop_write_iter+0x138/0x210
+[  379.671568]  vfs_write+0x240/0x380
+[  379.674995]  ksys_write+0x64/0x100
+[  379.678420]  __arm64_sys_write+0x18/0x30
+[  379.682365]  invoke_syscall.constprop.0+0x40/0x110
+[  379.687178]  el0_svc_common.constprop.0+0x38/0xe0
+[  379.691901]  do_el0_svc+0x1c/0x30
+[  379.695235]  el0_svc+0x50/0x310
+[  379.698400]  el0t_64_sync_handler+0xa0/0xf0
+[  379.702604]  el0t_64_sync+0x198/0x19c
+[  379.706288] irq event stamp: 2289448
+[  379.709875] hardirqs last  enabled at (2289447): [<ffff800080186b3c>] __up_console_sem+0x6c/0x80
+[  379.718678] hardirqs last disabled at (2289448): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  379.726868] softirqs last  enabled at (2289434): [<ffff8000800ea150>] handle_softirqs+0x570/0x5d0
+[  379.735756] softirqs last disabled at (2289405): [<ffff800080010324>] __do_softirq+0x14/0x20
+[  379.744206] ---[ end trace 0000000000000000 ]---
+[  379.756379] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  379.766412] remoteproc remoteproc1: 7130000.remoteproc is available
+[  379.773760] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  379.780207] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  379.791703] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  379.799397] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  379.826060] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  379.848980] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  379.858618] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  379.864853] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  379.886100] ------------[ cut here ]------------
+[  379.891032] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (00000000d0b1327c): is not initialized, yet kobject_put() is being called.
+[  379.903343] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#0: sh/1911
+[  379.910777] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  379.925244] CPU: 0 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  379.934477] Tainted: [W]=WARN, [N]=TEST
+[  379.938324] Hardware name: Radxa Cubie A5E (DT)
+[  379.942865] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  379.949838] pc : kobject_put+0xdc/0x120
+[  379.953696] lr : kobject_put+0xdc/0x120
+[  379.957552] sp : ffff800089bcbac0
+[  379.960878] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  379.968050] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  379.975221] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  379.982392] x20: ffff800089bcbb88 x19: ffff0000c66dcb40 x18: 000000000000000a
+[  379.989563] x17: 6337323331623064 x16: 3030303030303030 x15: 2820273030303033
+[  379.996735] x14: 313740636f727065 x13: 2e64656c6c616320 x12: 676e696562207369
+[  380.003906] x11: 0000000000000058 x10: 0000000000000018 x9 : ffff800081e37018
+[  380.011076] x8 : 0000000000025af0 x7 : 0000000000000058 x6 : 00000000000026db
+[  380.018247] x5 : ffff800081e8f018 x4 : 00000000000016da x3 : 0000000000000000
+[  380.025418] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  380.032588] Call trace:
+[  380.035048]  kobject_put+0xdc/0x120 (P)
+[  380.038909]  put_device+0x14/0x30
+[  380.042252]  devm_rproc_free+0x18/0x30
+[  380.046023]  dr_node_release+0x2c/0x40
+[  380.049794]  release_nodes+0x5c/0x90
+[  380.053390]  devres_release_all+0x90/0x100
+[  380.057508]  device_unbind_cleanup+0x18/0x90
+[  380.061799]  really_probe+0x200/0x2c0
+[  380.065483]  __driver_probe_device+0x80/0x150
+[  380.069861]  device_driver_attach+0x48/0xb0
+[  380.074065]  bind_store+0x7c/0xd0
+[  380.077402]  drv_attr_store+0x24/0x40
+[  380.081085]  sysfs_kf_write+0x50/0x80
+[  380.084772]  kernfs_fop_write_iter+0x138/0x210
+[  380.089237]  vfs_write+0x240/0x380
+[  380.092664]  ksys_write+0x64/0x100
+[  380.096089]  __arm64_sys_write+0x18/0x30
+[  380.100034]  invoke_syscall.constprop.0+0x40/0x110
+[  380.104848]  el0_svc_common.constprop.0+0x38/0xe0
+[  380.109573]  do_el0_svc+0x1c/0x30
+[  380.112908]  el0_svc+0x50/0x310
+[  380.116072]  el0t_64_sync_handler+0xa0/0xf0
+[  380.120276]  el0t_64_sync+0x198/0x19c
+[  380.123960] irq event stamp: 2293668
+[  380.127548] hardirqs last  enabled at (2293667): [<ffff800080186b3c>] __up_console_sem+0x6c/0x80
+[  380.136351] hardirqs last disabled at (2293668): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  380.144541] softirqs last  enabled at (2293664): [<ffff8000800ea150>] handle_softirqs+0x570/0x5d0
+[  380.153430] softirqs last disabled at (2293633): [<ffff800080010324>] __do_softirq+0x14/0x20
+[  380.161882] ---[ end trace 0000000000000000 ]---
+[  380.174602] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  380.184722] remoteproc remoteproc1: 7130000.remoteproc is available
+[  380.192036] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  380.198449] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  380.209521] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  380.217277] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  380.243883] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  380.266906] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  380.276805] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  380.283030] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  380.304599] ------------[ cut here ]------------
+[  380.309427] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (00000000d0b1327c): is not initialized, yet kobject_put() is being called.
+[  380.321621] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#3: sh/1911
+[  380.329054] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  380.343521] CPU: 3 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  380.352753] Tainted: [W]=WARN, [N]=TEST
+[  380.356599] Hardware name: Radxa Cubie A5E (DT)
+[  380.361141] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  380.368114] pc : kobject_put+0xdc/0x120
+[  380.371971] lr : kobject_put+0xdc/0x120
+[  380.375821] sp : ffff800089bcbac0
+[  380.379148] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  380.386320] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  380.393492] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  380.400664] x20: ffff800089bcbb88 x19: ffff0000c66dcb40 x18: 000000000000000a
+[  380.407835] x17: 6337323331623064 x16: 3030303030303030 x15: 2820273030303033
+[  380.415006] x14: 313740636f727065 x13: 2e64656c6c616320 x12: 676e696562207369
+[  380.422176] x11: 0000000000000058 x10: 0000000000000018 x9 : ffff800081e37018
+[  380.429348] x8 : 0000000000026fe8 x7 : 0000000000000058 x6 : 0000000000002718
+[  380.436518] x5 : ffff800081e8f018 x4 : 0000000000001717 x3 : 0000000000000000
+[  380.443689] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  380.450860] Call trace:
+[  380.453320]  kobject_put+0xdc/0x120 (P)
+[  380.457181]  put_device+0x14/0x30
+[  380.460521]  devm_rproc_free+0x18/0x30
+[  380.464294]  dr_node_release+0x2c/0x40
+[  380.468064]  release_nodes+0x5c/0x90
+[  380.471660]  devres_release_all+0x90/0x100
+[  380.475778]  device_unbind_cleanup+0x18/0x90
+[  380.480070]  really_probe+0x200/0x2c0
+[  380.483754]  __driver_probe_device+0x80/0x150
+[  380.488132]  device_driver_attach+0x48/0xb0
+[  380.492336]  bind_store+0x7c/0xd0
+[  380.495673]  drv_attr_store+0x24/0x40
+[  380.499355]  sysfs_kf_write+0x50/0x80
+[  380.503041]  kernfs_fop_write_iter+0x138/0x210
+[  380.507506]  vfs_write+0x240/0x380
+[  380.510933]  ksys_write+0x64/0x100
+[  380.514358]  __arm64_sys_write+0x18/0x30
+[  380.518303]  invoke_syscall.constprop.0+0x40/0x110
+[  380.523116]  el0_svc_common.constprop.0+0x38/0xe0
+[  380.527841]  do_el0_svc+0x1c/0x30
+[  380.531177]  el0_svc+0x50/0x310
+[  380.534341]  el0t_64_sync_handler+0xa0/0xf0
+[  380.538545]  el0t_64_sync+0x198/0x19c
+[  380.542230] irq event stamp: 2297912
+[  380.545817] hardirqs last  enabled at (2297911): [<ffff800080186b3c>] __up_console_sem+0x6c/0x80
+[  380.554621] hardirqs last disabled at (2297912): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  380.562810] softirqs last  enabled at (2297898): [<ffff8000800ea150>] handle_softirqs+0x570/0x5d0
+[  380.571699] softirqs last disabled at (2297869): [<ffff800080010324>] __do_softirq+0x14/0x20
+[  380.580150] ---[ end trace 0000000000000000 ]---
+[  380.592055] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  380.602007] remoteproc remoteproc1: 7130000.remoteproc is available
+[  380.616032] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  380.622596] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  380.633573] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  380.641287] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  380.668643] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  380.691737] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  380.701906] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  380.708206] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  380.730238] ------------[ cut here ]------------
+[  380.734955] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (00000000c074b05a): is not initialized, yet kobject_put() is being called.
+[  380.747352] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#0: sh/1911
+[  380.754789] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  380.769256] CPU: 0 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  380.778488] Tainted: [W]=WARN, [N]=TEST
+[  380.782334] Hardware name: Radxa Cubie A5E (DT)
+[  380.786876] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  380.793849] pc : kobject_put+0xdc/0x120
+[  380.797707] lr : kobject_put+0xdc/0x120
+[  380.801563] sp : ffff800089bcbac0
+[  380.804890] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  380.812062] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  380.819233] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  380.826405] x20: ffff800089bcbb88 x19: ffff0000c0bc73c0 x18: 000000000000000a
+[  380.833576] x17: 6135306234373063 x16: 3030303030303030 x15: ffff0000c3e51ac0
+[  380.840747] x14: ffff0000c001f810 x13: 0000000000000001 x12: 0000000000000001
+[  380.847918] x11: 00000000000000c0 x10: 00000000000000c0 x9 : 0000000000000001
+[  380.855088] x8 : ffff0000c3e52480 x7 : ffff80008218a118 x6 : 0000000000000006
+[  380.862259] x5 : ffff800089bcb828 x4 : ffff800089bcc000 x3 : 00000000000000c8
+[  380.869430] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  380.876602] Call trace:
+[  380.879061]  kobject_put+0xdc/0x120 (P)
+[  380.882921]  put_device+0x14/0x30
+[  380.886264]  devm_rproc_free+0x18/0x30
+[  380.890035]  dr_node_release+0x2c/0x40
+[  380.893806]  release_nodes+0x5c/0x90
+[  380.897402]  devres_release_all+0x90/0x100
+[  380.901520]  device_unbind_cleanup+0x18/0x90
+[  380.905812]  really_probe+0x200/0x2c0
+[  380.909495]  __driver_probe_device+0x80/0x150
+[  380.913873]  device_driver_attach+0x48/0xb0
+[  380.918077]  bind_store+0x7c/0xd0
+[  380.921414]  drv_attr_store+0x24/0x40
+[  380.925088]  sysfs_kf_write+0x50/0x80
+[  380.928775]  kernfs_fop_write_iter+0x138/0x210
+[  380.933240]  vfs_write+0x240/0x380
+[  380.936667]  ksys_write+0x64/0x100
+[  380.940092]  __arm64_sys_write+0x18/0x30
+[  380.944037]  invoke_syscall.constprop.0+0x40/0x110
+[  380.948850]  el0_svc_common.constprop.0+0x38/0xe0
+[  380.953573]  do_el0_svc+0x1c/0x30
+[  380.956910]  el0_svc+0x50/0x310
+[  380.960075]  el0t_64_sync_handler+0xa0/0xf0
+[  380.964278]  el0t_64_sync+0x198/0x19c
+[  380.967963] irq event stamp: 2302126
+[  380.971550] hardirqs last  enabled at (2302125): [<ffff80008012b5b8>] finish_task_switch.isra.0+0xb8/0x2d0
+[  380.981218] hardirqs last disabled at (2302126): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  380.989408] softirqs last  enabled at (2302096): [<ffff8000800ea150>] handle_softirqs+0x570/0x5d0
+[  380.998296] softirqs last disabled at (2302087): [<ffff800080010324>] __do_softirq+0x14/0x20
+[  381.006747] ---[ end trace 0000000000000000 ]---
+[  381.018924] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  381.029000] remoteproc remoteproc1: 7130000.remoteproc is available
+[  381.036399] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  381.046251] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  381.058657] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  381.066281] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  381.093674] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  381.116446] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  381.126330] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  381.132564] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  381.160309] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  381.170508] remoteproc remoteproc1: 7130000.remoteproc is available
+[  381.177890] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  381.184277] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  381.195647] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  381.203386] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  381.238096] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  381.261367] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  381.271410] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  381.277640] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  381.305539] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  381.315667] remoteproc remoteproc1: 7130000.remoteproc is available
+[  381.323266] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  381.329602] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  381.340603] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  381.348266] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  381.375862] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  381.398793] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  381.409037] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  381.415344] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  381.435982] ------------[ cut here ]------------
+[  381.440765] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (00000000f1b29466): is not initialized, yet kobject_put() is being called.
+[  381.453050] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#2: sh/1911
+[  381.460483] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  381.474950] CPU: 2 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  381.484181] Tainted: [W]=WARN, [N]=TEST
+[  381.488028] Hardware name: Radxa Cubie A5E (DT)
+[  381.492570] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  381.499542] pc : kobject_put+0xdc/0x120
+[  381.503400] lr : kobject_put+0xdc/0x120
+[  381.507256] sp : ffff800089bcbac0
+[  381.510581] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  381.517754] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  381.524924] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  381.532096] x20: ffff800089bcbb88 x19: ffff0000c0bc73c0 x18: 000000000000000a
+[  381.539268] x17: 3636343932623166 x16: 3030303030303030 x15: 2820273030303033
+[  381.546439] x14: 313740636f727065 x13: 2e64656c6c616320 x12: 676e696562207369
+[  381.553610] x11: 0000000000000058 x10: 0000000000000018 x9 : ffff800081e37018
+[  381.560780] x8 : 000000000002a0b8 x7 : 0000000000000058 x6 : 00000000000027a6
+[  381.567951] x5 : ffff800081e8f018 x4 : 00000000000017a5 x3 : 0000000000000000
+[  381.575122] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  381.582293] Call trace:
+[  381.584753]  kobject_put+0xdc/0x120 (P)
+[  381.588614]  put_device+0x14/0x30
+[  381.591956]  devm_rproc_free+0x18/0x30
+[  381.595728]  dr_node_release+0x2c/0x40
+[  381.599499]  release_nodes+0x5c/0x90
+[  381.603095]  devres_release_all+0x90/0x100
+[  381.607213]  device_unbind_cleanup+0x18/0x90
+[  381.611504]  really_probe+0x200/0x2c0
+[  381.615188]  __driver_probe_device+0x80/0x150
+[  381.619565]  device_driver_attach+0x48/0xb0
+[  381.623769]  bind_store+0x7c/0xd0
+[  381.627106]  drv_attr_store+0x24/0x40
+[  381.630788]  sysfs_kf_write+0x50/0x80
+[  381.634475]  kernfs_fop_write_iter+0x138/0x210
+[  381.638941]  vfs_write+0x240/0x380
+[  381.642367]  ksys_write+0x64/0x100
+[  381.645793]  __arm64_sys_write+0x18/0x30
+[  381.649737]  invoke_syscall.constprop.0+0x40/0x110
+[  381.654551]  el0_svc_common.constprop.0+0x38/0xe0
+[  381.659274]  do_el0_svc+0x1c/0x30
+[  381.662610]  el0_svc+0x50/0x310
+[  381.665774]  el0t_64_sync_handler+0xa0/0xf0
+[  381.669978]  el0t_64_sync+0x198/0x19c
+[  381.673663] irq event stamp: 2314632
+[  381.677250] hardirqs last  enabled at (2314631): [<ffff800080186b3c>] __up_console_sem+0x6c/0x80
+[  381.686053] hardirqs last disabled at (2314632): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  381.694242] softirqs last  enabled at (2314628): [<ffff8000800ea150>] handle_softirqs+0x570/0x5d0
+[  381.703131] softirqs last disabled at (2314601): [<ffff800080010324>] __do_softirq+0x14/0x20
+[  381.711582] ---[ end trace 0000000000000000 ]---
+[  381.723850] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  381.733967] remoteproc remoteproc1: 7130000.remoteproc is available
+[  381.741402] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  381.747740] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  381.758729] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  381.766398] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  381.797877] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  381.820718] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  381.831193] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  381.837401] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  381.869531] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  381.879615] remoteproc remoteproc1: 7130000.remoteproc is available
+[  381.887253] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  381.893573] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  381.904613] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  381.912290] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  381.945360] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  381.968076] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  381.977798] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  381.984052] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  382.011654] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  382.021731] remoteproc remoteproc1: 7130000.remoteproc is available
+[  382.029050] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  382.035526] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  382.046522] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  382.054151] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  382.078668] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  382.102328] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  382.112086] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  382.118418] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  382.139060] ------------[ cut here ]------------
+[  382.143778] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (0000000059e0b074): is not initialized, yet kobject_put() is being called.
+[  382.155974] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#3: sh/1911
+[  382.163407] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  382.177873] CPU: 3 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  382.187105] Tainted: [W]=WARN, [N]=TEST
+[  382.190952] Hardware name: Radxa Cubie A5E (DT)
+[  382.195493] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  382.202467] pc : kobject_put+0xdc/0x120
+[  382.206324] lr : kobject_put+0xdc/0x120
+[  382.210180] sp : ffff800089bcbac0
+[  382.213507] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  382.220679] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  382.227850] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  382.235022] x20: ffff800089bcbb88 x19: ffff0000c0bc73c0 x18: 000000000000000a
+[  382.242193] x17: 3437306230653935 x16: 3030303030303030 x15: 2820273030303033
+[  382.249364] x14: 313740636f727065 x13: 2e64656c6c616320 x12: 676e696562207369
+[  382.256535] x11: 0000000000000058 x10: 0000000000000018 x9 : ffff800081e37018
+[  382.263706] x8 : 000000000002bc90 x7 : 0000000000000058 x6 : 00000000000027f7
+[  382.270878] x5 : ffff800081e8f018 x4 : 00000000000017f6 x3 : 0000000000000000
+[  382.278048] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  382.285219] Call trace:
+[  382.287679]  kobject_put+0xdc/0x120 (P)
+[  382.291539]  put_device+0x14/0x30
+[  382.294880]  devm_rproc_free+0x18/0x30
+[  382.298652]  dr_node_release+0x2c/0x40
+[  382.302423]  release_nodes+0x5c/0x90
+[  382.306019]  devres_release_all+0x90/0x100
+[  382.310137]  device_unbind_cleanup+0x18/0x90
+[  382.314428]  really_probe+0x200/0x2c0
+[  382.318112]  __driver_probe_device+0x80/0x150
+[  382.322489]  device_driver_attach+0x48/0xb0
+[  382.326694]  bind_store+0x7c/0xd0
+[  382.330029]  drv_attr_store+0x24/0x40
+[  382.333711]  sysfs_kf_write+0x50/0x80
+[  382.337398]  kernfs_fop_write_iter+0x138/0x210
+[  382.341863]  vfs_write+0x240/0x380
+[  382.345290]  ksys_write+0x64/0x100
+[  382.348715]  __arm64_sys_write+0x18/0x30
+[  382.352660]  invoke_syscall.constprop.0+0x40/0x110
+[  382.357473]  el0_svc_common.constprop.0+0x38/0xe0
+[  382.362198]  do_el0_svc+0x1c/0x30
+[  382.365533]  el0_svc+0x50/0x310
+[  382.368697]  el0t_64_sync_handler+0xa0/0xf0
+[  382.372901]  el0t_64_sync+0x198/0x19c
+[  382.376585] irq event stamp: 2327110
+[  382.380172] hardirqs last  enabled at (2327109): [<ffff800080186b3c>] __up_console_sem+0x6c/0x80
+[  382.388976] hardirqs last disabled at (2327110): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  382.397166] softirqs last  enabled at (2327078): [<ffff800081021030>] __alloc_skb+0x170/0x1e0
+[  382.405709] softirqs last disabled at (2327076): [<ffff800081021030>] __alloc_skb+0x170/0x1e0
+[  382.414250] ---[ end trace 0000000000000000 ]---
+[  382.426384] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  382.436580] remoteproc remoteproc1: 7130000.remoteproc is available
+[  382.443886] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  382.450221] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  382.461270] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  382.468938] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  382.496447] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  382.519629] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  382.530443] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  382.536654] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  382.554892] ------------[ cut here ]------------
+[  382.559635] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (0000000059e0b074): is not initialized, yet kobject_put() is being called.
+[  382.571853] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#2: sh/1911
+[  382.579287] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  382.593753] CPU: 2 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  382.602986] Tainted: [W]=WARN, [N]=TEST
+[  382.606832] Hardware name: Radxa Cubie A5E (DT)
+[  382.611374] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  382.618347] pc : kobject_put+0xdc/0x120
+[  382.622205] lr : kobject_put+0xdc/0x120
+[  382.626060] sp : ffff800089bcbac0
+[  382.629388] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  382.636560] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  382.643731] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  382.650902] x20: ffff800089bcbb88 x19: ffff0000c0bc73c0 x18: 000000000000000a
+[  382.658073] x17: 3437306230653935 x16: 3030303030303030 x15: 2820273030303033
+[  382.665244] x14: 313740636f727065 x13: 2e64656c6c616320 x12: 676e696562207369
+[  382.672415] x11: 0000000000000058 x10: 0000000000000018 x9 : ffff800081e37018
+[  382.679586] x8 : 000000000002d188 x7 : 0000000000000058 x6 : 0000000000002834
+[  382.686757] x5 : ffff800081e8f018 x4 : 0000000000001833 x3 : 0000000000000000
+[  382.693927] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  382.701098] Call trace:
+[  382.703558]  kobject_put+0xdc/0x120 (P)
+[  382.707418]  put_device+0x14/0x30
+[  382.710758]  devm_rproc_free+0x18/0x30
+[  382.714530]  dr_node_release+0x2c/0x40
+[  382.718301]  release_nodes+0x5c/0x90
+[  382.721897]  devres_release_all+0x90/0x100
+[  382.726015]  device_unbind_cleanup+0x18/0x90
+[  382.730307]  really_probe+0x200/0x2c0
+[  382.733990]  __driver_probe_device+0x80/0x150
+[  382.738368]  device_driver_attach+0x48/0xb0
+[  382.742571]  bind_store+0x7c/0xd0
+[  382.745908]  drv_attr_store+0x24/0x40
+[  382.749591]  sysfs_kf_write+0x50/0x80
+[  382.753278]  kernfs_fop_write_iter+0x138/0x210
+[  382.757743]  vfs_write+0x240/0x380
+[  382.761170]  ksys_write+0x64/0x100
+[  382.764595]  __arm64_sys_write+0x18/0x30
+[  382.768540]  invoke_syscall.constprop.0+0x40/0x110
+[  382.773354]  el0_svc_common.constprop.0+0x38/0xe0
+[  382.778076]  do_el0_svc+0x1c/0x30
+[  382.781413]  el0_svc+0x50/0x310
+[  382.784577]  el0t_64_sync_handler+0xa0/0xf0
+[  382.788780]  el0t_64_sync+0x198/0x19c
+[  382.792465] irq event stamp: 2331290
+[  382.796052] hardirqs last  enabled at (2331289): [<ffff800080186b3c>] __up_console_sem+0x6c/0x80
+[  382.804855] hardirqs last disabled at (2331290): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  382.813046] softirqs last  enabled at (2331286): [<ffff8000800ea150>] handle_softirqs+0x570/0x5d0
+[  382.821934] softirqs last disabled at (2331281): [<ffff800080010324>] __do_softirq+0x14/0x20
+[  382.830386] ---[ end trace 0000000000000000 ]---
+[  382.842517] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  382.852505] remoteproc remoteproc1: 7130000.remoteproc is available
+[  382.859881] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  382.866295] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  382.877454] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  382.885279] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  382.913962] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  382.937185] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  382.948049] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  382.954395] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  382.982551] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  382.992717] remoteproc remoteproc1: 7130000.remoteproc is available
+[  383.000273] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  383.006605] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  383.017592] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  383.025177] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  383.052341] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  383.075352] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  383.086623] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  383.092873] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  383.113767] ------------[ cut here ]------------
+[  383.118657] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (00000000f1837d92): is not initialized, yet kobject_put() is being called.
+[  383.130935] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#1: sh/1911
+[  383.138370] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  383.152838] CPU: 1 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  383.162070] Tainted: [W]=WARN, [N]=TEST
+[  383.165917] Hardware name: Radxa Cubie A5E (DT)
+[  383.170458] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  383.177431] pc : kobject_put+0xdc/0x120
+[  383.181290] lr : kobject_put+0xdc/0x120
+[  383.185146] sp : ffff800089bcbac0
+[  383.188473] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  383.195646] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  383.202818] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  383.209989] x20: ffff800089bcbb88 x19: ffff0000c0bc73c0 x18: 000000000000000a
+[  383.217160] x17: 3239643733383166 x16: 3030303030303030 x15: 2820273030303033
+[  383.224331] x14: 313740636f727065 x13: 2e64656c6c616320 x12: 676e696562207369
+[  383.231502] x11: 0000000000000058 x10: 0000000000000018 x9 : ffff800081e37018
+[  383.238673] x8 : 000000000002e9f0 x7 : 0000000000000058 x6 : 000000000000287b
+[  383.245844] x5 : ffff800081e8f018 x4 : 000000000000187a x3 : 0000000000000000
+[  383.253015] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  383.260186] Call trace:
+[  383.262646]  kobject_put+0xdc/0x120 (P)
+[  383.266507]  put_device+0x14/0x30
+[  383.269849]  devm_rproc_free+0x18/0x30
+[  383.273622]  dr_node_release+0x2c/0x40
+[  383.277392]  release_nodes+0x5c/0x90
+[  383.280988]  devres_release_all+0x90/0x100
+[  383.285104]  device_unbind_cleanup+0x18/0x90
+[  383.289396]  really_probe+0x200/0x2c0
+[  383.293079]  __driver_probe_device+0x80/0x150
+[  383.297457]  device_driver_attach+0x48/0xb0
+[  383.301662]  bind_store+0x7c/0xd0
+[  383.304999]  drv_attr_store+0x24/0x40
+[  383.308681]  sysfs_kf_write+0x50/0x80
+[  383.312368]  kernfs_fop_write_iter+0x138/0x210
+[  383.316834]  vfs_write+0x240/0x380
+[  383.320261]  ksys_write+0x64/0x100
+[  383.323686]  __arm64_sys_write+0x18/0x30
+[  383.327633]  invoke_syscall.constprop.0+0x40/0x110
+[  383.332446]  el0_svc_common.constprop.0+0x38/0xe0
+[  383.337171]  do_el0_svc+0x1c/0x30
+[  383.340506]  el0_svc+0x50/0x310
+[  383.343670]  el0t_64_sync_handler+0xa0/0xf0
+[  383.347874]  el0t_64_sync+0x198/0x19c
+[  383.351558] irq event stamp: 2339784
+[  383.355146] hardirqs last  enabled at (2339783): [<ffff800080186b3c>] __up_console_sem+0x6c/0x80
+[  383.363950] hardirqs last disabled at (2339784): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  383.372139] softirqs last  enabled at (2339780): [<ffff8000800ea150>] handle_softirqs+0x570/0x5d0
+[  383.381028] softirqs last disabled at (2339759): [<ffff800080010324>] __do_softirq+0x14/0x20
+[  383.389478] ---[ end trace 0000000000000000 ]---
+[  383.401773] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  383.412638] remoteproc remoteproc1: 7130000.remoteproc is available
+[  383.420093] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  383.426544] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  383.437630] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  383.445328] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  383.481843] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  383.505221] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  383.515549] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  383.521762] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  383.546382] ------------[ cut here ]------------
+[  383.551097] kobject: 'OF_FULLNAME=/soc/remoteproc@7130000' (00000000f1837d92): is not initialized, yet kobject_put() is being called.
+[  383.563326] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#3: sh/1911
+[  383.570758] Modules linked in: rpmsg_ctrl mailbox_test sunxi_rproc_kunit sun55i_msgbox_kunit sha256 cfg80211 rfkill dwmac_sun8i dwmac_sun55i sun6i_dma sunxi_wdt
+[  383.585224] CPU: 3 UID: 0 PID: 1911 Comm: sh Tainted: G        W        N  7.1.0-lockdep2 #3 PREEMPT 
+[  383.594457] Tainted: [W]=WARN, [N]=TEST
+[  383.598304] Hardware name: Radxa Cubie A5E (DT)
+[  383.602845] pstate: 60400009 (nZCv daif +PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[  383.609818] pc : kobject_put+0xdc/0x120
+[  383.613676] lr : kobject_put+0xdc/0x120
+[  383.617532] sp : ffff800089bcbac0
+[  383.620857] x29: ffff800089bcbac0 x28: ffff0000c3e51a40 x27: 0000000000000000
+[  383.628030] x26: 0000000000000000 x25: 0000000000000000 x24: 0000000000000000
+[  383.635201] x23: ffff800081993100 x22: ffff800089bcbb88 x21: ffff0000c0d4b810
+[  383.642372] x20: ffff800089bcbb88 x19: ffff0000c0bc73c0 x18: 000000000000000a
+[  383.649544] x17: 3239643733383166 x16: 3030303030303030 x15: 2820273030303033
+[  383.656715] x14: 313740636f727065 x13: 2e64656c6c616320 x12: 676e696562207369
+[  383.663885] x11: 0000000000000058 x10: 0000000000000018 x9 : ffff800081e37018
+[  383.671057] x8 : 000000000002fee8 x7 : 0000000000000058 x6 : 0000000000000000
+[  383.678227] x5 : ffff0000ff702148 x4 : 0000000000000001 x3 : ffff0000ff702148
+[  383.685398] x2 : 0000000000000000 x1 : 0000000000000000 x0 : ffff0000c3e51a40
+[  383.692569] Call trace:
+[  383.695029]  kobject_put+0xdc/0x120 (P)
+[  383.698890]  put_device+0x14/0x30
+[  383.702231]  devm_rproc_free+0x18/0x30
+[  383.706003]  dr_node_release+0x2c/0x40
+[  383.709773]  release_nodes+0x5c/0x90
+[  383.713369]  devres_release_all+0x90/0x100
+[  383.717486]  device_unbind_cleanup+0x18/0x90
+[  383.721778]  really_probe+0x200/0x2c0
+[  383.725461]  __driver_probe_device+0x80/0x150
+[  383.729838]  device_driver_attach+0x48/0xb0
+[  383.734042]  bind_store+0x7c/0xd0
+[  383.737378]  drv_attr_store+0x24/0x40
+[  383.741060]  sysfs_kf_write+0x50/0x80
+[  383.744747]  kernfs_fop_write_iter+0x138/0x210
+[  383.749212]  vfs_write+0x240/0x380
+[  383.752639]  ksys_write+0x64/0x100
+[  383.756064]  __arm64_sys_write+0x18/0x30
+[  383.760008]  invoke_syscall.constprop.0+0x40/0x110
+[  383.764822]  el0_svc_common.constprop.0+0x38/0xe0
+[  383.769544]  do_el0_svc+0x1c/0x30
+[  383.772881]  el0_svc+0x50/0x310
+[  383.776046]  el0t_64_sync_handler+0xa0/0xf0
+[  383.780250]  el0t_64_sync+0x198/0x19c
+[  383.783934] irq event stamp: 2344016
+[  383.787521] hardirqs last  enabled at (2344015): [<ffff800080186b3c>] __up_console_sem+0x6c/0x80
+[  383.796324] hardirqs last disabled at (2344016): [<ffff8000812f86c0>] el1_brk64+0x20/0x60
+[  383.804514] softirqs last  enabled at (2343982): [<ffff800081021030>] __alloc_skb+0x170/0x1e0
+[  383.813057] softirqs last disabled at (2343980): [<ffff800081021030>] __alloc_skb+0x170/0x1e0
+[  383.821599] ---[ end trace 0000000000000000 ]---
+[  383.833656] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  383.843728] remoteproc remoteproc1: 7130000.remoteproc is available
+[  383.851050] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  383.857403] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  383.868448] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  383.876033] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  383.907228] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  383.930296] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  383.941764] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  383.948046] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  383.983637] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  383.993925] remoteproc remoteproc1: 7130000.remoteproc is available
+[  384.001326] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  384.007660] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  384.018653] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  384.026327] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  384.052437] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  384.075539] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  384.085504] remoteproc remoteproc1: 7130000.remoteproc is available
+[  384.092901] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  384.099240] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  384.110326] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  384.118011] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  384.144734] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  384.157188] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  384.167241] remoteproc remoteproc1: 7130000.remoteproc is available
+[  384.174727] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  384.181072] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  384.192084] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  384.199716] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  384.223815] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  384.246608] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  384.256612] remoteproc remoteproc1: 7130000.remoteproc is available
+[  384.264705] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  384.271076] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  384.282025] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  384.289610] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  384.316244] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  384.328549] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  384.338555] remoteproc remoteproc1: 7130000.remoteproc is available
+[  384.346054] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  384.352404] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  384.363445] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  384.371035] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  384.394975] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  384.417756] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  384.427672] remoteproc remoteproc1: 7130000.remoteproc is available
+[  384.435030] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  384.441354] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  384.452424] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  384.460009] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  384.493348] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  384.505898] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  384.515894] remoteproc remoteproc1: 7130000.remoteproc is available
+[  384.523245] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  384.529586] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  384.540586] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  384.548202] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  384.572909] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  384.595797] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  384.605884] remoteproc remoteproc1: 7130000.remoteproc is available
+[  384.613291] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  384.619603] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  384.630603] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  384.638189] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  384.666295] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  384.678535] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  384.688644] remoteproc remoteproc1: 7130000.remoteproc is available
+[  384.696034] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  384.702383] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  384.713413] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  384.721089] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  384.749227] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  384.772072] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  384.782240] remoteproc remoteproc1: 7130000.remoteproc is available
+[  384.789595] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  384.795975] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  384.806921] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  384.814517] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  384.837886] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  384.850272] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  384.860349] remoteproc remoteproc1: 7130000.remoteproc is available
+[  384.867702] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  384.874050] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  384.885071] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  384.892657] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  384.915830] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  384.938805] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  384.948797] remoteproc remoteproc1: 7130000.remoteproc is available
+[  384.955874] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  384.962304] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  384.973354] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  384.981035] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  385.004372] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  385.016698] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  385.026779] remoteproc remoteproc1: 7130000.remoteproc is available
+[  385.034084] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  385.040472] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  385.051702] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  385.059380] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  385.082678] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  385.105965] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  385.116045] remoteproc remoteproc1: 7130000.remoteproc is available
+[  385.122475] debugfs: out of free dentries, can not create directory 'remoteproc1'
+[  385.130985] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  385.137325] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  385.148291] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  385.155873] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  385.179820] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  385.192223] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  385.202248] remoteproc remoteproc1: 7130000.remoteproc is available
+[  385.209576] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  385.215916] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  385.226914] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  385.234498] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  385.257716] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  385.280772] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  385.290845] remoteproc remoteproc1: 7130000.remoteproc is available
+[  385.298199] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  385.304555] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  385.315541] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  385.323297] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  385.349980] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  385.362488] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  385.372475] remoteproc remoteproc1: 7130000.remoteproc is available
+[  385.379782] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  385.386208] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  385.397348] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  385.405046] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  385.437922] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  385.460900] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  385.470894] remoteproc remoteproc1: 7130000.remoteproc is available
+[  385.477365] debugfs: out of free dentries, can not create file 'name'
+[  385.484789] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  385.491199] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  385.502295] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  385.510004] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  385.541377] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  385.553629] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  385.563718] remoteproc remoteproc1: 7130000.remoteproc is available
+[  385.571024] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  385.577420] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  385.588457] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  385.596184] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  385.620986] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  385.644028] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  385.654059] remoteproc remoteproc1: 7130000.remoteproc is available
+[  385.665252] remoteproc remoteproc1: can't boot deleted rproc 7130000.remoteproc
+[  385.688698] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  385.700972] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  385.711054] remoteproc remoteproc1: 7130000.remoteproc is available
+[  385.718420] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  385.724779] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  385.736083] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  385.743806] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  385.766722] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  385.789537] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  385.799538] remoteproc remoteproc1: 7130000.remoteproc is available
+[  385.806092] debugfs: out of free dentries, can not create file 'recovery'
+[  385.813907] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  385.820247] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  385.831282] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  385.838864] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  385.863282] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  385.875314] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  385.885328] remoteproc remoteproc1: 7130000.remoteproc is available
+[  385.892783] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  385.899346] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  385.910396] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  385.918169] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  385.941748] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  385.964954] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  385.974982] remoteproc remoteproc1: 7130000.remoteproc is available
+[  385.982362] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  385.988686] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  385.999700] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  386.007385] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  386.034056] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  386.046449] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  386.056431] remoteproc remoteproc1: 7130000.remoteproc is available
+[  386.063766] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  386.070190] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  386.081567] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  386.089273] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  386.115892] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  386.138842] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  386.148911] remoteproc remoteproc1: 7130000.remoteproc is available
+[  386.155472] debugfs: out of free dentries, can not create file 'crash'
+[  386.162874] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  386.169249] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  386.180345] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  386.188034] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  386.218097] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  386.230222] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  386.240338] remoteproc remoteproc1: 7130000.remoteproc is available
+[  386.247820] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  386.254368] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  386.265382] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  386.272968] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  386.297768] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  386.320716] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  386.330829] remoteproc remoteproc1: 7130000.remoteproc is available
+[  386.338097] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  386.344498] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  386.355762] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  386.363453] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  386.386704] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  386.398981] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  386.409006] remoteproc remoteproc1: 7130000.remoteproc is available
+[  386.416432] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  386.422758] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  386.433740] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  386.441335] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  386.467951] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  386.491440] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  386.501462] remoteproc remoteproc1: 7130000.remoteproc is available
+[  386.508066] debugfs: out of free dentries, can not create file 'resource_table'
+[  386.516312] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  386.522651] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  386.533672] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  386.541347] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  386.568600] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  386.580652] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  386.590852] remoteproc remoteproc1: 7130000.remoteproc is available
+[  386.598376] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  386.604745] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  386.615742] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  386.623329] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  386.649883] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  386.672771] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  386.682822] remoteproc remoteproc1: 7130000.remoteproc is available
+[  386.690201] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  386.696547] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  386.707557] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  386.715262] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  386.745685] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  386.757931] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  386.768003] remoteproc remoteproc1: 7130000.remoteproc is available
+[  386.775373] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  386.781698] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  386.792681] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  386.800266] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  386.826999] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  386.850300] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  386.860361] remoteproc remoteproc1: 7130000.remoteproc is available
+[  386.867001] debugfs: out of free dentries, can not create file 'carveout_memories'
+[  386.875732] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  386.882076] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  386.893101] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  386.900831] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  386.927347] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  386.939581] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  386.949557] remoteproc remoteproc1: 7130000.remoteproc is available
+[  386.956900] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  386.963226] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  386.974278] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  386.981862] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  387.016311] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  387.038885] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  387.048906] remoteproc remoteproc1: 7130000.remoteproc is available
+[  387.056264] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  387.062619] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  387.073611] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  387.081327] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  387.109271] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  387.121434] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  387.131455] remoteproc remoteproc1: 7130000.remoteproc is available
+[  387.138804] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  387.145298] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  387.156509] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  387.164257] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  387.193825] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  387.216869] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  387.226954] remoteproc remoteproc1: 7130000.remoteproc is available
+[  387.233634] debugfs: out of free dentries, can not create file 'coredump'
+[  387.241774] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  387.248214] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  387.259262] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  387.266844] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  387.294564] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  387.306598] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  387.316604] remoteproc remoteproc1: 7130000.remoteproc is available
+[  387.324048] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  387.330568] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  387.341736] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  387.349413] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  387.376410] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  387.399169] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  387.409249] remoteproc remoteproc1: 7130000.remoteproc is available
+[  387.415918] remoteproc remoteproc1: request_firmware_nowait err: -12
+[  387.425277] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  387.446523] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  387.459730] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  387.469854] remoteproc remoteproc1: 7130000.remoteproc is available
+[  387.477229] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  387.483550] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  387.494549] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  387.502172] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  387.529359] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  387.552288] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  387.562368] remoteproc remoteproc1: 7130000.remoteproc is available
+[  387.569046] remoteproc remoteproc1: request_firmware_nowait err: -12
+[  387.578436] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  387.599182] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  387.612404] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  387.622508] remoteproc remoteproc1: 7130000.remoteproc is available
+[  387.630723] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  387.637073] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  387.648097] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  387.655730] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  387.687287] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  387.710014] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  387.719991] remoteproc remoteproc1: 7130000.remoteproc is available
+[  387.727411] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  387.733751] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  387.744782] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  387.752369] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  387.782174] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  387.794333] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  387.804436] remoteproc remoteproc1: 7130000.remoteproc is available
+[  387.811773] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  387.818203] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  387.829244] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  387.836835] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  387.864352] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  387.887225] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  387.897269] remoteproc remoteproc1: 7130000.remoteproc is available
+[  387.904643] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  387.911023] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  387.922035] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  387.929619] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  387.956229] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  387.968534] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  387.978554] remoteproc remoteproc1: 7130000.remoteproc is available
+[  387.985895] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  387.992372] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  388.003692] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  388.011373] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  388.049072] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  388.071938] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  388.082046] remoteproc remoteproc1: 7130000.remoteproc is available
+[  388.089775] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  388.096212] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  388.107337] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  388.115042] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  388.139544] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  388.151749] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  388.161925] remoteproc remoteproc1: 7130000.remoteproc is available
+[  388.169309] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  388.175649] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  388.186657] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  388.194331] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  388.218855] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  388.241658] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  388.251692] remoteproc remoteproc1: 7130000.remoteproc is available
+[  388.259025] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  388.265399] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  388.276390] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  388.283976] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  388.307790] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  388.320220] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  388.330246] remoteproc remoteproc1: 7130000.remoteproc is available
+[  388.337759] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  388.344087] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  388.355181] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  388.362886] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  388.390240] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  388.413005] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  388.423001] remoteproc remoteproc1: 7130000.remoteproc is available
+[  388.429714] remoteproc remoteproc1: request_firmware_nowait err: -12
+[  388.439043] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -12
+[  388.460700] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  388.473953] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  388.483978] remoteproc remoteproc1: 7130000.remoteproc is available
+[  388.491365] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  388.497708] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  388.508715] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  388.516342] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  388.542828] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  388.565926] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  388.575951] remoteproc remoteproc1: 7130000.remoteproc is available
+[  388.583359] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  388.589710] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  388.600735] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  388.608320] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  388.631798] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  388.643794] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  388.653770] remoteproc remoteproc1: 7130000.remoteproc is available
+[  388.661331] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  388.667730] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  388.678736] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  388.686406] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  388.713005] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  388.735842] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  388.745862] remoteproc remoteproc1: 7130000.remoteproc is available
+[  388.753223] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  388.759555] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  388.770756] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  388.778450] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  388.801783] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  388.813993] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  388.824073] remoteproc remoteproc1: 7130000.remoteproc is available
+[  388.831446] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  388.837773] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  388.848752] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  388.856499] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  388.881695] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  388.904795] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  388.914887] remoteproc remoteproc1: 7130000.remoteproc is available
+[  388.922285] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  388.928597] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  388.939639] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  388.947261] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  388.978024] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  388.990394] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  389.000365] remoteproc remoteproc1: 7130000.remoteproc is available
+[  389.007935] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  389.014302] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  389.025345] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  389.032932] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  389.055924] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  389.078896] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  389.088958] remoteproc remoteproc1: 7130000.remoteproc is available
+[  389.096311] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  389.102683] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  389.113632] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  389.121262] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  389.145832] remoteproc remoteproc1: releasing 7130000.remoteproc
+[  389.357230] sun55i-msgbox 3003000.mailbox: really_probe: driver_sysfs_add failed
+[  389.383354] sun55i-msgbox 3003000.mailbox: really_probe: driver_sysfs_add failed
+[  389.409840] sun55i-msgbox 3003000.mailbox: really_probe: driver_sysfs_add failed
+[  389.436189] sun55i-msgbox 3003000.mailbox: really_probe: driver_sysfs_add failed
+[  389.462721] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  389.491041] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  389.523175] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  389.555206] sun55i-msgbox 3003000.mailbox: error -EBUSY: can't request region for resource [mem 0x03003000-0x03003fff]
+[  389.566052] sun55i-msgbox 3003000.mailbox: error -EBUSY: failed to map resource 0
+[  389.573631] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -16
+[  389.601581] sun55i-msgbox 3003000.mailbox: error -EBUSY: can't request region for resource [mem 0x03003000-0x03003fff]
+[  389.612405] sun55i-msgbox 3003000.mailbox: error -EBUSY: failed to map resource 0
+[  389.619989] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -16
+[  389.648521] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  389.676415] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  389.704391] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  389.732596] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  389.760720] sun55i-msgbox 3003000.mailbox: error -EBUSY: can't request region for resource [mem 0x07120000-0x07120fff]
+[  389.771549] sun55i-msgbox 3003000.mailbox: error -EBUSY: failed to map resource 1
+[  389.779158] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -16
+[  389.811509] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  389.839468] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  389.867464] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  389.896075] sun55i-msgbox 3003000.mailbox: error -EBUSY: can't request region for resource [mem 0x07094000-0x07094fff]
+[  389.906925] sun55i-msgbox 3003000.mailbox: error -EBUSY: failed to map resource 2
+[  389.914503] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -16
+[  389.942384] sun55i-msgbox 3003000.mailbox: error -EBUSY: can't request region for resource [mem 0x07094000-0x07094fff]
+[  389.953230] sun55i-msgbox 3003000.mailbox: error -EBUSY: failed to map resource 2
+[  389.960808] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -16
+[  389.989239] sun55i-msgbox 3003000.mailbox: error -EBUSY: can't request region for resource [mem 0x07094000-0x07094fff]
+[  390.000048] sun55i-msgbox 3003000.mailbox: error -EBUSY: failed to map resource 2
+[  390.007626] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -16
+[  390.035448] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.064416] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.093266] sun55i-msgbox 3003000.mailbox: error -EBUSY: can't request region for resource [mem 0x07136000-0x07136fff]
+[  390.104179] sun55i-msgbox 3003000.mailbox: error -EBUSY: failed to map resource 3
+[  390.111766] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -16
+[  390.140330] sun55i-msgbox 3003000.mailbox: error -EBUSY: can't request region for resource [mem 0x07136000-0x07136fff]
+[  390.151175] sun55i-msgbox 3003000.mailbox: error -EBUSY: failed to map resource 3
+[  390.158753] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -16
+[  390.187061] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.218698] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.247583] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.276257] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.305465] /soc/mailbox@3003000: Failed to get clk index: 0 ret: -12
+[  390.312070] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.343437] /soc/mailbox@3003000: Failed to get clk index: 1 ret: -12
+[  390.350081] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.382542] /soc/mailbox@3003000: Failed to get clk index: 2 ret: -12
+[  390.389209] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.418470] /soc/mailbox@3003000: Failed to get clk index: 1 ret: -12
+[  390.425189] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.453786] /soc/mailbox@3003000: Failed to get clk index: 0 ret: -12
+[  390.460479] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.489622] /soc/mailbox@3003000: Failed to get clk index: 1 ret: -12
+[  390.496263] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.525690] /soc/mailbox@3003000: Failed to get clk index: 2 ret: -12
+[  390.532345] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.566538] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.598740] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.627792] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.656588] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.688298] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.717787] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.747899] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.777719] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.812627] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.850927] sun55i-msgbox 3003000.mailbox: error -ENXIO: IRQ arm not found
+[  390.879774] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.923715] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  390.993347] sun55i-msgbox 3003000.mailbox: error -ENXIO: IRQ arm not found
+[  391.025090] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  391.060559] sun55i-msgbox 3003000.mailbox: error -ENXIO: IRQ dsp not found
+[  391.094158] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  391.125568] sun55i-msgbox 3003000.mailbox: error -ENXIO: IRQ rv not found
+[  391.155339] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  391.187592] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  391.221243] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  391.314472] sun55i-msgbox 3003000.mailbox: probe with driver sun55i-msgbox failed with error -12
+[  391.613424] sunxi-rproc 7130000.remoteproc: assigned reserved memory node vdev@48000000
+[  391.623503] remoteproc remoteproc1: 7130000.remoteproc is available
+[  391.631404] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  391.637743] remoteproc remoteproc1: Booting fw image riscv-firmware.elf, size 54136
+[  391.648744] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  392.647162] remoteproc remoteproc1: stopped remote processor 7130000.remoteproc
+[  392.667944] remoteproc remoteproc1: powering up 7130000.remoteproc
+[  392.674909] remoteproc remoteproc1: Booting fw image testPingRpmsg.elf, size 118392
+[  392.689502] rproc-virtio rproc-virtio.12.auto: assigned reserved memory node vdev@48000000
+[  392.703793] virtio_rpmsg_bus virtio0: rpmsg host is online
+[  392.709591] rproc-virtio rproc-virtio.12.auto: registered virtio0 (type 7)
+[  392.716576] remoteproc remoteproc1: remote processor 7130000.remoteproc is now up
+[  392.724398] virtio_rpmsg_bus virtio0: creating channel rpmsg-ping-channel addr 0x400

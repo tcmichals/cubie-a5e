@@ -151,7 +151,8 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 ## 3. Priority 2 — Board & Kernel Bring-Up (A7A / A7Z v2)
 
 - [ ] **Quadcopter board is the A7Z v2 (owner, 2026-12-20; A5E dropped because of heat)**. Before relying on it:
-  - Heat at full clock without a fan, idle and flight-like load: not measured (bare board at a 780 MHz cap: 49.5-57.8 °C; full clock with a fan: 36.3-43.6 °C).
+  - First pass (owner, 2026-12-20): camera video encoded to the SD card, the flight software on an A76, firmware on the E902 for I/O, big heat sink and **no fan**.
+  - Heat test with that heat sink and no fan: worst case (8 cores busy) started 2026-12-20; then repeat with the real mix: camera + H.265 encoder + SD writes, one A76 busy, E902 running. Pass: below the 70 °C trip after 30 minutes.
   - The E902 (RV32EMC, no FPU, 200 MHz) does I/O only, so no floating point is needed (owner, 2026-12-20). List the I/O it must own (SPI, I2C, UART, PWM pins) and check each against the A7Z v2.00 schematic: the PMIC is on PL0/PL1 (`r_i2c0`), which Linux owns.
     - SPI (read from the v2.00 schematic and the A733 manual, 2026-12-20; not tested): S_SPI0 (`0x07092000`, E902 interrupt 38, max 100 MHz, single/dual/quad) is on the 40-pin header: CLK PL5 pin 22, MOSI PL6 pin 13, MISO PL7 pin 15. Its CS0 (PL4) is not connected: use PB4 (pin 36) as a GPIO, **not PM3**. Port M has one data register without set/clear and Linux writes it for the heartbeat LED (PM2), so the two cores would undo each other's writes. Pin plan, missing firmware and bench test: A7Z guide, section "E902 I/O plan". SPI1 (header pins 19/21/23/24) and SPI2 (pins 7/11/29/31) are in the main domain, inside the E902's address window. Dual is set per transfer (`SPI_BCC` bit 28) and is half duplex.
 - [ ] **A7Z v2 Warm `reboot` Verification & Radxa Forum Post**: Flash clean-room `bld.a7a/images/sdcard.img`, verify plain `reboot` + `testing/test_a7z_validation.py` 8/8 PASS on silicon, and post mainline A7Z v2 results to `forum.radxa.com`.
@@ -162,6 +163,12 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
   - Enable PCIe Gen 3 (1-lane FPC `0x06000000`, Cadence combo PHY1 `0x06c02000`) on A7Z v2 and benchmark NVMe + LPDDR4X vs. LPDDR5 under heatsink.
   - Add optional `boot.cmd` 4 GB DRAM-aliasing check (Radxa `vehoelite` Issue #2).
   - Verify `e902` DDR vs. SRAM coherency behavior (NSI/CPUS bridge) if DDR code/buffers are needed beyond 128 KB SRAM A2.
+
+- [ ] **After v4, small fixes for core code found by the v4 tests** (offer separately, ask the owner first):
+  - `rproc_add()`: `put_device()` when `device_add()` fails drops the caller's reference (use after free; every driver).
+  - `rpmsg_eptdev_poll()`: checks `eptdev->ept` before taking `ept_lock`, so unbind during poll hits the `WARN_ON(!ept)` in `rpmsg_poll()`.
+  - `virtio_rpmsg_bus.c` `get_a_tx_buf()`: takes a mutex inside a wait condition (`__might_sleep` warning).
+- [ ] **v4 series: all tests done 2026-12-20** (`logs/a5e-v4-final-20261220/`). Left: owner review, Signed-off-by, go-ahead to send.
 
 ## 4. Priority 3 — Upstream Camera/Wi-Fi & Articles
 - [ ] **Send A733 thermal sensor support upstream** (owner, 2026-12-20), after remoteproc v4 and on top of Mikhail Kalashnikov's A523 THS series (v7, 2026-12-04, not merged): `42a3961e03ce` (binding, SID) and `41043596d66e` (driver) on `a7a_remoteproc_camera_usb`. Same `sun8i_thermal.c` and register layout, own conversion and calibration. Nobody else has posted A733 THS (Patchwork search 2026-12-20).

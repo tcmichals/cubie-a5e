@@ -1,0 +1,212 @@
+{
+  "timestamp": "2026-12-20 09:40:18",
+  "target": "root@192.168.1.11",
+  "board": "Radxa Cubie A7Z (Allwinner A733)",
+  "temperatures": [
+    {
+      "step": "start",
+      "zones_c": {
+        "cpu-big": 52.6,
+        "ddr": 52.6,
+        "npu": 52.9,
+        "cpu-little": 53.3,
+        "gpu": 51.5
+      }
+    },
+    {
+      "step": "after rpmsg",
+      "zones_c": {
+        "cpu-big": 51.3,
+        "ddr": 51.3,
+        "npu": 52.0,
+        "cpu-little": 52.5,
+        "gpu": 51.0
+      }
+    },
+    {
+      "step": "A7Z E902",
+      "zones_c": {
+        "cpu-big": 51.5,
+        "ddr": 51.1,
+        "npu": 51.0,
+        "cpu-little": 51.5,
+        "gpu": 50.3
+      }
+    }
+  ],
+  "coprocessor": "XuanTie E902 RISC-V (RV32EMC)",
+  "kunit_tests": {
+    "status": "FAIL",
+    "total_expected": 58,
+    "total_executed": 0,
+    "total_passed": 0,
+    "total_failed": 0,
+    "total_skipped": 0,
+    "kernel_splats": [],
+    "suites": {
+      "sunxi_rproc": {
+        "title": "sunxi_rproc (Remoteproc Driver)",
+        "expected_count": 23,
+        "total": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "status": "MISSING",
+        "source": "dmesg",
+        "subtests": [],
+        "failed_tests": []
+      },
+      "sun55i_msgbox": {
+        "title": "sun55i_msgbox (Mailbox Driver)",
+        "expected_count": 35,
+        "total": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "status": "MISSING",
+        "source": "dmesg",
+        "subtests": [],
+        "failed_tests": []
+      }
+    }
+  },
+  "sweep_summary": [
+    [
+      "A7Z",
+      "KUnit: sunxi_rproc (Remoteproc Driver) (0/0 tests)",
+      "MISSING"
+    ],
+    [
+      "A7Z",
+      "KUnit: sun55i_msgbox (Mailbox Driver) (0/0 tests)",
+      "MISSING"
+    ],
+    [
+      "A7Z",
+      "run_tests.py (A7Z Suite)",
+      "PASS"
+    ],
+    [
+      "A7Z",
+      "C++ ping_rpmsg (1000 pkts)",
+      "PASS"
+    ],
+    [
+      "A7Z",
+      "C++ stress_rpmsg (100k, 16 in flight)",
+      "PASS"
+    ],
+    [
+      "A7Z",
+      "Python ping_rpmsg.py (1000 pkts)",
+      "PASS"
+    ],
+    [
+      "A7Z",
+      "Python monitor_trace.py",
+      "PASS"
+    ],
+    [
+      "A7Z",
+      "exampleRiscv lifecycle (start/running/stop)",
+      "PASS"
+    ],
+    [
+      "A7Z",
+      "Kernel Health (dmesg clean)",
+      "PASS"
+    ]
+  ],
+  "profiles": [
+    {
+      "timestamp": "1970-01-01 00:24:37",
+      "profile": "Radxa Cubie A7A/A7Z E902 RemoteProc (SRAM A2)",
+      "node_desc": "System SRAM A2 (0x00040000, 208 KB)",
+      "results": [
+        {
+          "name": "testBasic.elf",
+          "status": "PASS",
+          "metrics": {
+            "heartbeat_count": 1,
+            "misa": "0x40101014",
+            "lifecycle": "Clean start/stop"
+          },
+          "details": "Heartbeats=1, MISA=0x40101014"
+        },
+        {
+          "name": "testStringBinaryTrace0.elf",
+          "status": "PASS",
+          "metrics": {
+            "ascii_stream": "Verified",
+            "hexdump": "Verified",
+            "monitor_trace": "PASS"
+          },
+          "details": "ASCII floats + hex dump decoded cleanly"
+        },
+        {
+          "name": "testCrash.elf (Autopsy)",
+          "status": "PASS",
+          "metrics": {
+            "mcause": "0x30000002",
+            "registers_captured": 31,
+            "host_stability": "loadavg 1.28 3.24 3.55 2/183 2386"
+          },
+          "details": "mcause=0x30000002, 31 GPRs dumped, host stable"
+        },
+        {
+          "name": "ping_rpmsg (C++ VirtIO)",
+          "status": "PASS",
+          "metrics": {
+            "packets_sent": 1000,
+            "packets_recv": 1000,
+            "success_rate_pct": 100.0,
+            "data_integrity": "PASS (0 corrupted / mismatched packets)",
+            "avg_lat_us": 103.202,
+            "min_lat_us": 66.5,
+            "max_lat_us": 1686.792,
+            "jitter_us": 137.622,
+            "throughput_msgs_s": 9652.5,
+            "bandwidth": "9.13 MB/s (bi-directional)"
+          },
+          "details": "Avg=103.202us, Rate=9652.5msgs/s, BW=9.13 MB/s (bi-directional)"
+        },
+        {
+          "name": "stress_rpmsg (C++ VirtIO, 16 in flight)",
+          "status": "PASS",
+          "metrics": {
+            "packets_sent": 100000,
+            "packets_recv": 100000,
+            "success_rate_pct": 100.0,
+            "data_integrity": "PASS (0 malformed / duplicate / late)",
+            "avg_lat_us": 712.514,
+            "min_lat_us": 161.417,
+            "max_lat_us": 2394.666,
+            "jitter_us": null,
+            "throughput_msgs_s": 22104.3,
+            "bandwidth": "20.91 MB/s (bi-directional)"
+          },
+          "details": "Avg=712.514us, Rate=22104.3msgs/s, BW=20.91 MB/s (bi-directional)"
+        },
+        {
+          "name": "ping_rpmsg.py (Python VirtIO)",
+          "status": "PASS",
+          "metrics": {
+            "packets_sent": 1000,
+            "packets_recv": 1000,
+            "success_rate_pct": 100.0,
+            "data_integrity": "PASS (0 corrupted / mismatched packets)",
+            "avg_lat_us": 80.45,
+            "min_lat_us": 31.25,
+            "max_lat_us": 1363.67,
+            "jitter_us": 146.7,
+            "throughput_msgs_s": 11584.5,
+            "bandwidth": "1.41 MB/s (1448.1 KB/s) (bidirectional)"
+          },
+          "details": "Avg=80.45us, Rate=11584.5msgs/s, BW=1.41 MB/s (1448.1 KB/s) (bidirectional)"
+        }
+      ]
+    }
+  ],
+  "kernel_flavor": "rt",
+  "overall_status": "FAIL"
+}
