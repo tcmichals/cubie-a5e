@@ -58,9 +58,9 @@ Notes for review:
     -EBUSY until the core is stopped.
     The message box has no PM callbacks, as sun6i-msgbox: the receive
     interrupt enable and the write threshold are set when a channel is
-    started, so a sleep state that powers off the block would need a
-    resume handler. Not needed so far, as sleep is refused while the
-    E906 runs.
+    started (at remoteproc probe), so a sleep state that powers off the
+    block would need a resume handler. Suspend to idle keeps it powered;
+    suspend to RAM with the E906 stopped was not tested.
   - Merging: patches 1, 2 and 6 are for the mailbox tree, 3, 4 and 7
     for remoteproc, and 5 for sunxi. Patch 5 needs the bindings in
     patches 1 and 3.
