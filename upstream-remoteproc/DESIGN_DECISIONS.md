@@ -515,3 +515,22 @@ remoteproc start/stop, RPMsg ping. This is also the central claim of the E902 ar
   `.nb` files needs only the `vipcore` kernel driver (open, MIT/GPL, in `radxa/allwinner-bsp`,
   `drivers/npu/aw_nna_vip/vip2/`, version 1.13.0 / VIPLite 2.0.3) ported to 7.1, plus the closed
   VIPLite library, which the image would not ship. OpenVX and `galcore` are not needed for `.nb` files.
+
+## Flight platform: Cubie A5E dropped; Cubie A7Z v2 + Tang FPGA is the sole flight target (owner, 2026-12-21)
+
+- The **Radxa Cubie A5E (T527)** is dropped from the quadcopter and active sensor/flight bring-up: it
+  lacks a practical fanless heatsink solution (`87 °C` under 4-core load, and the fitted 25×25×10 mm
+  heatsink is inadequate even with a fan). Work on the A5E is limited to finishing the upstream
+  `sun55i` remoteproc and message box kernel series (`v4` sent 2026-12-21; `v5` on hold awaiting
+  maintainer review). A5E heatsink experiments, A5E sensor wiring, A5E CPUFreq, and A5E camera/ISP
+  backports are dropped unless explicitly reopened by the owner.
+- The **Radxa Cubie A7Z v2 (Allwinner A733) + Sipeed Tang FPGA (Tang Primer 25K)** is the sole flight
+  platform:
+  - Move the GPS puck (9600-baud UART), ICM-42688-P IMU (`WHO_AM_I = 0x47`), HMC5883L compass
+    (`0x1e`), and Tang FPGA link directly onto the Cubie A7Z v2 40-pin header (`docs/platforms/CUBIE_A7Z_PLATFORM_GUIDE.md`,
+    "E902 I/O plan": `S_SPI0` full-duplex IMU with `PB4` CS, `SPI2` dual-SPI to Tang FPGA, `S_TWI2`
+    `PM4`/`PM5` compass/I2C sensors, and header UART for GPS).
+  - Flight control runs on an isolated Cortex-A76 core; the E902 (RV32EMC, 200 MHz) handles
+    deterministic sensor/FPGA I/O; the Tang FPGA drives hard real-time motor DShot/PWM and RC timing;
+    camera + ISP 602 + zero-copy Cedrus H.264/H.265 + 3.0 TOPS NPU run on the remaining cores with a
+    passive heatsink and no fan.
