@@ -1,0 +1,40 @@
+From: Tim Michals <tcmichals@gmail.com>
+To: Krzysztof Kozlowski <krzk@kernel.org>
+Cc: Jassi Brar <jassisinghbrar@gmail.com>, Bjorn Andersson <andersson@kernel.org>, Mathieu Poirier <mathieu.poirier@linaro.org>, Rob Herring <robh@kernel.org>, Krzysztof Kozlowski <krzk+dt@kernel.org>, Conor Dooley <conor+dt@kernel.org>, Chen-Yu Tsai <wens@kernel.org>, Jernej Skrabec <jernej.skrabec@gmail.com>, Samuel Holland <samuel@sholland.org>, linux-sunxi@lists.linux.dev, linux-remoteproc@vger.kernel.org, devicetree@vger.kernel.org, linux-arm-kernel@lists.infradead.org, linux-kernel@vger.kernel.org
+Subject: Re: [PATCH v3 3/7] dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor
+In-Reply-To: <20261102-warping-victorious-shrew-7cee1e@quoll>
+References: <20261101185735.762559-1-tcmichals@gmail.com> <20261101185735.762559-4-tcmichals@gmail.com> <20261102-warping-victorious-shrew-7cee1e@quoll>
+Content-Type: text/plain; charset=UTF-8
+
+On Mon, Nov 02, 2026 at 11:19:54AM +0100, Krzysztof Kozlowski wrote:
+> and here, same comments as for v2.
+
+Yes, v3 did not explain why memory-region can have fewer than three
+entries. v4 does.
+
+Which regions are needed depends on how the firmware loaded into the
+E906 is built, not on the SoC:
+
+- vram: the virtio vring and buffer pool, a shared-dma-pool. Needed
+  only by firmware that uses virtio (rpmsg). The pool can be in DRAM
+  or in one of the E906 SRAMs.
+- dram: firmware code and data in DRAM. Needed only by firmware linked
+  to run from DRAM; firmware linked to the two SRAMs has no DRAM
+  sections.
+- trace: the trace buffer. Needed only by firmware that has one.
+
+So firmware that runs only from the SRAMs and does not use virtio
+needs no memory-region at all. When the property is present, vram is
+always first, then dram and trace, in that order. v4 says this in the
+binding description, the same way xlnx,zynqmp-r5fss describes its
+optional virtio regions. fsl,imx-rproc also has minItems: 1 on
+memory-region-names since commit ebb21cc5d1c0 ("dt-bindings:
+remoteproc: imx_rproc: Document memory-region-names to avoid implicit
+ABI").
+
+The crash interrupt is dropped: the A523 has no line for it.
+
+v4: https://lore.kernel.org/r/20261221165702.2096171-1-tcmichals@gmail.com
+
+Thanks,
+Tim
