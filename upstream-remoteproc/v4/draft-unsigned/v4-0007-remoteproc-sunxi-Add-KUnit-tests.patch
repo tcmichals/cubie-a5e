@@ -1,9 +1,9 @@
-From b25b74b7e62372a0004edeb828338fccf3be991a Mon Sep 17 00:00:00 2001
+From 8f7ac1543945af473f56d974069c8020bd5a4637 Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:21 -0500
 Subject: [PATCH v4 7/7] remoteproc: sunxi: Add KUnit tests
 
-Add 23 KUnit tests for the sunxi remoteproc driver: translation of both
+Add 25 KUnit tests for the sunxi remoteproc driver: translation of both
 SRAM windows by core and host address, their edges (the windows are
 adjacent, and an access may not straddle them), rejection of zero
 length, overflowing da + len and addresses near SRAM that are not E906
@@ -11,14 +11,14 @@ SRAM, DRAM and trace left to the core's carveout lookup, boot address
 programming and the rejection of addresses above 32 bits, the remap bit
 (leaving the DSP's bit alone) and SRAM clearing, the reset and clock
 order of .prepare(), .start(), .stop() and .unprepare(), every
-.prepare() failure unwound (one parameterised test per step, and a
-power domain that does not power up), a core reset that fails in
-.start(), the firmware machine check, .parse_fw() with no, a rejected
-and a valid resource table and the memory it registers across two
-boots, a kick queued behind another keeping its payload, the mailbox
-receive callback deferring to the workqueue, the work servicing every
-vring only while the core is running, and system sleep refused unless
-the core is stopped.
+.prepare() failure unwound (one parameterised test per step, and a power
+domain that does not power up), a core reset that fails in .start() or
+.stop(), the firmware machine check, .parse_fw() with no, a rejected and
+a valid resource table and the memory it registers across two boots, a
+kick queued behind another keeping its payload, the mailbox receive
+callback deferring to the workqueue, the work servicing every vring only
+while the core is running, system sleep refused unless the core is
+stopped, and no boot between suspend and resume.
 
 Register and SRAM access is redirected with KUnit static stubs to fake
 buffers; fake clocks and a fake reset controller on a software node
@@ -30,10 +30,16 @@ Changes in v4:
 - The crash interrupt tests are dropped with the interrupt
 - The vring work test also checks that nothing is notified unless the
   core is running
-- New test that system sleep is refused unless the core is stopped; the
-  kick test covers every vring number
-- The reset and clock order is checked for .stop(), .unprepare() and every
-  failed .prepare() too
+- New tests: system sleep refused unless the core is stopped, no boot
+  between suspend and resume, and a core reset error returned by
+  .stop(); the kick test covers every vring number
+- The test of a notification for an unknown vring is dropped: it could
+  not fail
+- The reset and clock order is checked for .stop(), .unprepare() and
+  every failed .prepare() too
+- Moved to drivers/remoteproc/tests/, listed in the MAINTAINERS entry;
+  the Kconfig symbol is renamed SUNXI_RPROC_KUNIT_TEST after the suite,
+  and its help says what the tests cover
 
 Changes in v3:
 - Moved after the drivers

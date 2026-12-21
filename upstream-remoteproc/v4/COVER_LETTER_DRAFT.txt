@@ -37,6 +37,9 @@ Changes in v4 (details in each patch):
   - Remoteproc: depends on PM, as the power domains need it (Sashiko;
     the kernel test robot reported a KUnit build error without it on
     v3). KUnit: __force on the __iomem casts (Sashiko).
+  - KUnit: the tests move to drivers/mailbox/tests/ and
+    drivers/remoteproc/tests/, and the remoteproc test symbol is renamed
+    SUNXI_RPROC_KUNIT_TEST.
   - Rebased on next-20261218.
 
 Notes for review:

@@ -1,4 +1,4 @@
-From 8d116cb16a538f2031c7d16a285a4f424ab40dab Mon Sep 17 00:00:00 2001
+From 44f55f83508c882aea0766e3997813106624a6ad Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:20 -0500
 Subject: [PATCH v4 1/7] dt-bindings: mailbox: Add Allwinner A523 message box
@@ -21,12 +21,15 @@ described.
 Changes in v4:
 - Drop allwinner,tx-done-irq: it only chose how the driver detects TX
   done, on hardware every A523 has (Krzysztof, Sashiko)
+- The description covers only the hardware: the text on how the host
+  side uses the banks and the channels it exposes is removed
 
 Changes in v3:
 - One compatible, allwinner,sun55i-a523-msgbox: the A523, A527 and T527
   are the same die; the A733 entry is dropped
 - reg, clocks and resets list all four banks in a fixed order, with
-  clock-names and reset-names: every bank has its own bus clock and reset
+  clock-names and reset-names: every bank has its own bus clock and
+  reset
 - interrupts and interrupt-names are a fixed list (arm, dsp, cpus, rv),
   all four required: every A523 has the four lines, and
   allwinner,tx-done-irq only selects how TX done is detected. This

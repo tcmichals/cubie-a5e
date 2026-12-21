@@ -449,6 +449,18 @@ findings. Ledger: [v3/COMMENTS.md](v3/COMMENTS.md).
   `SUBMISSION_TRACKER.md`, `README.md`, and `TODO.md`: zero `TBD`s, zero pointers to `v<N-1>` drafts,
   and all resolved technical items reconciled.
 
+### Lesson 6.7: Every Change Since the Last Version Has a Changelog Line (2026-12-21)
+* **What Went Wrong**: The v4 "Changes in v4" notes were written by hand as each fix went in. The
+  review of v3 against v4 before signing found seven changes with no note: two late fixes (`.stop()`
+  returning the reset error, no boot between suspend and resume), the move of both KUnit files to
+  `tests/` with a Kconfig rename, removed tests, a binding `dependencies:` entry and a rewritten
+  binding description. Patch 7 also said "Add 23 KUnit tests" when the file had 25.
+* **Rule**: Before signing, compare the sent version (its branch, matched by `git patch-id` against
+  the files in `v<N-1>/`) with the new one, file by file (`git diff <v_old>:<file> HEAD:<file>`,
+  following renames), and give every hunk a line in that patch's notes or the cover letter. Count
+  every number in the messages from the code (`grep -c KUNIT_CASE`, channel and vring counts). Check
+  that messages stay within 72 columns. Changing only messages must leave every commit's tree identical.
+
 ---
 
 ## Summary Checklist Before Next Patch Submission
@@ -479,4 +491,6 @@ findings. Ledger: [v3/COMMENTS.md](v3/COMMENTS.md).
 - [ ] Drivers and KUnit tests built for arm64 both `=y` and `=m` with a full `Image modules` build, so modpost runs (2026-10-27: a test used the unexported `irq_to_desc()` and only failed as a module), with GCC and clang at `W=1`.
 - [ ] Nothing in the series contradicts [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md) without the owner's sign-off.
 - [ ] Release metadata synced (Lesson 6.6): `v<N>/README.md`, `COVER_LETTER_DRAFT.txt`, `REPLIES_DRAFT.md`, `PRESEND_CHECKLIST.md`, `SUBMISSION_TRACKER.md`, `README.md`, and `TODO.md` have zero `TBD`s, zero `v<N-1>` draft pointers, and match the actual build/test state (prior `v<N-1>/` archives untouched).
+- [ ] Changelog audit (Lesson 6.7): every hunk since the sent version has a note; every count in the messages matches the code; messages within 72 columns.
+- [ ] `clang-format` (kernel `.clang-format`, system `clang-format` 21.1.8) run as a check on the new C files; real style faults fixed, not applied blindly (`Documentation/dev-tools/clang-format.rst`).
 - [ ] `git send-email` dispatched as an independent top-level thread (NO `--in-reply-to` linking to previous versions).

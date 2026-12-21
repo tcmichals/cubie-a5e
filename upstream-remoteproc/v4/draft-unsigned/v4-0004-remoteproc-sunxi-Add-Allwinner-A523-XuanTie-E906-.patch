@@ -1,4 +1,4 @@
-From bdae95f976d74e8bd2c5f2efdbb871b09fc0c099 Mon Sep 17 00:00:00 2001
+From aa37075629d21601529c10bf1e435db8df5e9661 Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:20 -0500
 Subject: [PATCH v4 4/7] remoteproc: sunxi: Add Allwinner A523 XuanTie E906
@@ -17,7 +17,8 @@ the ELF entry point to the boot address register and releases the core
 reset.
 
 System sleep would cut power to the core and its SRAM, so the driver
-refuses it with -EBUSY unless the core is stopped.
+refuses it with -EBUSY unless the core is stopped, and refuses to boot
+the core between suspend and resume.
 
 The driver translates the two SRAM windows, by core and by host address;
 DRAM firmware, the trace buffer and the vrings are resolved by the core
@@ -42,7 +43,11 @@ Changes in v4:
 - Use devm_of_reserved_mem_device_init(); the address range checks
   cannot wrap
 - Drop <linux/mod_devicetable.h> (Uwe)
-- Refuse system sleep unless the core is stopped
+- Refuse system sleep unless the core is stopped. The state is checked
+  under rproc->lock, and .prepare() refuses a boot until resume, so an
+  auto boot whose firmware arrives late cannot start the core during
+  sleep (Sashiko)
+- .stop() returns the error from asserting the core reset (Sashiko)
 - depends on PM: without it the power domains are not attached
 - Kick the vrings of up to four virtio devices, not only the first
 

@@ -1,6 +1,6 @@
-From b25b74b7e62372a0004edeb828338fccf3be991a Mon Sep 17 00:00:00 2001
+From 8f7ac1543945af473f56d974069c8020bd5a4637 Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
-Date: Mon, 21 Dec 2026 09:30:04 -0600
+Date: Mon, 21 Dec 2026 10:11:14 -0600
 Subject: [PATCH v4 0/7] Add Allwinner A523 message box and XuanTie E906
  remoteproc support
 
@@ -41,6 +41,9 @@ Changes in v4 (details in each patch):
   - Remoteproc: depends on PM, as the power domains need it (Sashiko;
     the kernel test robot reported a KUnit build error without it on
     v3). KUnit: __force on the __iomem casts (Sashiko).
+  - KUnit: the tests move to drivers/mailbox/tests/ and
+    drivers/remoteproc/tests/, and the remoteproc test symbol is renamed
+    SUNXI_RPROC_KUNIT_TEST.
   - Rebased on next-20261218.
 
 Notes for review:

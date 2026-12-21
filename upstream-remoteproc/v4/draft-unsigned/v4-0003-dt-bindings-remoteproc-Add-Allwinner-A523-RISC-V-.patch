@@ -1,4 +1,4 @@
-From 28e7b4eb62bce2e126564ec996feb0372c46f880 Mon Sep 17 00:00:00 2001
+From 4b927618b3a035b6f9e84279ec1fd0c0deb97223 Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:20 -0500
 Subject: [PATCH v4 3/7] dt-bindings: remoteproc: Add Allwinner A523 RISC-V
@@ -20,11 +20,13 @@ trace buffer).
 Changes in v4:
 - Drop the crash interrupt: the A523 has no line for it. Reported on v2
   too; v3 did not remove it (Krzysztof)
-- memory-region: the description says why only the pool is required:
-  the regions depend on the firmware, not on the SoC. Firmware linked
-  to run only from the two SRAMs has no DRAM sections, and firmware
-  without a trace buffer needs no trace region. v2 and v3 did not say
-  it (Krzysztof). It also says which layouts are not supported
+- memory-region: the description says why the regions depend on the
+  firmware, not on the SoC, and so why the property is optional and
+  only the virtio pool is required when it is present. Firmware that
+  runs only from the two SRAMs and does not use virtio needs none, and
+  firmware without a trace buffer needs no trace region. v2 and v3 did
+  not say it (Krzysztof). It also says which layouts are not supported
+- memory-region-names requires memory-region
 - mboxes: the description says when it is needed
 
 Changes in v3:

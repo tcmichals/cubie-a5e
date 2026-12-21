@@ -1,4 +1,4 @@
-From 7cb21e5df10417e6551f0457c13da38a76685927 Mon Sep 17 00:00:00 2001
+From 91004a032eb06a7d31657e102217be952096659e Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:21 -0500
 Subject: [PATCH v4 6/7] mailbox: sun55i: Add KUnit tests
@@ -35,7 +35,14 @@ Changes in v4:
   shutdown() has started, which fails with that fix reverted
 - The abandoned held message test fails if the message is not dropped;
   the write interrupt ack and the threshold write are checked
+- The test of a write interrupt re-armed after shutdown() is dropped:
+  send_data() can no longer arm it once shutdown() has started. A test
+  that two others cover is dropped too
+- peek_data() is checked up to the FIFO depth; the TX-done handler is
+  called directly instead of through irq_desc internals
 - depends on SPARSE_IRQ for irq_alloc_desc()
+- Moved to drivers/mailbox/tests/, listed in the MAINTAINERS entry; the
+  Kconfig help says what the tests cover
 
 Changes in v3:
 - Moved after the drivers

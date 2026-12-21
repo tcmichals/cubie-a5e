@@ -1,4 +1,4 @@
-From dcb6bfb136a88ee00ad7df24ebe6f2515a75b52a Mon Sep 17 00:00:00 2001
+From 4fc54eb7ccde7c03479d1f25b26a2941b21bf133 Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:20 -0500
 Subject: [PATCH v4 2/7] mailbox: sun55i: Add Allwinner A523 message box driver
@@ -65,8 +65,8 @@ Changes in v3:
 - Handler drains under the controller lock, bounded by the FIFO depth
   (Sashiko), and delivers outside it; shutdown() synchronizes with it
 - Startup and shutdown share one bounded flush
-- The host's write IRQs are disarmed at probe, and again in shutdown() once
-  a running TX-done handler has finished
+- The host's write IRQs are disarmed at probe, and again in shutdown()
+  once a running TX-done handler has finished
 - Register access goes through sun55i_msgbox_readl()/_writel() so the
   KUnit tests can model the hardware
 - Timer mode: send_data() and last_tx_done() check and write the FIFO
