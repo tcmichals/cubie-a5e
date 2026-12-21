@@ -7,7 +7,7 @@ Same layout as [../v4/](../v4/).
 |:--|:--|
 | Previous version | v4, sent 2026-12-21: https://lore.kernel.org/linux-sunxi/20261221165702.2096171-1-tcmichals@gmail.com/ |
 | v4 reviews | [../v4/COMMENTS.md](../v4/COMMENTS.md) (6 Sashiko emails ingested 2026-12-21, raw in [../v4/emails/](../v4/emails/); awaiting human maintainer reviews) |
-| Status | **In prep**: 13 Sashiko findings ingested (0 High, 10 Medium, 3 Low); 8 code/KUnit fixes planned, 3 owner yes/no questions open (`Q1`–`Q3` in [V4_TO_V5_RECONCILIATION_CHECKLIST.md](V4_TO_V5_RECONCILIATION_CHECKLIST.md)), awaiting human maintainer reviews on v4 before exporting |
+| Status | **On hold (holding pattern)**: 13 Sashiko findings ingested (0 High, 10 Medium, 3 Low) and triaged in [V4_TO_V5_RECONCILIATION_CHECKLIST.md](V4_TO_V5_RECONCILIATION_CHECKLIST.md); no v5 code changes until human maintainers review v4 |
 | Work branch | `linux-v4-71`: v5 fixes land on `cubie-linux-7.1` first (board test), then are folded onto `next-sun55i-rproc-msgbox` on the current `linux-next` tag |
 | Patches | 7, same order as v4 unless Q1 adds a syscon/SRAM change: 1 mailbox binding, 2 mailbox driver, 3 rproc binding, 4 rproc driver, 5 DTS, 6 mailbox KUnit, 7 rproc KUnit |
 

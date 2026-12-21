@@ -6,16 +6,16 @@ This workspace consolidates all upstream Linux kernel submissions, Devicetree bi
 
 ## Quick Navigation
 
-* 📊 **[Upstream Submission Tracker (SUBMISSION_TRACKER.md)](SUBMISSION_TRACKER.md)**  
-  Version status (v1, v2, v3), Lore mailing list thread URLs, and dispatch instructions.
+* 📊 **[Upstream Submission Tracker (SUBMISSION_TRACKER.md)](SUBMISSION_TRACKER.md)**<br>
+  Version status (v1–v5), Lore mailing list thread URLs, and dispatch instructions.
 * 🤖 **[Gemini Pro Audit Bundle (GEMINI_PRO_AUDIT_BUNDLE.md)](GEMINI_PRO_AUDIT_BUNDLE.md)**  
   **Generated** single-file review bundle for the Gemini Pro web UI — do not edit by hand. See [Gemini Pro Review (Single-File Bundle)](#gemini-pro-review-single-file-bundle) below.
 * 🧠 **[Upstream Lessons Learned & Rules Ledger (UPSTREAM_LESSONS_LEARNED.md)](UPSTREAM_LESSONS_LEARNED.md)**  
   Detailed analysis of reviewer feedback (Krzysztof Kozlowski, Rob Herring, Jassi Brar, Bjorn Andersson), anti-patterns identified, and the mandatory Linux kernel rules learned.
 * 📌 **[Design Decisions (DESIGN_DECISIONS.md)](DESIGN_DECISIONS.md)**  
   The owner's decisions for the drivers and bindings (DRAM, memory-region layout, remap register, KUnit, ...) and why. Reviews that disagree are raised with the owner, not applied.
-* 📬 **[Archived Review Feedback](v2/COMMENTS.md)**  
-  Verbatim mailing list reviews in [v1/COMMENTS.md](v1/COMMENTS.md) and [v2/COMMENTS.md](v2/COMMENTS.md).
+* 📬 **[Archived Review Feedback](v4/COMMENTS.md)**<br>
+  Verbatim mailing list reviews in [v1/COMMENTS.md](v1/COMMENTS.md), [v2/COMMENTS.md](v2/COMMENTS.md), [v3/COMMENTS.md](v3/COMMENTS.md), and [v4/COMMENTS.md](v4/COMMENTS.md).
 * 📥 **[Lore Email Ingest Pipeline Guide (EMAIL_INGEST_GUIDE.md)](EMAIL_INGEST_GUIDE.md)**  
   Documentation and runbook for fetching review emails from lore.kernel.org public-inbox and generating COMMENTS.md.
 * 🛠️ **[Kernel Review Skill (/kreview)](../.agents/skills/kreview/SKILL.md)**  
@@ -68,10 +68,22 @@ upstream-remoteproc/
 │   ├── emails/                 # 8 raw review .eml files from Lore
 │   ├── COMMENTS.md             # Verbatim parsed feedback from Krzysztof & Sashiko
 │   └── AUDIT.md                # v2 audit report (flagged M2, K2)
-└── v3/                         # v3 patch series workspace
-    ├── v3-*.patch              # exported series (re-exported after the fixes are folded in)
-    ├── COVER_LETTER_DRAFT.txt  # cover letter draft until export
-    └── review/                 # pre-send reviews of the v3 draft (CLAUDE_REVIEW, GEMINI_REVIEW) and the scoring answer key
+├── v3/                         # v3 patch series archive (sent 2026-11-01; frozen)
+│   ├── v3-*.patch              # archived v3 series
+│   ├── emails/                 # raw v3 review .eml files from Lore
+│   ├── COMMENTS.md             # verbatim v3 feedback & v4 resolution ledger
+│   └── review/                 # pre-send reviews of the v3 draft and scoring answer key
+├── v4/                         # v4 patch series archive (sent 2026-12-21)
+│   ├── v4-*.patch              # archived v4 series (next-20261218)
+│   ├── emails/                 # 6 raw Sashiko review .eml files from Lore (so far)
+│   ├── COMMENTS.md             # verbatim v4 review emails & v5 resolution ledger
+│   ├── replies/                # v3 follow-up reply sent with v4
+│   └── review/                 # v4 concurrency, coverage, and kreview/sashiko reports
+└── v5/                         # v5 patch series workspace (on hold awaiting v4 maintainer review)
+    ├── README.md               # v5 workspace status
+    ├── V4_TO_V5_RECONCILIATION_CHECKLIST.md # 1-to-1 v4 → v5 reconciliation & Q1–Q3
+    ├── PRESEND_CHECKLIST.md    # build, test, review, and §4 Send gates
+    └── COVER_LETTER_DRAFT.txt  # v5 cover letter draft
 ```
 
 ---
