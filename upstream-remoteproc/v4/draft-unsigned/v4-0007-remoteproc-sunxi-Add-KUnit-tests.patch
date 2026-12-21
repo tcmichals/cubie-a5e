@@ -1,4 +1,4 @@
-From baa3c05b9ddd676e71cd3b0bed33d6ee5509befd Mon Sep 17 00:00:00 2001
+From b25b74b7e62372a0004edeb828338fccf3be991a Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:21 -0500
 Subject: [PATCH v4 7/7] remoteproc: sunxi: Add KUnit tests
@@ -56,8 +56,8 @@ Changes in v3:
  MAINTAINERS                                  |    1 +
  drivers/remoteproc/Kconfig                   |   18 +
  drivers/remoteproc/Makefile                  |    1 +
- drivers/remoteproc/tests/sunxi_rproc_kunit.c | 1243 ++++++++++++++++++
- 4 files changed, 1263 insertions(+)
+ drivers/remoteproc/tests/sunxi_rproc_kunit.c | 1264 ++++++++++++++++++
+ 4 files changed, 1284 insertions(+)
  create mode 100644 drivers/remoteproc/tests/sunxi_rproc_kunit.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
@@ -115,10 +115,10 @@ index bf8c96f69a05..712bc1deb6b9 100644
  obj-$(CONFIG_TI_K3_R5_REMOTEPROC)	+= ti_k3_r5_remoteproc.o ti_k3_common.o
 diff --git a/drivers/remoteproc/tests/sunxi_rproc_kunit.c b/drivers/remoteproc/tests/sunxi_rproc_kunit.c
 new file mode 100644
-index 000000000000..3970f163e7a9
+index 000000000000..b596b06b5401
 --- /dev/null
 +++ b/drivers/remoteproc/tests/sunxi_rproc_kunit.c
-@@ -0,0 +1,1243 @@
+@@ -0,0 +1,1264 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * KUnit tests for the Allwinner XuanTie E906 remoteproc driver (sunxi_rproc.c)
@@ -1317,6 +1317,26 @@ index 000000000000..3970f163e7a9
 +	KUNIT_EXPECT_EQ(test, sunxi_rproc_suspend(dev), 0);
 +}
 +
++static void test_no_boot_between_suspend_and_resume(struct kunit *test)
++{
++	struct test_context *ctx = create_test_ctx(test);
++	struct device *dev = ctx->priv.dev;
++
++	use_mmio_mocks(ctx);
++	dev_set_drvdata(dev, &ctx->priv);
++	ctx->rproc.state = RPROC_OFFLINE;
++	ctx->mock_remap_reg = REMAP_DSP_BIT;
++
++	/* An auto boot whose firmware arrives after the check must not start */
++	KUNIT_ASSERT_EQ(test, sunxi_rproc_suspend(dev), 0);
++	KUNIT_EXPECT_EQ(test, sunxi_rproc_prepare(&ctx->rproc), -EBUSY);
++	KUNIT_EXPECT_EQ(test, ctx->mock_remap_reg, REMAP_DSP_BIT);
++
++	KUNIT_ASSERT_EQ(test, sunxi_rproc_resume(dev), 0);
++	KUNIT_EXPECT_EQ(test, sunxi_rproc_prepare(&ctx->rproc), 0);
++	KUNIT_EXPECT_EQ(test, sunxi_rproc_unprepare(&ctx->rproc), 0);
++}
++
 +static struct kunit_case sunxi_rproc_test_cases[] = {
 +	/* da_to_va: SRAM windows */
 +	KUNIT_CASE(test_da_to_va_zero_length_returns_null),
@@ -1348,6 +1368,7 @@ index 000000000000..3970f163e7a9
 +	KUNIT_CASE(test_rx_callback_defers_to_workqueue),
 +	KUNIT_CASE(test_vq_work_notifies_every_vring),
 +	KUNIT_CASE(test_suspend_refused_unless_offline),
++	KUNIT_CASE(test_no_boot_between_suspend_and_resume),
 +	{}
 +};
 +

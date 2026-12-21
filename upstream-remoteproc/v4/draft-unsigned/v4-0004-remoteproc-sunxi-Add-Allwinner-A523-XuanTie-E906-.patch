@@ -1,4 +1,4 @@
-From b41bbb194de5dbd1bc5e8c134da11c2283dd5f89 Mon Sep 17 00:00:00 2001
+From bdae95f976d74e8bd2c5f2efdbb871b09fc0c099 Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:20 -0500
 Subject: [PATCH v4 4/7] remoteproc: sunxi: Add Allwinner A523 XuanTie E906
@@ -95,9 +95,9 @@ Changes in v3:
  MAINTAINERS                      |   8 +
  drivers/remoteproc/Kconfig       |  11 +
  drivers/remoteproc/Makefile      |   1 +
- drivers/remoteproc/sunxi_rproc.c | 834 +++++++++++++++++++++++++++++++
- drivers/remoteproc/sunxi_rproc.h | 123 +++++
- 5 files changed, 977 insertions(+)
+ drivers/remoteproc/sunxi_rproc.c | 859 +++++++++++++++++++++++++++++++
+ drivers/remoteproc/sunxi_rproc.h | 127 +++++
+ 5 files changed, 1006 insertions(+)
  create mode 100644 drivers/remoteproc/sunxi_rproc.c
  create mode 100644 drivers/remoteproc/sunxi_rproc.h
 
@@ -156,10 +156,10 @@ index 689686de0d41..bf8c96f69a05 100644
  obj-$(CONFIG_TI_K3_R5_REMOTEPROC)	+= ti_k3_r5_remoteproc.o ti_k3_common.o
 diff --git a/drivers/remoteproc/sunxi_rproc.c b/drivers/remoteproc/sunxi_rproc.c
 new file mode 100644
-index 000000000000..c129172f46de
+index 000000000000..f70e7d8569a4
 --- /dev/null
 +++ b/drivers/remoteproc/sunxi_rproc.c
-@@ -0,0 +1,834 @@
+@@ -0,0 +1,859 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Allwinner XuanTie E906 RISC-V Remote Processor Driver
@@ -376,6 +376,10 @@ index 000000000000..c129172f46de
 +	struct sunxi_rproc *priv = rproc->priv;
 +	u32 remap_val;
 +	int ret;
++
++	/* A boot that started after sunxi_rproc_suspend() would run into sleep */
++	if (priv->sleeping)
++		return -EBUSY;
 +
 +	/* 0. Power up the RISC-V and SRAM power domains */
 +	ret = pm_runtime_resume_and_get(priv->dev);
@@ -950,7 +954,9 @@ index 000000000000..c129172f46de
 +
 +/*
 + * System sleep powers off the core and the SRAM its firmware runs from, and
-+ * nothing would restart it on resume. Refuse to sleep until it is stopped.
++ * nothing would restart it on resume. Refuse to sleep until it is stopped,
++ * and refuse a boot (an auto boot whose firmware arrives late, or a start
++ * from sysfs) until resume.
 + */
 +VISIBLE_IF_KUNIT
 +int sunxi_rproc_suspend(struct device *dev)
@@ -959,11 +965,16 @@ index 000000000000..c129172f46de
 +	struct rproc *rproc = priv->rproc;
 +	int ret = 0;
 +
-+	/* A boot in progress sets the state only at its end: wait for it */
++	/*
++	 * A boot in progress sets the state only at its end: wait for it.
++	 * prepare() runs under the same lock and checks sleeping.
++	 */
 +	mutex_lock(&rproc->lock);
 +	if (rproc->state != RPROC_OFFLINE) {
 +		dev_err(dev, "stop the remote processor before system sleep\n");
 +		ret = -EBUSY;
++	} else {
++		priv->sleeping = true;
 +	}
 +	mutex_unlock(&rproc->lock);
 +
@@ -971,7 +982,21 @@ index 000000000000..c129172f46de
 +}
 +EXPORT_SYMBOL_IF_KUNIT(sunxi_rproc_suspend);
 +
-+static DEFINE_SIMPLE_DEV_PM_OPS(sunxi_rproc_pm_ops, sunxi_rproc_suspend, NULL);
++VISIBLE_IF_KUNIT
++int sunxi_rproc_resume(struct device *dev)
++{
++	struct sunxi_rproc *priv = dev_get_drvdata(dev);
++
++	mutex_lock(&priv->rproc->lock);
++	priv->sleeping = false;
++	mutex_unlock(&priv->rproc->lock);
++
++	return 0;
++}
++EXPORT_SYMBOL_IF_KUNIT(sunxi_rproc_resume);
++
++static DEFINE_SIMPLE_DEV_PM_OPS(sunxi_rproc_pm_ops, sunxi_rproc_suspend,
++				sunxi_rproc_resume);
 +
 +static const struct of_device_id sunxi_rproc_of_match[] = {
 +	/* The A523, A527 and T527 are one die, so one compatible covers all three */
@@ -996,10 +1021,10 @@ index 000000000000..c129172f46de
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/remoteproc/sunxi_rproc.h b/drivers/remoteproc/sunxi_rproc.h
 new file mode 100644
-index 000000000000..bc2da3c8ceae
+index 000000000000..f25efe577770
 --- /dev/null
 +++ b/drivers/remoteproc/sunxi_rproc.h
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,127 @@
 +/* SPDX-License-Identifier: GPL-2.0-only */
 +#ifndef _SUNXI_RPROC_H_
 +#define _SUNXI_RPROC_H_
@@ -1101,6 +1126,9 @@ index 000000000000..bc2da3c8ceae
 +	struct mbox_chan *mbox_chan;
 +	struct workqueue_struct *workqueue;
 +	struct work_struct vq_work;
++
++	/* Set from system suspend to resume: no boot may power up the core */
++	bool sleeping;
 +};
 +
 +#if IS_ENABLED(CONFIG_KUNIT)
@@ -1118,6 +1146,7 @@ index 000000000000..bc2da3c8ceae
 +int sunxi_rproc_parse_fw(struct rproc *rproc, const struct firmware *fw);
 +void sunxi_rproc_kick(struct rproc *rproc, int vqid);
 +int sunxi_rproc_suspend(struct device *dev);
++int sunxi_rproc_resume(struct device *dev);
 +void sunxi_rproc_mb_rx_callback(struct mbox_client *cl, void *data);
 +void *sunxi_rproc_da_to_va(struct rproc *rproc, u64 da, size_t len, bool *is_iomem);
 +#endif

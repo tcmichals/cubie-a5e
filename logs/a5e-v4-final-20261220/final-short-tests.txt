@@ -1,0 +1,25 @@
+== sleep refused while running (eth1 unbound first)
+wifi modules: 0
+rc=1 state=running
+[   50.049763] sunxi-rproc 7130000.remoteproc: PM: failed to suspend: error -16
+[   50.049891] PM: Some devices failed to suspend, or early wake event detected
+== 100 cycles
+sh: write error: Device or resource busy
+CYCLES=100 BAD=0
+running
+== crash recovery
+crash 1: running
+crash 2: running
+crash 3: running
+crash 4: running
+crash 5: running
+== unbind/bind 10 while running
+REBIND BAD=0
+== messages
+Packets Sent   : 20000
+Packets Recv   : 20000 (100.00% success)
+Data Integrity : PASS (0 corrupted / mismatched packets)
+final state running
+== kernel log
+warnings: 0
+45922

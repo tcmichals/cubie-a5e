@@ -59,8 +59,9 @@ Notes for review:
     The message box has no PM callbacks, as sun6i-msgbox: the receive
     interrupt enable and the write threshold are set when a channel is
     started (at remoteproc probe), so a sleep state that powers off the
-    block would need a resume handler. Suspend to idle keeps it powered;
-    suspend to RAM with the E906 stopped was not tested.
+    block would need a resume handler. After suspend to idle with the
+    E906 stopped, the E906 starts and exchanges messages; suspend to
+    RAM was not tested.
   - Merging: patches 1, 2 and 6 are for the mailbox tree, 3, 4 and 7
     for remoteproc, and 5 for sunxi. Patch 5 needs the bindings in
     patches 1 and 3.
@@ -69,8 +70,11 @@ Testing on a Radxa Cubie A5E (A527), Linux 7.1 PREEMPT_RT and PREEMPT
 with the same driver and test files:
   - KUnit under UML with DEBUG_SPINLOCK: 66 results from the 60 test
     cases (one case runs 7 parameters), all passed.
-  - KUnit on the board, built in and as modules: 35 and 24 test
+  - KUnit on the board, built in and as modules: 35 and 25 test
     cases, all passed.
+  - System sleep: refused with the E906 running; with it stopped, a
+    real suspend to idle woken by the RTC, then start and 2000 rpmsg
+    pings without loss.
   - PREEMPT_RT: rpmsg ping and stress (100k messages, 16 in flight)
     from DDR and SRAM, message box unbind/bind, 100 remoteproc
     stop/start cycles; no errors in dmesg.

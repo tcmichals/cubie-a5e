@@ -1,0 +1,5 @@
+rocesses
+[   50.880150] Freezing user space processes completed (elapsed 0.001 seconds)
+[   50.880167] OOM killer disabled.
+[   50.880171] Freezing remaining freezable tasks
+[   50.881045] Freezing remaining freezable tasks completed (elapsed 0.000 seconds)

@@ -1,0 +1,223 @@
+7.1.0-lockdep2 #1 SMP PREEMPT Sun Dec 20 13:41:08 CST 2026
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue qlen 1
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq
+3: eth1: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc 
+== kunit
+[   13.182970] # sun55i_msgbox: pass:35 fail:0 skip:0 total:35
+[   13.188535] # Totals: pass:35 fail:0 skip:0 total:35
+[   13.195052] ok 1 sun55i_msgbox
+[   14.058133] # sunxi_rproc: pass:24 fail:0 skip:0 total:24
+[   14.063794] # Totals: pass:30 fail:0 skip:0 total:30
+[   14.069368] ok 1 sunxi_rproc
+/sys/kernel/debug/kunit/sun55i_msgbox/results 35 ok, 0 not ok
+/sys/kernel/debug/kunit/sunxi_rproc/results 31 ok, 0 not ok
+[92m[1m>>> ALL EXECUTED TESTS PASSED for Profile 1 (Standard DDR VirtIO & Carveout)! <<<[0m
+[run_tests] debug_locks=1 bad=2
+[    1.785198] 9p: Installing v9fs 9p2000 file system support
+[    2.584092] 9pnet: Installing 9P2000 support
+sh: write error: Invalid argument
+Packets Recv   : 100000
+Data Integrity : PASS (0 malformed / duplicate / late)
+Throughput     : 11412.8 msgs/sec
+[stress] debug_locks=1 bad=2
+[    1.785198] 9p: Installing v9fs 9p2000 file system support
+[    2.584092] 9pnet: Installing 9P2000 support
+unbind/bind 7130000.remoteproc /sys/bus/platform/drivers/sunxi-rproc
+round 1 failed, state running
+round 2 failed, state running
+round 3 failed, state running
+round 4 failed, state running
+round 5 failed, state running
+round 6 failed, state running
+round 7 failed, state running
+round 8 failed, state running
+round 9 failed, state running
+round 10 failed, state running
+round 11 failed, state running
+round 12 failed, state running
+round 13 failed, state running
+round 14 failed, state running
+round 15 failed, state running
+round 16 failed, state running
+round 17 failed, state running
+round 18 failed, state running
+round 19 failed, state running
+round 20 failed, state running
+REBIND=20 BAD=20
+[rebind] debug_locks=1 bad=2
+[    1.785198] 9p: Installing v9fs 9p2000 file system support
+[    2.584092] 9pnet: Installing 9P2000 support
+CYCLES=100 BAD=0
+running
+[cycles] debug_locks=1 bad=2
+[    1.785198] 9p: Installing v9fs 9p2000 file system support
+[    2.584092] 9pnet: Installing 9P2000 support
+54136
+before any unbind: rc=0
+after bind: fw=riscv-firmware.elf state=running
+round 1: irqs in 0.3 s before unbind 0
+round 2: irqs in 0.3 s before unbind 3868
+round 3: irqs in 0.3 s before unbind 3833
+round 4: irqs in 0.3 s before unbind 3852
+round 5: irqs in 0.3 s before unbind 3945
+round 6: irqs in 0.3 s before unbind 3935
+round 7: irqs in 0.3 s before unbind 3844
+round 8: irqs in 0.3 s before unbind 3756
+round 9: irqs in 0.3 s before unbind 3800
+round 10: irqs in 0.3 s before unbind 4067
+round 11: irqs in 0.3 s before unbind 3935
+round 12: irqs in 0.3 s before unbind 3880
+round 13: irqs in 0.3 s before unbind 3876
+round 14: irqs in 0.3 s before unbind 3749
+round 15: irqs in 0.3 s before unbind 3781
+round 16: irqs in 0.3 s before unbind 4053
+round 17: irqs in 0.3 s before unbind 3983
+round 18: irqs in 0.3 s before unbind 3846
+round 19: irqs in 0.3 s before unbind 3810
+round 20: irqs in 0.3 s before unbind 3914
+REBIND=20 BAD=0
+ debug_locks:                             1
+0
+== fail-nth
+rproc start: 227 allocations, all failed once (N=228 not reached, rc=0)
+rproc start: injected 227, call failed 58
+rproc stop: 60 allocations, all failed once (N=61 not reached, rc=0)
+rproc stop: injected 60, call failed 7
+rproc probe: 240 allocations, all failed once (N=241 not reached, rc=0)
+rproc probe: injected 240, call failed 163
+msgbox probe: 72 allocations, all failed once (N=73 not reached, rc=0)
+msgbox probe: injected 72, call failed 61
+final: remoteproc running testPingRpmsg.elf
+recovery failures: 0
+rc=0
+== sleep refused (running)
+sh: write error: Device or resource busy
+rc=1 running
+[  386.085926] sunxi-rproc 7130000.remoteproc: PM: failed to suspend: error -16
+[  386.131626] PM: Some devices failed to suspend, or early wake event detected
+== cycles
+/root/cyc.sh: line 2: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 2: can't create /sys/class/remoteproc/remoteproc0/firmware: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 4: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+/root/cyc.sh: line 11: can't create /sys/class/remoteproc/remoteproc0/firmware: nonexistent directory
+/root/cyc.sh: line 11: can't create /sys/class/remoteproc/remoteproc0/state: nonexistent directory
+cat: can't open '/sys/class/remoteproc/remoteproc0/state': No such file or directory
+cycle 100: start failed
+CYCLES=100 BAD=100
+ debug_locks:                             1
+      1 [  376.212504] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#3: sh/1930
+      1 [  375.794361] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#2: sh/1930
+      1 [  375.372609] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#2: sh/1930
+      1 [  374.811058] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#2: sh/1930
+      1 [  374.120272] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#2: sh/1930
+      1 [  373.553691] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#1: sh/1930
+      1 [  373.133300] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#0: sh/1930
+      1 [  372.570423] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#1: sh/1930
+      1 [  372.012911] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#3: sh/1930
+      1 [  371.298233] WARNING: lib/kobject.c:734 at kobject_put+0xdc/0x120, CPU#2: sh/1930
+[  365.798321] sunxi-rproc 7130000.remoteproc: probe with driver sunxi-rproc failed with error -16
+  Check   : Lightweight tag (PONG) & seq integrity matching   
+Packets Recv   : 1000 (100.00% success)
+Data Integrity : PASS (0 corrupted / mismatched packets)
+sh: line 0: can't create /sys/kernel/debug/kmemleak: Permission denied
+ 00:06:33 up 6 min,  load average: 2.04, 1.11, 0.48
+V4LAST_END

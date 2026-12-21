@@ -1,6 +1,6 @@
-From baa3c05b9ddd676e71cd3b0bed33d6ee5509befd Mon Sep 17 00:00:00 2001
+From b25b74b7e62372a0004edeb828338fccf3be991a Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
-Date: Sun, 20 Dec 2026 13:23:04 -0600
+Date: Mon, 21 Dec 2026 09:30:04 -0600
 Subject: [PATCH v4 0/7] Add Allwinner A523 message box and XuanTie E906
  remoteproc support
 
@@ -34,8 +34,10 @@ Changes in v4 (details in each patch):
     and vring descriptor addresses are host physical addresses (mapped
     to the E906 address space by the firmware).
   - Both drivers: <linux/mod_devicetable.h> dropped (Uwe).
-  - Remoteproc: system sleep is refused unless the core is stopped, and
-    the vrings of up to four virtio devices can be kicked (Sashiko).
+  - Remoteproc: system sleep is refused unless the core is stopped, no
+    boot starts between suspend and resume, a reset error from stop is
+    returned, and the vrings of up to four virtio devices can be
+    kicked (Sashiko).
   - Remoteproc: depends on PM, as the power domains need it (Sashiko;
     the kernel test robot reported a KUnit build error without it on
     v3). KUnit: __force on the __iomem casts (Sashiko).
@@ -58,16 +60,25 @@ Notes for review:
   - System suspend with the E906 running is not supported: sleep would
     cut power to the core and its SRAM, so the driver refuses it with
     -EBUSY until the core is stopped.
+    The message box has no PM callbacks, as sun6i-msgbox: the receive
+    interrupt enable and the write threshold are set when a channel is
+    started (at remoteproc probe), so a sleep state that powers off the
+    block would need a resume handler. After suspend to idle with the
+    E906 stopped, the E906 starts and exchanges messages; suspend to
+    RAM was not tested.
   - Merging: patches 1, 2 and 6 are for the mailbox tree, 3, 4 and 7
     for remoteproc, and 5 for sunxi. Patch 5 needs the bindings in
     patches 1 and 3.
 
 Testing on a Radxa Cubie A5E (A527), Linux 7.1 PREEMPT_RT and PREEMPT
 with the same driver and test files:
-  - KUnit under UML with DEBUG_SPINLOCK: 65 results from the 59 test
+  - KUnit under UML with DEBUG_SPINLOCK: 66 results from the 60 test
     cases (one case runs 7 parameters), all passed.
-  - KUnit on the board, built in and as modules: 35 and 24 test
+  - KUnit on the board, built in and as modules: 35 and 25 test
     cases, all passed.
+  - System sleep: refused with the E906 running; with it stopped, a
+    real suspend to idle woken by the RTC, then start and 2000 rpmsg
+    pings without loss.
   - PREEMPT_RT: rpmsg ping and stress (100k messages, 16 in flight)
     from DDR and SRAM, message box unbind/bind, 100 remoteproc
     stop/start cycles; no errors in dmesg.
@@ -92,9 +103,9 @@ with the same driver and test files:
     clang 21.1, as modules, no warnings. On 7.1 also built in, and on
     next-20261218 as COMPILE_TEST on 32-bit ARM (clang).
     dt_binding_check clean; dtbs_check (Cubie A5E) introduces no new
-    warnings (one pinctrl warning, not from this series, remains). checkpatch
-    --strict: only the MAINTAINERS note on 1 and 3 (the entries come
-    with the drivers in 2 and 4 and cover those files).
+    warnings (one pinctrl warning, not from this series, remains).
+    checkpatch --strict: only the MAINTAINERS note on 1 and 3 (the
+    entries come with the drivers in 2 and 4 and cover those files).
   - sparse (C=2) clean on the new files.
 
 Tools: Claude Code (Anthropic) helped review the code against the v3
@@ -125,10 +136,10 @@ Tim Michals (7):
  drivers/mailbox/tests/sun55i_msgbox_kunit.c   | 1332 +++++++++++++++++
  drivers/remoteproc/Kconfig                    |   29 +
  drivers/remoteproc/Makefile                   |    2 +
- drivers/remoteproc/sunxi_rproc.c              |  834 +++++++++++
- drivers/remoteproc/sunxi_rproc.h              |  123 ++
- drivers/remoteproc/tests/sunxi_rproc_kunit.c  | 1243 +++++++++++++++
- 14 files changed, 4634 insertions(+)
+ drivers/remoteproc/sunxi_rproc.c              |  859 +++++++++++
+ drivers/remoteproc/sunxi_rproc.h              |  127 ++
+ drivers/remoteproc/tests/sunxi_rproc_kunit.c  | 1264 ++++++++++++++++
+ 14 files changed, 4684 insertions(+)
  create mode 100644 Documentation/devicetree/bindings/mailbox/allwinner,sun55i-a523-msgbox.yaml
  create mode 100644 Documentation/devicetree/bindings/remoteproc/allwinner,sun55i-a523-rproc.yaml
  create mode 100644 drivers/mailbox/sun55i-msgbox.c
