@@ -90,9 +90,9 @@ with the same driver and test files:
     clang 21.1, as modules, no warnings. On 7.1 also built in, and on
     next-20261218 as COMPILE_TEST on 32-bit ARM (clang).
     dt_binding_check clean; dtbs_check (Cubie A5E) introduces no new
-    warnings (one pinctrl warning, not from this series, remains). checkpatch
-    --strict: only the MAINTAINERS note on 1 and 3 (the entries come
-    with the drivers in 2 and 4 and cover those files).
+    warnings (one pinctrl warning, not from this series, remains).
+    checkpatch --strict: only the MAINTAINERS note on 1 and 3 (the
+    entries come with the drivers in 2 and 4 and cover those files).
   - sparse (C=2) clean on the new files.
 
 Tools: Claude Code (Anthropic) helped review the code against the v3
