@@ -327,6 +327,7 @@ cubie-a5e/
 | **8** | **Cubie A7Z on Linux 7.1: 97 FPS Dual ISP & 197 FPS Open NPU** — *One unified A733 SD image (A7A + A7Z v2), dual 4-lane IMX214 → TDM200 + ISP 602 NV12, dual 3A, 128 GB UFS 3.x (`757 MB/s`), and cross-NPU comparison.* | A7Z v2 & A7A | [Hackster.io](https://www.hackster.io/MichalsTC/cubie-a7z-on-linux-7-1-97-fps-dual-isp-197-fps-open-npu-119242) • [Local](docs/articles/part8_one_image_multiple_a733_boards_boot_script.md) |
 | **Blog 7** | **Inside an Edge AI Chip: NN Cores, Shaders, and Why You Need Both** — *Plain-English guide to NN MAC arrays, 256-thread PPU shaders, and best-use workload mapping across NPU, ISP, VE, CPU & RISC-V.* | Cubie A7A | [Local](docs/articles/part6_a733_npu_nn_vs_shaders_best_uses.md) |
 | **Blog 8** | **Freeing the Allwinner A733 3.0 TOPS NPU on Mainline Linux 7.1: 203 FPS MobileNetV1 & the 10 Driver and Software Bugs We Solved** — *`SYSCTRL 0x03000008` VIP SRAM ownership, `MODE1_K` PDMODE, `1008 MHz` clocks, `HW_V83` 192-byte extended descriptors, 6.3× cached NEON `TP_ENGINE=0` transpose, PPU shaders & V4L2 PRIME.* | Cubie A7A | [Local](docs/articles/part7_a733_npu_silicon_debugging_problems_solved.md) |
+| **Draft** | **Two Ways to Run a Neural Network on the Allwinner A733: the Vendor Compiler and Mesa Teflon** — *How ACUITY/VIPLite and TensorFlow Lite/Teflon/etnaviv work, why the vendor is faster, and how the gap is being closed.* | Cubie A7A & A7Z | [Local](docs/articles/part10_a733_npu_vendor_compiler_vs_mesa_teflon.md) |
 
 ---
 

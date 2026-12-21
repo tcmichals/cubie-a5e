@@ -20,6 +20,18 @@ Before starting the review, consult the detailed references:
   `usb-storage.md`. Apply them in addition to the tiers below; where they and this project's rules or
   DESIGN_DECISIONS.md disagree, the project's rules win and the difference is reported to the owner.
   Do not run its `setup.sh`: it would install a second `/kreview` (owner, 2026-12-18).
+- **Semcode (code index the review-prompts expect, `facebookexperimental/semcode`)**: built in
+  `~/projects/cubie/downloads/semcode/target/release/` (user-local rustup, see TODO.md "Semcode for
+  `/kreview`" for setup status). One index per kernel tree: V4 series → `linux-v4-71/.semcode.db`
+  (`cubie-linux-7.1`), A7A remoteproc/camera/USB → `linux-cubie/.semcode.db`
+  (`a7a_remoteproc_camera_usb`). Use the MCP server for the tree under review (`semcode-v4` or
+  `semcode-a7a`) for `find_function`, `find_callers`, `find_calls`, `find_commit`, as `callstack.md`
+  asks. If it is not available, log `SEMCODE UNAVAILABLE` and fall back to grep/git; never index
+  with the A7A tree switched to another branch. After new commits, re-run `semcode-index -s .` in that tree.
+- **Sashiko (local run of the Linux Foundation review bot that reviewed v3)**: binary
+  `~/projects/cubie/downloads/sashiko/target/release/sashiko`, config `~/.config/sashiko.toml`
+  (Claude Code CLI backend). Run `sashiko review <base>..HEAD` in the tree under review as a separate
+  pass; every Sashiko finding is merged into this review's output, checked under Tier 6 like the others.
 
 ---
 
