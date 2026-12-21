@@ -78,14 +78,14 @@ did not run: no `ply` module on this host.
 
 ## 4. Send (owner)
 
-- [ ] Changelog in each patch answers every v3 comment; repeats say what was missed and that v4 fixes it ("Reported on v2 too; v3 did not fix it"), no "sorry" (owner 2026-11-08)
+- [x] Changelog in each patch answers every v3 comment; repeats say what was missed and that v4 fixes it ("Reported on v2 too; v3 did not fix it"), no "sorry" (owner 2026-11-08) — audited against v3 2026-12-21 (Lesson 6.7); final patches: no sorry/we/our/us
 - [x] No first person (we/our/us) or "sorry" in code comments, commit messages, cover letter, replies (owner 2026-11-08) — 2026-11-08: 7.1 `22a93a2f6d9c` (5 msgbox comments: "the host"), 2/7 changelog line; fold tip `010b0ec0b69f`, `grep -i -wE "sorry|we|our|us"` on all 7 patches and both drafts: none; arm64 GCC W=1 drivers + KUnit as modules: 0 warnings; checkpatch 2/7: only the missing Signed-off-by. Cover letter: "I" lines reworded too (Tools section, remap note)
 - [x] Cover letter `TBD`s filled in; v3 link added (`v4/COVER_LETTER_DRAFT.txt` complete, verified 2026-12-11)
 - [x] Release metadata sync (Lesson 6.6): `v4/README.md`, `v4/REPLIES_DRAFT.md`, `SUBMISSION_TRACKER.md`, `README.md`, and `TODO.md` reconciled with v4 state; `v3/` left untouched (2026-12-11)
-- [ ] Owner Signed-off-by on every patch; no AI trailers
-- [ ] `git format-patch -v4 --cover-letter --base=<next tag>`
+- [x] Owner Signed-off-by on every patch; no AI trailers — 2026-12-21, signed with `git interpret-trailers` (Lesson 6.8): one Signed-off-by per commit, above `---`, author and committer Tim Michals; trees unchanged
+- [x] `git format-patch -v4 --cover-letter --base=<next tag>` — 2026-12-21, `v4/v4-000[0-7]*.patch`, base next-20261218 (`1c7085b7b1c1`); checkpatch --strict 0 errors (only the 2 MAINTAINERS notes, the entry is in patch 4); `git am` on the base gives the branch tree, Signed-off-by on all 7, no notes in history; arm64 GCC and clang W=1 build, both drivers and KUnit as modules, clean
 - [ ] Recipients as v3, except Chen-Yu at `wens@kernel.org` (MAINTAINERS; v3 went to `wens@csie.org`, TC-5), plus Cc Uwe Kleine-König `<u.kleine-koenig@baylibre.com>` (reviewed v3 2/7, 4/7; L-8);
-      re-run `get_maintainer.pl` on the v4 patches
+      re-run `get_maintainer.pl` on the v4 patches — 2026-12-21: same people and lists as the send command in `../SUBMISSION_TRACKER.md`, plus keyword-only matches left out: RISC-V arch ("riscv" in compatibles), reset framework (`reset_control_*` consumer calls), linux-rt-devel ("PREEMPT_RT" in the msgbox KUnit)
 - [ ] New thread, no `--in-reply-to`; owner's go-ahead
 - [ ] After sending: post [REPLIES_DRAFT.md](REPLIES_DRAFT.md) replies; record the lore link in
       `../SUBMISSION_TRACKER.md` and `../LORE_ARCHIVE_AND_SUBMISSION_INDEX.md`
