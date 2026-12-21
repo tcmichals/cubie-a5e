@@ -161,3 +161,21 @@ No new finding. Board tests ran on 7.1, not on this base.
   - KUnit hooks without a user in patch 4: the tests are patch 7 of the same series.
   - Low, accepted: segment across both SRAMs is rejected; DMA pool also a carveout; `pm_sleep_ptr()` around the ops pointer.
 - `draft-unsigned/` regenerated on next-20261218 with these fixes; final files follow the sign-off.
+
+## /kreview with semcode after the three Sashiko fixes (2026-12-20)
+Tree `linux-v4-71` `dc4e72b1d90f` (re-indexed; the MCP server still reports `5436e1a6`, the core files are unchanged between them), review-prompts
+`5865de7`: review-core, callstack, false-positive, subsystem pm, locking, workqueue, kunit. v4 series `v4-next-20261105-r2` on next-20261218,
+tip `b25b74b7e623`, driver files identical to 7.1.
+- Sleep fix `dc4e72b1d90f`: suspend sets `priv->sleeping` under `rproc->lock` when offline; `prepare()` refuses with -EBUSY while it is set;
+  resume (also thaw/restore through DEFINE_SIMPLE_DEV_PM_OPS, and the PM core's resume after a later device fails) clears it. Callers of
+  `prepare()` (semcode): `rproc_fw_boot()` and `rproc_attach()` through `rproc_prepare_device()`, both under `rproc->lock` from `rproc_boot()`.
+  Refused boot: `rproc_fw_boot()` unwinds (disable_iommu), `rproc_boot()` drops `power`. An auto boot refused this way does not retry: the
+  core stays offline after resume until started from sysfs ("can't prepare rproc: -16" in the log). Lock order device_lock -> rproc->lock,
+  the same as unbind (`rproc_del()`); runtime PM in prepare() takes no device lock. Attach path: a DETACHED core is refused by the state check.
+- Stop error: `rproc_stop()` returns before `RPROC_OFFLINE`; `rproc_shutdown()` restores `power` and frees nothing; `rproc_boot_recovery()`
+  leaves the state CRASHED. `rproc_del()` ignores the shutdown result (core behaviour, the same for stm32 and imx, whose stop also returns
+  reset errors). The A523 reset ops return 0.
+- PM guide: `pm_sleep_ptr()` around the ops pointer is accepted (only sleep callbacks; many drivers use it); no change.
+- Tier 1 to 5: no change since the earlier passes (bindings, msgbox, teardown order, peers). W=1 GCC and clang, sparse C=2 clean;
+  CONFIG_PM=n not applicable (depends on PM). UML KUnit 66/66.
+Verdict: CLEAN for code. Open: board run of the final code (the lockdep run in progress has the suspend lock, not the sleeping flag).
