@@ -1,4 +1,4 @@
-From 2d938884c072b1537da8a3a264a68976ca6f33e9 Mon Sep 17 00:00:00 2001
+From cca8c1edca414715cee67beba5ad39e85c362663 Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:21 -0500
 Subject: [PATCH v4 5/7] arm64: dts: allwinner: a523: Add message box and

@@ -1,0 +1,151 @@
+Reviewing: 23d0ceb8d45d~..23d0ceb8d45d
+Using prompts: /home/tcmichals/.local/share/sashiko/prompts/prompts-0a200158bc3d1470/kernel
+Running review for 1 patch
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Queued
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Planning stages...
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Goal Analysis
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Goal Analysis (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+4 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+5 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+6 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+7 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+6 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+5 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+4 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Execution Flow (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Implementation (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Resource Management
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Deduplication
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Verification
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Verification (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Verification
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Report Generation
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add KUnit tests | Finished
+Review complete
+
+Findings:
+  Critical: 0  High: 1  Medium: 0  Low: 1
+
+  --- Patch [1] remoteproc: sunxi: Add KUnit tests ---
+  [High] remoteproc: sunxi: KUnit test commit lacks a Signed-off-by trailer
+  [Low] remoteproc: sunxi: test_prepare_unprepare_order() can skip unprepare on abort
+
+
+Inline Review:
+commit 23d0ceb8d45dc319818ff36f821999573c5451d1
+Author: Tim Michals <tcmichals@gmail.com>
+
+> remoteproc: sunxi: Add KUnit tests
+>
+> Add 25 KUnit tests for the sunxi remoteproc driver: translation of both
+> SRAM windows by core and host address, their edges (the windows are
+> adjacent, and an access may not straddle them), rejection of zero
+> length, overflowing da + len and addresses near SRAM that are not E906
+> SRAM, DRAM and trace left to the core's carveout lookup, boot address
+> programming and the rejection of addresses above 32 bits, the remap bit
+> (leaving the DSP's bit alone) and SRAM clearing, the reset and clock
+> order of .prepare(), .start(), .stop() and .unprepare(), every
+> .prepare() failure unwound (one parameterised test per step, and a power
+> domain that does not power up), a core reset that fails in .start() or
+> .stop(), the firmware machine check, .parse_fw() with no, a rejected and
+> a valid resource table and the memory it registers across two boots, a
+> kick queued behind another keeping its payload, the mailbox receive
+> callback deferring to the workqueue, the work servicing every vring only
+> while the core is running, system sleep refused unless the core is
+> stopped, and no boot between suspend and resume.
+>
+> Register and SRAM access is redirected with KUnit static stubs to fake
+> buffers; fake clocks and a fake reset controller on a software node
+> stand in for the hardware, so the tests run on any architecture.
+>
+> ---
+> Changes in v4:
+> - __force on the casts to __iomem (Sashiko)
+> - The crash interrupt tests are dropped with the interrupt
+> - The vring work test also checks that nothing is notified unless the
+>   core is running
+> - New tests: system sleep refused unless the core is stopped, no boot
+>   between suspend and resume, and a core reset error returned by
+>   .stop(); the kick test covers every vring number
+> - The test of a notification for an unknown vring is dropped: it could
+>   not fail
+> - The reset and clock order is checked for .stop(), .unprepare() and
+>   every failed .prepare() too
+> - Moved to drivers/remoteproc/tests/, listed in the MAINTAINERS entry;
+>   the Kconfig symbol is renamed SUNXI_RPROC_KUNIT_TEST after the suite,
+>   and its help says what the tests cover
+>
+> Changes in v3:
+> - Moved after the drivers
+> - depends on SUNXI_REMOTEPROC (Sashiko)
+> - Register and SRAM access goes through KUnit static stubs, no readl()
+>   on plain memory, so no architecture restriction and no endianness
+>   issue (Sashiko); depends on COMMON_CLK and RESET_CONTROLLER for the
+>   fake clocks and reset controller
+> - File named sunxi_rproc_kunit.c (kunit/style.rst)
+> - The kick_msg test is replaced by one that queues a kick behind
+>   another and checks the payload when it is sent (Sashiko)
+> - New tests: DRAM left to the core carveouts, addresses near SRAM that
+>   are not E906 SRAM, both window edges, remap bit 0 (DSP) preserved,
+>   boot address rejected before STA_ADD is written, receive callback
+>   deferring to the workqueue, every prepare() failure unwound, reset
+>   and clock order, crash interrupt arming and handler, machine check,
+>   parse_fw(), the vring work
+> - Duplicate tests merged
+
+[Severity: High]
+The commit message has no Signed-off-by trailer, so the patch cannot be
+applied as is.  It needs to go above the --- line, otherwise git am drops
+it along with the changelog.
+
+> diff --git a/drivers/remoteproc/tests/sunxi_rproc_kunit.c b/drivers/remoteproc/tests/sunxi_rproc_kunit.c
+> new file mode 100644
+> index 000000000000..f749ad0452d8
+> --- /dev/null
+> +++ b/drivers/remoteproc/tests/sunxi_rproc_kunit.c
+> @@ -0,0 +1,1328 @@
+
+[ ... ]
+
+> +static void test_prepare_unprepare_order(struct kunit *test)
+> +{
+> +	struct test_context *ctx = create_test_ctx(test);
+> +	struct mock_providers *mp = use_mock_providers(test, ctx);
+> +	int i;
+> +
+> +	/* Core held first, then cfg, SRAM and debug released, then clocks */
+> +	KUNIT_ASSERT_EQ(test, sunxi_rproc_prepare(&ctx->rproc), 0);
+
+[ ... ]
+
+> +	/* start() releases the core; stop() holds it again */
+> +	ctx->rproc.bootaddr = SUN55I_E906_SRAM_SPACE0_DA;
+> +	KUNIT_ASSERT_EQ(test, sunxi_rproc_start(&ctx->rproc), 0);
+> +	KUNIT_EXPECT_FALSE(test, mp->asserted[RST_CORE]);
+> +	KUNIT_ASSERT_EQ(test, sunxi_rproc_ops.stop(&ctx->rproc), 0);
+> +	KUNIT_EXPECT_TRUE(test, mp->asserted[RST_CORE]);
+> +
+> +	KUNIT_ASSERT_EQ(test, sunxi_rproc_unprepare(&ctx->rproc), 0);
+
+[Severity: Low]
+If either the start() or the stop() assertion fails, can the test abort
+with sunxi_rproc_unprepare() never called?
+
+At that point prepare() has already succeeded.  Nothing deferred calls
+unprepare(), so the cleanup actions unregister the fake clocks while they
+are still prepared, and the device goes away with its runtime PM usage
+count raised.  The clock core then warns, and those warnings bury the
+original failure.
+
+KUNIT_EXPECT_EQ for start() and stop() would avoid this.  So would a
+deferred unprepare action.
+
+Tokens: 2977297 in / 47671 out / 2516280 cached

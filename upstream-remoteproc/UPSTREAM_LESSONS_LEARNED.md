@@ -461,6 +461,18 @@ findings. Ledger: [v3/COMMENTS.md](v3/COMMENTS.md).
   every number in the messages from the code (`grep -c KUNIT_CASE`, channel and vring counts). Check
   that messages stay within 72 columns. Changing only messages must leave every commit's tree identical.
 
+### Lesson 6.8: Signed-off-by Must Sit Above the `---` Notes (2026-12-21)
+* **What Went Wrong**: The per-patch "Changes in vN" notes live in the commit messages below a `---`
+  line, so `git format-patch` keeps them out of history. The planned signing command,
+  `git rebase --signoff`, appends the trailer at the very end of the message, below `---`; a test
+  repository showed `git am` then dropped it with the notes, so every patch would have arrived
+  unsigned. Found through a Sashiko finding on v4 (2026-12-21), before signing.
+* **Rule**: Sign with `git interpret-trailers`, which treats `---` as the end of the message:
+  `git rebase <base> --exec 'git log -1 --format=%B | git interpret-trailers --if-exists doNothing
+  --trailer "Signed-off-by: Name <email>" | git commit -q --amend --no-verify -F -'`. After signing,
+  apply the generated patches with `git am` on the base in a scratch worktree and check that every
+  commit has the Signed-off-by and no "Changes in" text.
+
 ---
 
 ## Summary Checklist Before Next Patch Submission
@@ -493,4 +505,5 @@ findings. Ledger: [v3/COMMENTS.md](v3/COMMENTS.md).
 - [ ] Release metadata synced (Lesson 6.6): `v<N>/README.md`, `COVER_LETTER_DRAFT.txt`, `REPLIES_DRAFT.md`, `PRESEND_CHECKLIST.md`, `SUBMISSION_TRACKER.md`, `README.md`, and `TODO.md` have zero `TBD`s, zero `v<N-1>` draft pointers, and match the actual build/test state (prior `v<N-1>/` archives untouched).
 - [ ] Changelog audit (Lesson 6.7): every hunk since the sent version has a note; every count in the messages matches the code; messages within 72 columns.
 - [ ] `clang-format` (kernel `.clang-format`, system `clang-format` 21.1.8) run as a check on the new C files; real style faults fixed, not applied blindly (`Documentation/dev-tools/clang-format.rst`).
+- [ ] Signed with `git interpret-trailers` (Lesson 6.8), and the final patches applied with `git am` on the base: every commit has the owner's Signed-off-by, no "Changes in" text.
 - [ ] `git send-email` dispatched as an independent top-level thread (NO `--in-reply-to` linking to previous versions).

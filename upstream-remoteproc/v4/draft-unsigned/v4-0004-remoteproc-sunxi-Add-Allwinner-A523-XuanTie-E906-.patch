@@ -1,4 +1,4 @@
-From f17d4c7ed288fdc27c82191e4453d1a73f7b2ca1 Mon Sep 17 00:00:00 2001
+From 03a2a53d30c692829bd8c67421464845155e5b54 Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:20 -0500
 Subject: [PATCH v4 4/7] remoteproc: sunxi: Add Allwinner A523 XuanTie E906
@@ -48,6 +48,8 @@ Changes in v4:
   auto boot whose firmware arrives late cannot start the core during
   sleep (Sashiko)
 - .stop() returns the error from asserting the core reset (Sashiko)
+- A comment says why a carveout's device address is the host physical
+  address, also for a pool on an E906 SRAM (Sashiko)
 - depends on PM: without it the power domains are not attached
 - Kick the vrings of up to four virtio devices, not only the first
 
@@ -100,9 +102,9 @@ Changes in v3:
  MAINTAINERS                      |   8 +
  drivers/remoteproc/Kconfig       |  11 +
  drivers/remoteproc/Makefile      |   1 +
- drivers/remoteproc/sunxi_rproc.c | 899 +++++++++++++++++++++++++++++++
+ drivers/remoteproc/sunxi_rproc.c | 905 +++++++++++++++++++++++++++++++
  drivers/remoteproc/sunxi_rproc.h | 128 +++++
- 5 files changed, 1047 insertions(+)
+ 5 files changed, 1053 insertions(+)
  create mode 100644 drivers/remoteproc/sunxi_rproc.c
  create mode 100644 drivers/remoteproc/sunxi_rproc.h
 
@@ -161,10 +163,10 @@ index 689686de0d41..bf8c96f69a05 100644
  obj-$(CONFIG_TI_K3_R5_REMOTEPROC)	+= ti_k3_r5_remoteproc.o ti_k3_common.o
 diff --git a/drivers/remoteproc/sunxi_rproc.c b/drivers/remoteproc/sunxi_rproc.c
 new file mode 100644
-index 000000000000..0b486c1c1898
+index 000000000000..79b96ef6596b
 --- /dev/null
 +++ b/drivers/remoteproc/sunxi_rproc.c
-@@ -0,0 +1,899 @@
+@@ -0,0 +1,905 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * Allwinner XuanTie E906 RISC-V Remote Processor Driver
@@ -644,6 +646,12 @@ index 000000000000..0b486c1c1898
 +	for (i = 0; i < priv->num_rmem; i++) {
 +		const struct sunxi_rproc_rmem *rmem = &priv->rmem[i];
 +
++		/*
++		 * The device address is the host physical address, also for a
++		 * pool on an E906 SRAM: virtio writes host addresses into the
++		 * vring descriptors (no VIRTIO_F_ACCESS_PLATFORM), so the
++		 * firmware maps them to its own view of the SRAM.
++		 */
 +		mem[i] = rproc_mem_entry_init(priv->dev, rmem->va,
 +					      (dma_addr_t)rmem->phys,
 +					      rmem->size, (u32)rmem->phys, NULL,

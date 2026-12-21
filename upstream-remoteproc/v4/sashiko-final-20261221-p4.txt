@@ -1,0 +1,221 @@
+Reviewing: f17d4c7ed288~..f17d4c7ed288
+Using prompts: /home/tcmichals/.local/share/sashiko/prompts/prompts-0a200158bc3d1470/kernel
+Running review for 1 patch
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Queued
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Planning stages...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Goal Analysis (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+4 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+5 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+6 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+7 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+6 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+5 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+4 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Execution Flow (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Implementation
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Deduplication
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Verification
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Post-Verification
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Post-Verification (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Post-Verification (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Post-Verification (+3 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Post-Verification (+2 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Post-Verification (+1 stages)
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Post-Verification
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Report Generation
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Reviewing...
+      [Patch 1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver | Finished
+Review complete
+
+Findings:
+  Critical: 0  High: 1  Medium: 2  Low: 1
+
+  --- Patch [1] remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver ---
+  [High] remoteproc: sunxi: commit message has no Signed-off-by: trailer
+  [Medium] remoteproc: sunxi: default auto_boot plus sunxi_rproc_suspend() blocks system sleep
+  [Low] remoteproc: sunxi: .pm uses pm_sleep_ptr() instead of pm_ptr()
+  [Medium] remoteproc: sunxi: SRAM carveouts registered with host address as da in sunxi_rproc_parse_fw()
+
+
+Inline Review:
+commit f17d4c7ed288fdc27c82191e4453d1a73f7b2ca1
+Author: Tim Michals <tcmichals@gmail.com>
+
+> remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver
+>
+> Add a remoteproc driver for the XuanTie E906 RISC-V core in the
+> Allwinner A523, A527 and T527 (sun55i).
+>
+> .prepare() powers the RISC-V and SRAM power domains, holds the core in
+> reset, releases the configuration, SRAM and debug resets, enables the
+> clocks, shares SRAM A3_2 with the core's subsystem through bit 1 of the
+> remap register and clears both SRAM spaces. .parse_fw() loads the
+> resource table, then registers the memory-region entries as carveouts
+> and both SRAMs and the carveouts as crash dump segments. .start() writes
+> the ELF entry point to the boot address register and releases the core
+> reset.
+>
+> System sleep would cut power to the core and its SRAM, so the driver
+> refuses it with -EBUSY unless the core is stopped, and refuses to boot
+> the core between suspend and resume.
+>
+> The driver translates the two SRAM windows, by core and by host address;
+> DRAM firmware, the trace buffer and the vrings are resolved by the core
+> from the carveouts. Vring kicks and the core's notifications use one
+> message box channel. The mailbox receive callback runs in atomic
+> context, so it queues work on an ordered workqueue; the work takes
+> rproc->lock and, while the core is running, calls rproc_vq_interrupt()
+> for every vring.
+>
+> Based on the vendor sunxi-rproc driver by Allwinner Technology Co.,
+> Ltd.
+>
+> ---
+> Changes in v4:
+> - The vring work takes rproc->lock and returns unless the core is
+>   running, as stm32 and imx_dsp do, so it cannot walk notifyids while
+>   the resources are freed. Reported on v2 too; v3 did not fix it
+>   (Sashiko)
+> - Drop the crash interrupt: the A523 has no line for it, and the
+>   arm/disarm handling was wrong. The crash dump segments stay.
+>   Reported on v2 too; v3 did not fix it (Sashiko)
+> - Use devm_of_reserved_mem_device_init(); the address range checks
+>   cannot wrap
+> - Drop <linux/mod_devicetable.h> (Uwe)
+> - Refuse system sleep unless the core is stopped. The state is checked
+>   under rproc->lock, and .prepare() refuses a boot until resume, so an
+>   auto boot whose firmware arrives late cannot start the core during
+>   sleep (Sashiko)
+> - .stop() returns the error from asserting the core reset (Sashiko)
+> - depends on PM: without it the power domains are not attached
+> - Kick the vrings of up to four virtio devices, not only the first
+>
+> Changes in v3:
+
+[ ... ]
+
+> - The SRAM reg-names are sram-a3-0 and sram-a3-1; the remap bit is
+>   described as the manual has it: it shares SRAM A3_2 (512 KiB at
+>   0x07300000) with the MCU subsystem
+
+[Severity: High]
+There is no Signed-off-by: trailer in this commit, so it does not carry
+the Developer's Certificate of Origin and cannot be applied.
+
+The v3/v4 changelog also ended up in the commit body.  The author's
+Signed-off-by: should go above the --- separator, with the changelog
+below it so it stays out of git history.
+
+> diff --git a/drivers/remoteproc/sunxi_rproc.c b/drivers/remoteproc/sunxi_rproc.c
+> new file mode 100644
+> index 000000000000..0b486c1c1898
+> --- /dev/null
+> +++ b/drivers/remoteproc/sunxi_rproc.c
+
+[ ... ]
+
+> +VISIBLE_IF_KUNIT
+> +int sunxi_rproc_parse_fw(struct rproc *rproc, const struct firmware *fw)
+> +{
+> +	struct sunxi_rproc *priv = rproc->priv;
+> +	struct rproc_mem_entry *mem[SUNXI_RPROC_MAX_RMEM];
+> +	unsigned int i;
+> +	int ret;
+> +
+> +	for (i = 0; i < priv->num_rmem; i++) {
+> +		const struct sunxi_rproc_rmem *rmem = &priv->rmem[i];
+> +
+> +		mem[i] = rproc_mem_entry_init(priv->dev, rmem->va,
+> +					      (dma_addr_t)rmem->phys,
+> +					      rmem->size, (u32)rmem->phys, NULL,
+> +					      NULL, "%s", rmem->name);
+
+[Severity: Medium]
+For a memory-region that sits on one of the SRAMs (is_iomem), is the
+host physical address the right device address here?
+
+sunxi_rproc_add_dump_segments() translates the same SRAM host addresses
+with sunxi_rproc_sys_to_da(), and the header comment lists the E906's
+views of SRAM only at 0x3ffc0000 and 0x40000000, not at 0x0728xxxx.
+If the core cannot reach SRAM at its host address, firmware gets a
+carveout da it cannot use, and vrings allocated from an SRAM DMA pool
+get the same untranslated address, so virtio/rpmsg would fail or the
+core would access the wrong memory.
+
+Should SRAM-backed regions go through sunxi_rproc_sys_to_da() here as
+well?
+
+[ ... ]
+
+> +static int sunxi_rproc_probe(struct platform_device *pdev)
+> +{
+
+[ ... ]
+
+> +	rproc = devm_rproc_alloc(dev, dev_name(dev), &sunxi_rproc_ops,
+> +				 fw_name, sizeof(*priv));
+> +	if (!rproc)
+> +		return -ENOMEM;
+
+[ ... ]
+
+> +VISIBLE_IF_KUNIT
+> +int sunxi_rproc_suspend(struct device *dev)
+> +{
+> +	struct sunxi_rproc *priv = dev_get_drvdata(dev);
+> +	struct rproc *rproc = priv->rproc;
+> +	int ret = 0;
+> +
+> +	/*
+> +	 * A boot in progress sets the state only at its end: wait for it.
+> +	 * prepare() runs under the same lock and checks sleeping.
+> +	 */
+> +	mutex_lock(&rproc->lock);
+> +	if (rproc->state != RPROC_OFFLINE) {
+> +		dev_err(dev, "stop the remote processor before system sleep\n");
+> +		ret = -EBUSY;
+
+[Severity: Medium]
+Does this block system suspend by default on any board that ships the
+firmware?
+
+rproc_alloc() leaves auto_boot = true and probe never clears it, so the
+core boots to RPROC_RUNNING as soon as the firmware loads.  Every system
+suspend then aborts with -EBUSY until userspace writes stop to the
+remoteproc state file.  The commit message mentions the refusal but not
+that it applies out of the box.
+
+Shutting the core down in suspend and booting it again on resume, or
+defaulting auto_boot to false, would avoid this.
+
+[ ... ]
+
+> +static struct platform_driver sunxi_rproc_driver = {
+> +	.probe = sunxi_rproc_probe,
+> +	.remove = sunxi_rproc_remove,
+> +	.driver = {
+> +		.name = DRIVER_NAME,
+> +		.of_match_table = sunxi_rproc_of_match,
+> +		.pm = pm_sleep_ptr(&sunxi_rproc_pm_ops),
+
+[Severity: Low]
+This isn't a bug, but the dev_pm_ops pointer is normally wrapped with
+pm_ptr(), i.e. .pm = pm_ptr(&sunxi_rproc_pm_ops).
+DEFINE_SIMPLE_DEV_PM_OPS() already applies pm_sleep_ptr() to the
+callbacks.
+
+Tokens: 3620675 in / 83582 out / 2601386 cached

@@ -1,4 +1,4 @@
-From b26f8d1b56e6bea22a0c619927d58ae1e5122407 Mon Sep 17 00:00:00 2001
+From ea0b992adba4eb4b5243eb01df8f0001350d7aee Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:20 -0500
 Subject: [PATCH v4 3/7] dt-bindings: remoteproc: Add Allwinner A523 RISC-V

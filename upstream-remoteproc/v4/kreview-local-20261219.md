@@ -203,3 +203,15 @@ startup(). If a suspend-to-RAM cut the msgbox power (no power domain in the DT, 
 s2idle keeps it), a channel requested by the rproc would lose its RX interrupt until rebind. sun6i-msgbox has the same limit. Known Low,
 unchanged: kick burst can fill the core queue (-ENOBUFS, 100k stress passed). Builds: W=1 GCC 16.2 and clang 21.1, sparse C=2, UML KUnit 66/66.
 Verdict: CLEAN for code; one Low for the owner (msgbox resume).
+
+## Sashiko on the final patches 4 and 7 (2026-12-21)
+
+Run after the changelog audit and the 80-column wrap (`sashiko-final-20261221-p4.txt`, `-p7.txt`).
+
+| Patch | Finding | Severity | Result |
+|---|---|---|---|
+| 4, 7 | No Signed-off-by | High | Expected before signing. It showed that `git rebase --signoff` would put the trailer below the `---` notes, where `git am` drops it (tested). Signing command changed to `git interpret-trailers` (Lesson 6.8). |
+| 4 | Auto boot plus refused suspend blocks sleep by default | Medium | Owner decision 2026-12-20 (DESIGN_DECISIONS, "No system suspend support", do not re-raise). No change. |
+| 4 | SRAM carveout registered with the host address as da | Medium | By design (DESIGN_DECISIONS, "Vring pool in DRAM or SRAM"): virtio writes host addresses into the descriptors, the firmware maps them. Code comment added in `parse_fw()` (`3ab29be72255`), comment only. |
+| 4 | `.pm` uses `pm_sleep_ptr()`, not `pm_ptr()` | Low | Not changed: with `DEFINE_SIMPLE_DEV_PM_OPS`, 470 drivers in next-20261218 use `pm_sleep_ptr()` and 38 `pm_ptr()`. |
+| 7 | `test_prepare_unprepare_order()` skips `unprepare()` if `start()`/`stop()` fails | Low | Fixed (`3ab29be72255`): EXPECT instead of ASSERT. Checked by making `start()` fail: the test fails at that line, `unprepare()` runs, no clock warnings. UML KUnit 66/66. |
