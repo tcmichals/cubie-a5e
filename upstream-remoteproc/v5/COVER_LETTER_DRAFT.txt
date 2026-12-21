@@ -1,0 +1,67 @@
+Subject: [PATCH v5 0/7] Add Allwinner A523 message box and XuanTie E906 remoteproc support
+
+This series adds a driver for the message box of the Allwinner A523,
+A527 and T527 (sun55i) and a remoteproc driver for their T-Head XuanTie
+E906 RISC-V core, with bindings, DT nodes and KUnit tests.
+
+v4: https://lore.kernel.org/linux-sunxi/20261221165702.2096171-1-tcmichals@gmail.com/
+v3: https://lore.kernel.org/linux-sunxi/20261101185735.762559-1-tcmichals@gmail.com/
+
+Changes in v5 (details in each patch):
+  - Message box: check that a channel is active before completing TX or
+    writing a held message in sun55i_msgbox_tx_irq(), while masking and
+    acknowledging any unexpected remote-bank write interrupt bit
+    (Sashiko).
+  - Message box: read back interrupt enable/status registers after
+    masking or clearing in probe(), shutdown(), and the RX/TX interrupt
+    handlers to flush posted MMIO writes across the AHB/APB bridges, and
+    request exclusive reset controls to avoid leaking shared deassert
+    counts across unbind/rebind (Sashiko).
+  - KUnit: add __force to the __iomem casts in sun55i_msgbox_kunit.c,
+    allocate per-test software_node instances in sunxi_rproc_kunit.c so
+    consecutive tests are safe under CONFIG_DEBUG_KOBJECT_RELEASE, and
+    unregister the mock reset controller before removing its software
+    node (Sashiko).
+  - TBD: update with resolutions to owner questions Q1-Q3 and incoming
+    human maintainer review on v4.
+
+Notes for review:
+  - The remap register (0x07010364, PRCM) is shared with the DSP: bit 1
+    shares the 512 KiB SRAM A3_2 with the E906's subsystem, bit 0
+    belongs to the DSP. The driver maps only this register and
+    read-modify-writes bit 1, which is safe while no other Linux driver
+    writes it. It can move to a syscon or the R-CCU, or SRAM A3_2 can
+    be described through the sunxi SRAM driver (allwinner,sram), if
+    preferred.
+  - Message box: the mailbox core does not tell a controller when a
+    blocking send times out. A message held for a full FIFO can then
+    still be sent after the client got -ETIME, and its TX done can
+    complete a newer request. Closing this needs a change in the core.
+    The remoteproc driver does not block on sends (tx_block is false),
+    so it is not affected.
+  - System suspend with the E906 running is not supported: sleep would
+    cut power to the core and its SRAM, so the driver refuses it with
+    -EBUSY until the core is stopped.
+    The message box has no PM callbacks, as sun6i-msgbox: the receive
+    interrupt enable and the write threshold are set when a channel is
+    started (at remoteproc probe), so a sleep state that powers off the
+    block would need a resume handler. After suspend to idle with the
+    E906 stopped, the E906 starts and exchanges messages; suspend to
+    RAM was not tested.
+  - Merging: patches 1, 2 and 6 are for the mailbox tree, 3, 4 and 7
+    for remoteproc, and 5 for sunxi. Patch 5 needs the bindings in
+    patches 1 and 3.
+
+Testing on a Radxa Cubie A5E (A527), Linux 7.1 PREEMPT_RT and PREEMPT
+with the same driver and test files:
+  - TBD: re-run UML KUnit (with CONFIG_DEBUG_KOBJECT_RELEASE=y), board
+    KUnit, full 3-profile sweep, and lockdep/fail-nth checks after v5
+    changes land.
+
+Tools: Claude Code (Anthropic) and Gemini (Google) helped review the
+code against the v4 comments, write the KUnit tests, run the board tests
+and draft commit messages. Every change was reviewed by the author, and
+all tests above ran on the author's board.
+
+Thanks to Krzysztof Kozlowski and Uwe Kleine-König for reviewing v3,
+and to Krzysztof Kozlowski, Chen-Yu Tsai and Rob Herring for v1 and v2.

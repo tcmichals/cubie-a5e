@@ -11,8 +11,8 @@ This dashboard tracks all upstream Linux kernel submissions, mailing list thread
 | **RFC v1** | 2026-09-22 | [`20260922034711.190253-1-tcmichals@gmail.com`](https://lore.kernel.org/linux-sunxi/CAGb2v66_AaPnwErV72eF=KQ2k15spXA2UJcugnOcGcp5PAKVXw@mail.gmail.com/) | **Superseded**<br>Initial RFC submission (7 patches). Reviewed by Krzysztof Kozlowski, Rob Herring, and Chen-Yu Tsai. |
 | **v2** | 2026-09-26 | [`20260927002021.797069-1-tcmichals@gmail.com`](https://lore.kernel.org/linux-sunxi/20260927002021.797069-1-tcmichals@gmail.com/) | **Reviewed**<br>Added 68 in-tree KUnit tests. Flagged for: `last_tx_done` pacing (`M2`), big-endian mock MMIO (`K2`), DT `reg-names` enum (`D1`), and unconstrained interrupts (`D2`). |
 | **v3** | 2026-11-01 | [lore](https://lore.kernel.org/linux-sunxi/20261101185735.762559-1-tcmichals@gmail.com/)<br>Standalone top-level thread | **Sent; reviewed (archived)**<br>• 8 replies: Krzysztof (1/7, 3/7), Uwe (2/7, 4/7), Sashiko (1/7, 2/7, 4/7, 7/7), kernel test robot (7/7). Ledger and verbatim emails: [v3/COMMENTS.md](v3/COMMENTS.md). |
-| **v4** | 2026-12-21 | [lore](https://lore.kernel.org/linux-sunxi/20261221165702.2096171-1-tcmichals@gmail.com/)<br>Standalone top-level thread | **Sent; awaiting review**<br>Based on next-20261218. Reply to Krzysztof's v3 3/7 in `v4/replies/krzysztof-v3-3of7.eml`. |
-| **v4** | Pending export | Not sent yet | **Technically ready; awaiting owner export & send**<br>• All v3 findings resolved (TX write IRQ only, crash IRQ removed, `memory-region` description updated, `vq_work` locking, `PM=n`, sparse `C=2`, 60/60 board KUnit, 100% line coverage, RT/lockdep/FAILSLAB board sweep PASS).<br>• Remaining owner steps: [v4/PRESEND_CHECKLIST.md](v4/PRESEND_CHECKLIST.md) §4. |
+| **v4** | 2026-12-21 | [lore](https://lore.kernel.org/linux-sunxi/20261221165702.2096171-1-tcmichals@gmail.com/)<br>Standalone top-level thread | **Sent; under review**<br>• Based on `next-20261218`. Reply to Krzysztof's v3 3/7 in `v4/replies/krzysztof-v3-3of7.eml`.<br>• 6 Sashiko replies ingested so far (0 High, 10 Medium, 3 Low; 0 on 1/7); awaiting human maintainer review. Ledger and verbatim emails: [v4/COMMENTS.md](v4/COMMENTS.md). |
+| **v5** | In prep | Not sent yet | **Workspace created (`v5/`)**<br>• 8 code/KUnit fixes planned + 3 owner yes/no questions (`Q1`–`Q3`) tracked in [v5/V4_TO_V5_RECONCILIATION_CHECKLIST.md](v5/V4_TO_V5_RECONCILIATION_CHECKLIST.md) while awaiting human maintainer feedback on v4. |
 
 ---
 
@@ -61,12 +61,16 @@ upstream-remoteproc/
 │   ├── v3-*.patch              # archived v3 series
 │   ├── COVER_LETTER_DRAFT.txt  # archived v3 cover letter
 │   └── review/                 # pre-send reviews and the scoring answer key
-└── v4/                         # v4 patch series workspace (active)
-    ├── README.md               # v4 workspace status
-    ├── COVER_LETTER_DRAFT.txt  # finalized v4 cover letter draft
-    ├── REPLIES_DRAFT.md        # post-send v3 reply draft
+├── v4/                         # v4 patch series archive (sent 2026-12-21)
+│   ├── v4-*.patch              # archived v4 series (next-20261218)
+│   ├── emails/                 # 6 raw Sashiko review .eml files from Lore (so far)
+│   ├── COMMENTS.md             # verbatim v4 review emails & v5 resolution ledger
+│   └── review/                 # v4 concurrency, coverage, and kreview/sashiko reports
+└── v5/                         # v5 patch series workspace (active)
+    ├── README.md               # v5 workspace status
+    ├── V4_TO_V5_RECONCILIATION_CHECKLIST.md # 1-to-1 v4 → v5 reconciliation & Q1–Q3
     ├── PRESEND_CHECKLIST.md    # build, test, review, and §4 Send gates
-    └── review/                 # v4 concurrency, coverage, and kreview/kseries reports
+    └── COVER_LETTER_DRAFT.txt  # v5 cover letter draft
 ```
 
 ---

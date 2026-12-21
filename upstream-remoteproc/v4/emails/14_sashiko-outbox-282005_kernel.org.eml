@@ -1,0 +1,152 @@
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=100.103.45.18
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1797873457;
+	b=smvvtw8yx86DRfX7bnC7BOsEb0yjv77ipx+tJWgn+I3K/RuOas+pPTjrdfxJOWb0nL7V
+	 i+Q/UASUwwPOHN5opjd7LTEKDXWyG5kCUUHEhLb/59Qyj/l2VZ7DgfTQLwtWFwu5paRJi
+	 S6abJeRXYRQS9ANHrIGRiSzATCpXH1Ztkoit67qOk1xPMQfZmcyR+1LYq/VGj879hT7Sl
+	 6HEC2AAEsFx2pEFWqA/+CyxOl7VMvc1J0dVvhA74YczNPGQSQN3hBwGsA652V9fZY9PqZ
+	 kYLIkXZyz789Ujcb1eI6WxA43IYzCr+xNxs96F3f0rJMOwDGktJ4QAK5awa5atREFYA==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1797873457;
+	h=Received:DKIM-Signature:Message-ID:From:Subject:Reply-To:To:Cc:
+	 In-Reply-To:References:Content-Type:Content-Transfer-Encoding:
+	 MIME-Version:Date;
+	bh=0Gvg1bNn95AJXQN2J5CviTL+hH78mxjLb1FSAVHvHd4=;
+	b=HDNMdxIJafFj/lgHf6N7h4zU7X3Vikql4spKTr2u7PRTEa2SSBkLHQawz9+u937qy8Xi
+	 oUuzS15iavo3Q3+/iRn5rOyYaqhRitLJTaD0MH281jlJzI+lF6w55PCKfxdEQq+2g1+hN
+	 ebF1SP1EfWLmbnPooG25DTlqeqeqR5b79VwiGTHuoJP4o836iMPRys61iR65QvozOsOS0
+	 mFx4GziLf58W+GvtkwefXWf3SjvvxkqZCDe1GPnT2lqPoaxNtyFrSosQp2meNDbmPXdv6
+	 Rv/yPEqthTDJu1rnHVbBpWKmsWMeWBKnnd9huLvJmBNu0L27Z9M86a/3CRBiLSo7FSQ==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dkim=pass header.d=kernel.org header.i=@kernel.org header.a=rsa-sha256
+ header.s=k20260515 header.b=KmdOBmLz;
+	arc=none smtp.remote-ip=100.103.45.18
+Received: from smtp.kernel.org (quasi.space.kernel.org [100.103.45.18])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 2B6B660A260E;
+	Mon, 21 Dec 2026 17:17:37 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=kernel.org header.i=@kernel.org
+ header.a=rsa-sha256 header.s=k20260515 header.b=KmdOBmLz
+Received: by smtp.kernel.org (Postfix) with ESMTPSA id A69FB1F008B4;
+	Mon, 21 Dec 2026 17:17:36 +0000 (UTC)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=kernel.org;
+	s=k20260515; t=1797873457;
+	bh=0Gvg1bNn95AJXQN2J5CviTL+hH78mxjLb1FSAVHvHd4=;
+	h=From:Subject:Reply-To:To:Cc:In-Reply-To:References:Date;
+	b=KmdOBmLzrKBROxOEDj/WA2FWVAA248TZDIQm5bB+lrxx3BhavM06dXKiN5a1S5AXh
+	 caKsA6LdySkihBPMr6apdgWKSQEFrYyfGdE+/jdi4Sri8Xq8F6ZCcbVgmUTTai0mjj
+	 zt6RDVnKsD9Cu/tpY80Wu/A8/wObi8LLYCaCD64MTUz/VmTbNyL6X1VKwkepJGU5lC
+	 4zvk37BLDVq6mTkrQCeXrXTdLc5NdDXqZlJYT9mQ+qGuhYATCuuTkSvhQlDBdplcV2
+	 3HgXQy/IYh/pB5iystpGmi2dWZlKPD5wnc6kIhMX/7GUAWpzeY7KAEFLb9uevNxlhP
+	 VTWdW8lZxvXnA==
+Message-ID: <sashiko-outbox-282005@kernel.org>
+From: sashiko-bot@kernel.org
+Subject: Re: [PATCH v4 4/7] remoteproc: sunxi: Add Allwinner A523 XuanTie
+ E906 driver
+Reply-To: sashiko-reviews@lists.linux.dev
+To: "Tim Michals" <tcmichals@gmail.com>
+Cc: linux-sunxi@lists.linux.dev, devicetree@vger.kernel.org, robh@kernel.org,
+ conor+dt@kernel.org
+In-Reply-To: <20261221165702.2096171-5-tcmichals@gmail.com>
+References: <20261221165702.2096171-1-tcmichals@gmail.com>
+ <20261221165702.2096171-5-tcmichals@gmail.com>
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+X-Mailing-List: linux-sunxi@lists.linux.dev
+List-Id: <linux-sunxi.lists.linux.dev>
+List-Post: <mailto:linux-sunxi@lists.linux.dev>
+List-Help: <mailto:linux-sunxi+help@lists.linux.dev>
+List-Subscribe: <mailto:linux-sunxi+subscribe@lists.linux.dev>
+List-Unsubscribe: <mailto:linux-sunxi+unsubscribe@lists.linux.dev>
+List-Owner: <mailto:linux-sunxi+owner@lists.linux.dev>
+Precedence: list
+MIME-Version: 1.0
+Date: Mon, 21 Dec 2026 17:17:36 +0000
+
+Thank you for your contribution! Sashiko AI review found 2 potential
+issues to consider:
+- [Medium] remoteproc: sunxi: unlocked RMW on shared R-PRCM remap
+  register
+- [Medium] remoteproc: sunxi: stale mailbox state persists across stop
+  and restart
+--
+
+commit aa0ab68ade177ec74453cece157fbdfcae58b81f
+Author: Tim Michals <tcmichals@gmail.com>
+
+remoteproc: sunxi: Add Allwinner A523 XuanTie E906 driver
+
+This commit adds a remoteproc driver for the XuanTie E906 RISC-V core on
+Allwinner A523, A527, and T527 SoCs, handling power domains, resets, clocks,
+SRAM mapping, reserved memory carveouts, and mailbox-based virtio kicks.
+
+> diff --git a/drivers/remoteproc/sunxi_rproc.c b/drivers/remoteproc/sunxi_=
+rproc.c
+> new file mode 100644
+> index 0000000000000..79b96ef6596b2
+> --- /dev/null
+> +++ b/drivers/remoteproc/sunxi_rproc.c
+
+[ ... ]
+
+> +	/*
+> +	 * The remap register sits in the PRCM block and is shared with the DSP,
+> +	 * so map it without claiming the region.
+> +	 */
+> +	res =3D platform_get_resource_byname(pdev, IORESOURCE_MEM, "remap");
+> +	if (!res)
+> +		return dev_err_probe(dev, -EINVAL,
+> +				     "missing 'remap' register\n");
+> +	priv->remap_va =3D devm_ioremap(dev, res->start, resource_size(res));
+
+[Severity: Medium]
+Can the unlocked read-modify-write on priv->remap_va in sunxi_rproc_prepare=
+()
+and sunxi_rproc_unprepare() clobber concurrent updates to this shared
+register?
+
+Both functions run sunxi_rproc_readl() and sunxi_rproc_writel() under
+rproc->lock, which does not serialize against another consumer such as a
+HiFi4 DSP driver updating other bits in the same R-PRCM register.  Exposing
+a raw 4-byte slice of the shared R-PRCM block via reg also locks an
+unclaimable overlapping mapping into the DT ABI.  Modeling the PRCM block as
+a syscon and toggling bit 1 with regmap_update_bits() would serialize
+cross-driver updates and avoid the overlapping region.
+
+[ ... ]
+
+> +		/* One channel: kicks to the core and notifications from it */
+> +		priv->mbox_chan =3D mbox_request_channel(&priv->cl, 0);
+> +		if (IS_ERR(priv->mbox_chan)) {
+> +			ret =3D PTR_ERR(priv->mbox_chan);
+> +			priv->mbox_chan =3D NULL;
+> +			return dev_err_probe(dev, ret,
+> +					     "failed to request mailbox\n");
+> +		}
+
+[Severity: Medium]
+Does keeping priv->mbox_chan open across sunxi_rproc_stop() and
+sunxi_rproc_unprepare() leave stale mailbox TX state behind when the core is
+restarted?
+
+If the E906 hangs and stops draining its 8-entry RX FIFO while the host
+keeps kicking, the 8th kick fills the FIFO, arms the RV write IRQ in
+sun55i_msgbox_send_data(), and leaves chan->active_req pending in the
+mailbox core.  Subsequent kicks then accumulate in chan->msg_data[] up to
+MBOX_TX_QUEUE_LEN.
+
+Because sunxi_rproc_free_mbox() only runs on probe failure or driver
+removal, neither sun55i_msgbox_shutdown() nor mbox_clean_and_put_channel()
+runs when the core is stopped and powered off.  On the next boot, new kicks
+either fail immediately with -ENOBUFS or flush up to 20 stale kicks from the
+previous run into the new firmware once it reads from its FIFO.  Releasing
+the channel on stop or unprepare and re-requesting it on prepare or start
+would reset both the mailbox core and sun55i-msgbox cleanly across runs.
+
+--=20
+Sashiko AI review =C2=B7 https://sashiko.dev/#/patchset/20261221165702.2096=
+171-1-tcmichals@gmail.com?part=3D4

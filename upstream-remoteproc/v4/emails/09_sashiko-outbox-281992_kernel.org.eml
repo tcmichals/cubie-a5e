@@ -1,0 +1,128 @@
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=100.103.45.18
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1797872823;
+	b=YVx1Z+P+h5TAZ+ezNbANkiKY18WQXrtE/YI2FOYlxf7tnK6Ot9XRrShOPKwhOdZfm1fm
+	 uN+AuRfRiLyvDbUJHdmGqzJ1GhNB/w1WQGgOiAMX+5/CfAw6XSIR4hizWnaR+nSAZmu9f
+	 C5Q4gF/KgP/ftWoZYVseKIJIzVtnI+JkoZAkdoqkji565/kVZya/kvC5UXmaRwLo3TA+F
+	 h/hvz2uNvuXxHaSt5McpnAACxtBpO9+lanDAobsLoJlvPziYWxGa/gg5a6aYgvqc3wuZi
+	 8HXU8Vg5OtipO9V0G9bjZOX2VbI+dpq1VtNnmDeYG9igsSRTGK57V5WeqrMNIKz8YnA==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1797872823;
+	h=Received:DKIM-Signature:Message-ID:From:Subject:Reply-To:To:Cc:
+	 In-Reply-To:References:Content-Type:Content-Transfer-Encoding:
+	 MIME-Version:Date;
+	bh=egV98fQ/B0ujMWXPFsZcGGIHjn7Ur1gTGUY3FFDdVNM=;
+	b=Jfb5NqD6CK0IyPRKTVMSMIOaZf3k2PSttslTNRMFs7gFZDUIIfFd5UsHzQdYLyCKeoqy
+	 0Ho6uI1Y2HRy6Se+KMq8uDRg9osI9FADAJ3g+/3FB/CzoG6iSi3gHPF8bPOBQStvdKAy3
+	 oNQnCsKj91PUZ+XfgPZCV47Kg9lGcWYCeo2X926Z8mLMnfUKrLrzNQLc7VbhGZBCUVKBe
+	 pGk9IFz8KjuRKNwFq+s6ij5f+MH7y2IGyyWuCRoXb/uVRl3NuGH3ar534a/Dgq+tCUPix
+	 //wEZjgECIismOyXMNb5RZl1DSQ+9wmXXw2MxzTcLGJRao4DUgENJfUfcfCaZw4GmAg==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dkim=pass header.d=kernel.org header.i=@kernel.org header.a=rsa-sha256
+ header.s=k20260515 header.b=ZX8TWojj;
+	arc=none smtp.remote-ip=100.103.45.18
+Received: from smtp.kernel.org (quasi.space.kernel.org [100.103.45.18])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id 4F6FD606A31A;
+	Mon, 21 Dec 2026 17:07:03 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=kernel.org header.i=@kernel.org
+ header.a=rsa-sha256 header.s=k20260515 header.b=ZX8TWojj
+Received: by smtp.kernel.org (Postfix) with ESMTPSA id A11811F000D9;
+	Mon, 21 Dec 2026 17:07:02 +0000 (UTC)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=kernel.org;
+	s=k20260515; t=1797872822;
+	bh=egV98fQ/B0ujMWXPFsZcGGIHjn7Ur1gTGUY3FFDdVNM=;
+	h=From:Subject:Reply-To:To:Cc:In-Reply-To:References:Date;
+	b=ZX8TWojjkrBSE704OqgO1OEjWbmkaAGY+9WzFh0kvDuAI3PHshXUkOYS6J+VzWL5X
+	 0Eom08qTX5LRm7ca1ADwCmSvXPE6/FiJJSCkm8ZnEI79x+93Ps27cETD/BauYdP8dt
+	 ZxZVAtuEWqFIz4c35xw37UKucvCPnXg47Q23GaTyXE5hkm5wnvLmSe0HtYG4EXQbwU
+	 Ylhed1XKZB8fhzzi+sq5RgO8si59AhMVEUa1WHJQ4O/XdtdXzD5fO2SoUS3k6+nNmH
+	 ZCIpS+XTAnbG4uP/i3R66yT+TjheWUrK2ZFqJXF8e8aa3aH7yXqFDl3bzbKtqOBSlh
+	 kFZuVFoEpobfw==
+Message-ID: <sashiko-outbox-281992@kernel.org>
+From: sashiko-bot@kernel.org
+Subject: Re: [PATCH v4 3/7] dt-bindings: remoteproc: Add Allwinner A523
+ RISC-V remote processor
+Reply-To: sashiko-reviews@lists.linux.dev
+To: "Tim Michals" <tcmichals@gmail.com>
+Cc: linux-sunxi@lists.linux.dev, devicetree@vger.kernel.org, robh@kernel.org,
+ conor+dt@kernel.org
+In-Reply-To: <20261221165702.2096171-4-tcmichals@gmail.com>
+References: <20261221165702.2096171-1-tcmichals@gmail.com>
+ <20261221165702.2096171-4-tcmichals@gmail.com>
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+X-Mailing-List: linux-sunxi@lists.linux.dev
+List-Id: <linux-sunxi.lists.linux.dev>
+List-Post: <mailto:linux-sunxi@lists.linux.dev>
+List-Help: <mailto:linux-sunxi+help@lists.linux.dev>
+List-Subscribe: <mailto:linux-sunxi+subscribe@lists.linux.dev>
+List-Unsubscribe: <mailto:linux-sunxi+unsubscribe@lists.linux.dev>
+List-Owner: <mailto:linux-sunxi+owner@lists.linux.dev>
+Precedence: list
+MIME-Version: 1.0
+Date: Mon, 21 Dec 2026 17:07:02 +0000
+
+Thank you for your contribution! Sashiko AI review found 1 potential
+issue to consider:
+- [Medium] dt-bindings: remoteproc: shared PRCM remap register in
+  required reg
+--
+
+commit 52708e8075ae988636d0e6b4cdecb6d6e3533aaf
+Author: Tim Michals <tcmichals@gmail.com>
+
+dt-bindings: remoteproc: Add Allwinner A523 RISC-V remote processor
+
+This commit adds the Device Tree binding schema for the Allwinner
+A523/A527/T527 XuanTie E906 RISC-V remote processor, describing its
+registers, clocks, resets, power domains, mailbox, and optional reserved
+memory regions.
+
+> diff --git a/Documentation/devicetree/bindings/remoteproc/allwinner,sun55=
+i-a523-rproc.yaml b/Documentation/devicetree/bindings/remoteproc/allwinner,=
+sun55i-a523-rproc.yaml
+> new file mode 100644
+> index 0000000000000..372665b3aab7c
+> --- /dev/null
+> +++ b/Documentation/devicetree/bindings/remoteproc/allwinner,sun55i-a523-=
+rproc.yaml
+> @@ -0,0 +1,152 @@
+
+[ ... ]
+
+> +  reg:
+> +    items:
+> +      - description: Configuration block, including the boot address reg=
+ister
+> +      - description: SRAM A3_0, the core's dedicated SRAM space 0
+> +      - description: SRAM A3_1, the core's SRAM space 1
+> +      - description: SRAM remap control register
+> +
+> +  reg-names:
+> +    items:
+> +      - const: cfg
+> +      - const: sram-a3-0
+> +      - const: sram-a3-1
+> +      - const: remap
+
+[Severity: Medium]
+Should the shared PRCM SRAM remap register (0x07010364) be a required reg
+entry on this remoteproc node?
+
+As the description notes, this 4-byte PRCM register is shared with the
+HiFi4 DSP.  Claiming it directly in reg causes an -EBUSY resource conflict
+when a HiFi4 DSP driver reserves the same range, or forces drivers to
+bypass reservation and race on read-modify-write updates to the register.
+
+Referencing the shared PRCM register through a syscon/regmap phandle (or a
+dedicated PRCM controller) would allow synchronized access without locking
+in a conflicting DT ABI.
+
+--=20
+Sashiko AI review =C2=B7 https://sashiko.dev/#/patchset/20261221165702.2096=
+171-1-tcmichals@gmail.com?part=3D3
