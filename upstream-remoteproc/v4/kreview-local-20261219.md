@@ -179,3 +179,27 @@ tip `b25b74b7e623`, driver files identical to 7.1.
 - Tier 1 to 5: no change since the earlier passes (bindings, msgbox, teardown order, peers). W=1 GCC and clang, sparse C=2 clean;
   CONFIG_PM=n not applicable (depends on PM). UML KUnit 66/66.
 Verdict: CLEAN for code. Open: board run of the final code (the lockdep run in progress has the suspend lock, not the sleeping flag).
+
+## Full /kreview of both drivers with semcode (2026-12-20)
+Final code: 7.1 `dc4e72b1d90f` = v4 tip `b25b74b7e623` (driver files identical), semcode index at `dc4e72b1d90f`
+(`file_survey`, `find_function`, `find_callers` of prepare/stop/rproc_prepare_device/rproc_stop, core functions read). review-prompts
+`5865de7`: review-core, callstack, false-positive, pm, locking, workqueue, kunit.
+- Tier 1 (bindings): unchanged since the 2026-12-19 pass; dt_binding_check clean on next-20261218. PASS.
+- Tier 2 (msgbox): FIFO never written full (count read under the lock, message held); write status cleared and armed in the same locked
+  section as the FIFO write; RX pending cleared after the drain (D13); drain capped at FIFO_MAX; `mbox_chan_received_data()` and
+  `mbox_chan_txdone()` called outside `mbox->lock`; send_data() returns 0 and holds the message (no dangling `msg_data`); a held message is
+  dropped by the next send_data() after a timeout (core calls send_data() only with no active request). PASS.
+- Tier 3 (rproc unwinding): prepare() unwinds in reverse; parse_fw() allocates every entry before adding any; probe failure after
+  `mbox_request_channel()` only at `rproc_add()`, which frees the channel; remove: `rproc_del()`, then the channel, then `cancel_work_sync()`;
+  the ordered workqueue is devm and outlives remove(); devm order: runtime PM disabled before the power domains are detached. PASS.
+- Tier 4 (races): RX handler vs shutdown: enable checked under the lock, `synchronize_irq(mbox->irq)` before the core clears `chan->cl`;
+  TX handler vs shutdown: `free_irq()`/`synchronize_irq()` on the TX line before return; vq_work takes `rproc->lock` and runs only in
+  RUNNING (an rx before `rproc_add()` or after stop does nothing); no crash IRQ in this driver; suspend/prepare/resume serialised by
+  `rproc->lock`. PREEMPT_RT: handlers are forced threaded, `synchronize_irq()` waits for the threads. PASS.
+- Tier 5 (peers): vq_work as stm32/imx_dsp; stop returns the reset error as stm32/imx; no msgbox PM as sun6i-msgbox. PASS.
+- Tier 6: no finding conflicts with a decision.
+Findings: none High or Medium. Low, new: the msgbox has no resume handler; the RX enable and the write threshold are written only in
+startup(). If a suspend-to-RAM cut the msgbox power (no power domain in the DT, the CCU does not save it; depends on TF-A, not measured;
+s2idle keeps it), a channel requested by the rproc would lose its RX interrupt until rebind. sun6i-msgbox has the same limit. Known Low,
+unchanged: kick burst can fill the core queue (-ENOBUFS, 100k stress passed). Builds: W=1 GCC 16.2 and clang 21.1, sparse C=2, UML KUnit 66/66.
+Verdict: CLEAN for code; one Low for the owner (msgbox resume).
