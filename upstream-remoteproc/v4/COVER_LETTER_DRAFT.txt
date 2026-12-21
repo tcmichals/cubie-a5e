@@ -40,6 +40,8 @@ Changes in v4 (details in each patch):
   - KUnit: the tests move to drivers/mailbox/tests/ and
     drivers/remoteproc/tests/, and the remoteproc test symbol is renamed
     SUNXI_RPROC_KUNIT_TEST.
+  - Both drivers and their tests: lines wrapped to 80 columns where a
+    clean break exists.
   - Rebased on next-20261218.
 
 Notes for review:

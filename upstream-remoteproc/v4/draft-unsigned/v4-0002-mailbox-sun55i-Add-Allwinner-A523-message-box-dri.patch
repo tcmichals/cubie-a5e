@@ -1,4 +1,4 @@
-From 4fc54eb7ccde7c03479d1f25b26a2941b21bf133 Mon Sep 17 00:00:00 2001
+From 4067bdd6fe643e8fb2b574c4dd00b4a6a5201d52 Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Thu, 15 Oct 2026 19:46:20 -0500
 Subject: [PATCH v4 2/7] mailbox: sun55i: Add Allwinner A523 message box driver
@@ -90,9 +90,9 @@ Changes in v3:
  MAINTAINERS                     |   7 +
  drivers/mailbox/Kconfig         |  12 +
  drivers/mailbox/Makefile        |   2 +
- drivers/mailbox/sun55i-msgbox.c | 593 ++++++++++++++++++++++++++++++++
+ drivers/mailbox/sun55i-msgbox.c | 607 ++++++++++++++++++++++++++++++++
  drivers/mailbox/sun55i-msgbox.h |  95 +++++
- 5 files changed, 709 insertions(+)
+ 5 files changed, 723 insertions(+)
  create mode 100644 drivers/mailbox/sun55i-msgbox.c
  create mode 100644 drivers/mailbox/sun55i-msgbox.h
 
@@ -152,10 +152,10 @@ index e6c69e331003..abef0f5e65c4 100644
  obj-$(CONFIG_QCOM_CPUCP_MBOX)	+= qcom-cpucp-mbox.o
 diff --git a/drivers/mailbox/sun55i-msgbox.c b/drivers/mailbox/sun55i-msgbox.c
 new file mode 100644
-index 000000000000..9c591a741fd3
+index 000000000000..6aaccc865f1b
 --- /dev/null
 +++ b/drivers/mailbox/sun55i-msgbox.c
-@@ -0,0 +1,593 @@
+@@ -0,0 +1,607 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Allwinner sun55i (A523) Message Box driver
@@ -238,8 +238,8 @@ index 000000000000..9c591a741fd3
 + * bit.
 + * Returns the number of messages read.
 + */
-+static int sun55i_msgbox_rx_drain(struct sun55i_msgbox *mbox, int local_n, int p,
-+				  u32 *msgs)
++static int sun55i_msgbox_rx_drain(struct sun55i_msgbox *mbox, int local_n,
++				  int p, u32 *msgs)
 +{
 +	void __iomem *base = mbox->regs[SUN55I_PROC_ARM];
 +	int count = 0;
@@ -247,7 +247,8 @@ index 000000000000..9c591a741fd3
 +	lockdep_assert_held(&mbox->lock);
 +
 +	while (count < SUN55I_FIFO_MAX &&
-+	       (sun55i_msgbox_readl(base + SUN55I_MSGBOX_MSG_STATUS(local_n, p)) &
++	       (sun55i_msgbox_readl(base +
++				    SUN55I_MSGBOX_MSG_STATUS(local_n, p)) &
 +		SUN55I_MSGBOX_MSG_NUM_MASK))
 +		msgs[count++] = sun55i_msgbox_readl(base + SUN55I_MSGBOX_MSG_FIFO(local_n, p));
 +
@@ -324,8 +325,9 @@ index 000000000000..9c591a741fd3
 + * before enabling, so a stale bit does not fire at once; if a slot has been
 + * freed meanwhile the clear is ignored and the IRQ fires, as it should.
 + */
-+static void __sun55i_msgbox_tx_irq_enable(struct sun55i_msgbox *mbox, int remote_id,
-+					  int remote_n, int p, bool enable)
++static void __sun55i_msgbox_tx_irq_enable(struct sun55i_msgbox *mbox,
++					  int remote_id, int remote_n, int p,
++					  bool enable)
 +{
 +	void __iomem *base = mbox->regs[remote_id];
 +	void __iomem *reg = base + SUN55I_MSGBOX_WRITE_IRQ_ENABLE(remote_n);
@@ -351,7 +353,8 @@ index 000000000000..9c591a741fd3
 +	struct sun55i_msgbox *mbox = tx->mbox;
 +	const struct sun55i_route *route = &sun55i_msgbox_routes[tx->local_n];
 +	void __iomem *base = mbox->regs[route->remote_id];
-+	struct mbox_chan *chans = &mbox->controller.chans[tx->local_n * SUN55I_CHANS_PER_PROC];
++	struct mbox_chan *chans =
++		&mbox->controller.chans[tx->local_n * SUN55I_CHANS_PER_PROC];
 +	unsigned long flags, done = 0;
 +	u32 en, pend;
 +	int p;
@@ -414,10 +417,11 @@ index 000000000000..9c591a741fd3
 +
 +	mutex_lock(&mbox->tx_irq_lock);
 +	if (!tx->users) {
-+		ret = request_irq(tx->irq, sun55i_msgbox_tx_irq, 0, tx->name, tx);
++		ret = request_irq(tx->irq, sun55i_msgbox_tx_irq, 0,
++				  tx->name, tx);
 +		if (ret)
-+			dev_err(mbox->controller.dev, "failed to request %s: %d\n",
-+				tx->name, ret);
++			dev_err(mbox->controller.dev,
++				"failed to request %s: %d\n", tx->name, ret);
 +	}
 +	if (!ret)
 +		tx->users++;
@@ -434,7 +438,7 @@ index 000000000000..9c591a741fd3
 +	if (!--tx->users) {
 +		free_irq(tx->irq, tx);
 +	} else {
-+		/* The line stays in use: wait for a running handler to finish */
++		/* The line stays in use: let a running handler finish */
 +		synchronize_irq(tx->irq);
 +	}
 +	mutex_unlock(&mbox->tx_irq_lock);
@@ -508,8 +512,8 @@ index 000000000000..9c591a741fd3
 +	sun55i_msgbox_chan_to_route(n, &local_n, &p, &remote_id, &remote_n);
 +
 +	/*
-+	 * Get the TX-done line before the receive IRQ is enabled: on failure the
-+	 * core clears chan->cl, which a receive handler must not be using.
++	 * Get the TX-done line before the receive IRQ is enabled: on failure
++	 * the core clears chan->cl, which a receive handler must not be using.
 +	 */
 +	sun55i_msgbox_writel(SUN55I_MSGBOX_WR_IRQ_THR_ONE_FREE, mbox->regs[remote_id] +
 +			     SUN55I_MSGBOX_WRITE_IRQ_THRESHOLD(remote_n, p));
@@ -523,9 +527,11 @@ index 000000000000..9c591a741fd3
 +	spin_lock_irqsave(&mbox->lock, flags);
 +	clear_bit(n, &mbox->shutting_down);
 +	sun55i_msgbox_rx_drain(mbox, local_n, p, stale);
-+	val = sun55i_msgbox_readl(base + SUN55I_MSGBOX_READ_IRQ_ENABLE(local_n));
++	val = sun55i_msgbox_readl(base +
++				  SUN55I_MSGBOX_READ_IRQ_ENABLE(local_n));
 +	val |= SUN55I_MSGBOX_RD_IRQ_EN_BIT(p);
-+	sun55i_msgbox_writel(val, base + SUN55I_MSGBOX_READ_IRQ_ENABLE(local_n));
++	sun55i_msgbox_writel(val,
++			     base + SUN55I_MSGBOX_READ_IRQ_ENABLE(local_n));
 +	spin_unlock_irqrestore(&mbox->lock, flags);
 +
 +	return 0;
@@ -550,14 +556,16 @@ index 000000000000..9c591a741fd3
 +	 */
 +	spin_lock_irqsave(&mbox->lock, flags);
 +	set_bit(n, &mbox->shutting_down);
-+	val = sun55i_msgbox_readl(base + SUN55I_MSGBOX_READ_IRQ_ENABLE(local_n));
++	val = sun55i_msgbox_readl(base +
++				  SUN55I_MSGBOX_READ_IRQ_ENABLE(local_n));
 +	val &= ~SUN55I_MSGBOX_RD_IRQ_EN_BIT(p);
-+	sun55i_msgbox_writel(val, base + SUN55I_MSGBOX_READ_IRQ_ENABLE(local_n));
++	sun55i_msgbox_writel(val,
++			     base + SUN55I_MSGBOX_READ_IRQ_ENABLE(local_n));
 +	__clear_bit(n, &mbox->tx_held);
 +	__sun55i_msgbox_tx_irq_enable(mbox, remote_id, remote_n, p, false);
 +	spin_unlock_irqrestore(&mbox->lock, flags);
 +
-+	/* The handler delivers outside the lock: let it finish with this channel */
++	/* The handler delivers outside the lock: let it finish */
 +	synchronize_irq(mbox->irq);
 +
 +	/* Release the line only if this channel's startup() got it */
@@ -676,10 +684,12 @@ index 000000000000..9c591a741fd3
 +	 * left on.
 +	 */
 +	for (local_n = 0; local_n < SUN55I_NUM_ROUTES; local_n++) {
-+		const struct sun55i_route *route = &sun55i_msgbox_routes[local_n];
++		const struct sun55i_route *route =
++			&sun55i_msgbox_routes[local_n];
 +		void __iomem *base = mbox->regs[SUN55I_PROC_ARM];
-+		void __iomem *wr_en = mbox->regs[route->remote_id] +
-+				      SUN55I_MSGBOX_WRITE_IRQ_ENABLE(route->remote_n);
++		void __iomem *wr_en =
++			mbox->regs[route->remote_id] +
++			SUN55I_MSGBOX_WRITE_IRQ_ENABLE(route->remote_n);
 +		u32 val = sun55i_msgbox_readl(wr_en);
 +		int p;
 +
@@ -696,7 +706,8 @@ index 000000000000..9c591a741fd3
 +	if (irq < 0)
 +		return irq;
 +
-+	ret = devm_request_irq(dev, irq, sun55i_msgbox_irq, 0, dev_name(dev), mbox);
++	ret = devm_request_irq(dev, irq, sun55i_msgbox_irq, 0,
++			       dev_name(dev), mbox);
 +	if (ret)
 +		return dev_err_probe(dev, ret, "failed to request irq\n");
 +	mbox->irq = irq;
@@ -708,7 +719,8 @@ index 000000000000..9c591a741fd3
 +	 * is started.
 +	 */
 +	for (local_n = 0; local_n < SUN55I_NUM_ROUTES; local_n++) {
-+		const struct sun55i_route *route = &sun55i_msgbox_routes[local_n];
++		const struct sun55i_route *route =
++			&sun55i_msgbox_routes[local_n];
 +		struct sun55i_tx_irq *tx = &mbox->tx_irqs[local_n];
 +
 +		tx->mbox = mbox;
@@ -717,7 +729,8 @@ index 000000000000..9c591a741fd3
 +		if (tx->irq < 0)
 +			return tx->irq;
 +
-+		tx->name = devm_kasprintf(dev, GFP_KERNEL, "%s-%s", dev_name(dev), route->name);
++		tx->name = devm_kasprintf(dev, GFP_KERNEL, "%s-%s",
++					  dev_name(dev), route->name);
 +		if (!tx->name)
 +			return -ENOMEM;
 +	}
@@ -726,7 +739,8 @@ index 000000000000..9c591a741fd3
 +
 +	ret = devm_mbox_controller_register(dev, &mbox->controller);
 +	if (ret)
-+		return dev_err_probe(dev, ret, "failed to register controller\n");
++		return dev_err_probe(dev, ret,
++				     "failed to register controller\n");
 +
 +	return 0;
 +}
@@ -751,7 +765,7 @@ index 000000000000..9c591a741fd3
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/mailbox/sun55i-msgbox.h b/drivers/mailbox/sun55i-msgbox.h
 new file mode 100644
-index 000000000000..ccc07c9b5cf0
+index 000000000000..6645d8d9722a
 --- /dev/null
 +++ b/drivers/mailbox/sun55i-msgbox.h
 @@ -0,0 +1,95 @@
@@ -829,7 +843,7 @@ index 000000000000..ccc07c9b5cf0
 +	struct sun55i_tx_irq tx_irqs[SUN55I_NUM_ROUTES];
 +	/* Channels whose startup() holds their route's TX-done line */
 +	unsigned long tx_irq_held;
-+	/* Serialises tx_irqs[].users and the matching request_irq()/free_irq() */
++	/* Serialises tx_irqs[].users and its request_irq()/free_irq() */
 +	struct mutex tx_irq_lock;
 +	/* Channels shutting down: send_data() refuses and never arms */
 +	unsigned long shutting_down;
