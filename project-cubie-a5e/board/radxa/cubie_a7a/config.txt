@@ -15,6 +15,9 @@
 # - Cubie A7Z: XuanTie E902 remoteproc + Radxa Camera 13M 214 (IMX214 on CSI-R)
 dtoverlay_a7a=cubie-a7a-rproc cubie-a7a-ov5647
 dtoverlay_a7z=cubie-a7a-rproc cubie-a7z-imx214
+# Cubie A7Z with the IMU, GPS and FPGA wired to the header and driven by the E902
+# (replaces cubie-a7a-rproc, never both):
+# dtoverlay_a7z=cubie-a7z-flight-e902 cubie-a7z-imx214
 
 # ==============================================================================
 # 2. Kernel Command-Line Arguments (cmdline)

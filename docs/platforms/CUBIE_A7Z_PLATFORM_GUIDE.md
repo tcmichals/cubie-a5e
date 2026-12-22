@@ -103,6 +103,7 @@ at the same time. There is only one S_SPI, so one of the two SPI buses is SPI2 f
 | Gyro chip select (GPIO, 10k pull-up) | PB4 | 36 | 1 |
 | Gyro data ready | PM3 | 33 | 14 |
 | SPI2 CS0 / CLK / MOSI / MISO (dual) | PB0 / PB1 / PB2 / PB3 | 7 / 11 / 29 / 31 | 4 |
+| UART4 TX / RX (GPS, 9600 baud) | PJ24 / PJ25 | 16 / 18 | 4 |
 | S_TWI2 SCK / SDA (external pull-ups) | PM4 / PM5 | 37 / 32 | 3 |
 
 PB4 is I2S0 MCLK, so this excludes I2S audio on the header. PM5 is USB_HOST_EN on the A7A: never
@@ -122,7 +123,13 @@ Load estimate with guessed register costs: about 14 % of the E902 at 200 MHz for
 4 kHz 64-byte dual transfer and two 100 Hz I2C sensors; about 34 % if register access is 3x slower.
 
 Missing: an A733 SPI driver (`firmware/common/hal/spi.cpp` is T527 only), an I2C driver, a CLIC interrupt
-dispatcher for the E902, an A7Z overlay, and the clock/reset list in `sunxi_rproc.c`.
+dispatcher for the E902, and a UART4 driver on the E902 side.
+
+Overlay (2026-12-22): `cubie-a7z-flight-e902.dtso` replaces `cubie-a7a-rproc` on the A7Z and gives the
+IMU, GPS and FPGA to the E902. Its remoteproc node holds the pins, clocks (S_SPI0 and SPI2 at 10 MHz)
+and resets while the firmware runs (`sunxi_rproc.c`, optional `r-spi*`, `spi2*`, `uart4` names).
+PB4 is a GPIO hog, high at boot. The compass (S_TWI2) is not in it yet. Enable it in `config.txt`.
+Checked: it merges with the A7Z DTB and the IMX214 overlay, and KUnit passes. Not run on a board.
 
 Bench test: S_SPI0 MOSI-MISO jumper with a changing pattern, an SPI flash read in dual mode (`0x3B`) and
 compared with a single-mode read, an I2C EEPROM write/read. First each alone, then all three for

@@ -529,7 +529,8 @@ remoteproc start/stop, RPMsg ping. This is also the central claim of the E902 ar
   - Move the GPS puck (9600-baud UART), ICM-42688-P IMU (`WHO_AM_I = 0x47`), HMC5883L compass
     (`0x1e`), and Tang FPGA link directly onto the Cubie A7Z v2 40-pin header (`docs/platforms/CUBIE_A7Z_PLATFORM_GUIDE.md`,
     "E902 I/O plan": `S_SPI0` full-duplex IMU with `PB4` CS, `SPI2` dual-SPI to Tang FPGA, `S_TWI2`
-    `PM4`/`PM5` compass/I2C sensors, and header UART for GPS).
+    `PM4`/`PM5` compass/I2C sensors, and UART4 on pins 16/18 for GPS). The E902 owns the IMU, GPS and
+    FPGA from the start; Linux binds no driver to them (owner, 2026-12-22).
   - Flight control runs on an isolated Cortex-A76 core; the E902 (RV32EMC, 200 MHz) handles
     deterministic sensor/FPGA I/O; the Tang FPGA drives hard real-time motor DShot/PWM and RC timing;
     camera + ISP 602 + zero-copy Cedrus H.264/H.265 + 3.0 TOPS NPU run on the remaining cores with a

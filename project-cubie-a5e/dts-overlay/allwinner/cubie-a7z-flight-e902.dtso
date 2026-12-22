@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Radxa Cubie A7Z v2: XuanTie E902 with the IMU, GPS and FPGA links
+ *
+ * Use INSTEAD of cubie-a7a-rproc (it holds the same remoteproc node). A7Z only:
+ * PB2, PB3 and PM3 are not on the A7A header.
+ *
+ * The E902 firmware drives all three devices. Linux binds no driver to these
+ * controllers; the remoteproc node holds their pins, clocks and resets.
+ *
+ *   IMU  ICM-42688-P, S_SPI0 (0x07092000), 10 MHz
+ *        CLK  PL5 pin 22    MOSI PL6 pin 13    MISO PL7 pin 15
+ *        CS   PB4 pin 36 (GPIO, 10k pull-up)   data ready PM3 pin 33
+ *   GPS  UART4 (0x02504000), 9600 baud
+ *        TX   PJ24 pin 16 -> GPS RX            RX   PJ25 pin 18 <- GPS TX
+ *   FPGA Tang Primer 25K, SPI2 (0x02542000), 10 MHz to start
+ *        CS0  PB0 pin 7     CLK  PB1 pin 11    MOSI PB2 pin 29    MISO PB3 pin 31
+ *
+ * Pins: radxa_cubie_a7z_schematic_v2.00.pdf sheet 14; functions: A733 datasheet
+ * V0.93 tables 4-31, 4-38, 4-40.
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/clock/allwinner,sun60i-a733-ccu.h>
+#include <dt-bindings/clock/allwinner,sun60i-a733-r-ccu.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/reset/allwinner,sun60i-a733-ccu.h>
+#include <dt-bindings/reset/allwinner,sun60i-a733-r-ccu.h>
+
+/ {
+	compatible = "radxa,cubie-a7z", "allwinner,sun60i-a733";
+
+	fragment@0 {
+		target-path = "/reserved-memory";
+		__overlay__ {
+			#address-cells = <2>;
+			#size-cells = <2>;
+
+			rproc_carveout: rproc@54000 {
+				compatible = "shared-dma-pool";
+				reg = <0x00 0x00054000 0x00 0x00020000>; /* 128 KB pool in SRAM A2 */
+				no-map;
+			};
+		};
+	};
+
+	fragment@1 {
+		target = <&pio>;
+		__overlay__ {
+			e902_spi2_pins: e902-spi2-pins {
+				pins = "PB0", "PB1", "PB2", "PB3";
+				function = "spi2";
+				allwinner,pinmux = <4>;
+			};
+
+			e902_uart4_pins: e902-uart4-pins {
+				pins = "PJ24", "PJ25";
+				function = "uart4";
+				allwinner,pinmux = <4>;
+			};
+
+			/* Deselected until the firmware takes over the data bit */
+			imu-cs-hog {
+				gpio-hog;
+				gpios = <1 4 GPIO_ACTIVE_HIGH>;		/* PB4 */
+				output-high;
+				line-name = "e902-imu-cs";
+			};
+		};
+	};
+
+	fragment@2 {
+		target = <&r_pio>;
+		__overlay__ {
+			e902_r_spi_pins: e902-r-spi-pins {
+				pins = "PL5", "PL6", "PL7";
+				function = "r_spi0";
+				allwinner,pinmux = <4>;
+			};
+
+			imu-drdy-hog {
+				gpio-hog;
+				gpios = <1 3 GPIO_ACTIVE_HIGH>;		/* PM3 */
+				input;
+				line-name = "e902-imu-drdy";
+			};
+		};
+	};
+
+	fragment@3 {
+		target-path = "/soc";
+		__overlay__ {
+			/* E902 core reset: R_CPUCFG 0x07050008 bit 0, 1 = running */
+			e902_core_rst: reset-controller@7050008 {
+				compatible = "allwinner,sun6i-a31-clock-reset";
+				reg = <0x07050008 0x4>;
+				#reset-cells = <1>;
+			};
+
+			remoteproc@7032000 {
+				compatible = "allwinner,sun60i-a733-rproc";
+				reg = <0x07032000 0x400>,
+				      <0x00044000 0x30000>;
+				reg-names = "cfg", "sram";
+				clocks = <&r_ccu CLK_BUS_R_RISCV>,
+					 <&r_ccu CLK_BUS_R_RISCV_CFG>,
+					 <&r_ccu CLK_BUS_R_SPI>, <&r_ccu CLK_R_SPI>,
+					 <&ccu CLK_BUS_SPI2>, <&ccu CLK_SPI2>,
+					 <&ccu CLK_BUS_UART4>;
+				clock-names = "core", "bus",
+					      "r-spi-bus", "r-spi",
+					      "spi2-bus", "spi2",
+					      "uart4";
+				assigned-clocks = <&r_ccu CLK_R_SPI>, <&ccu CLK_SPI2>;
+				assigned-clock-rates = <10000000>, <10000000>;
+				resets = <&r_ccu RST_BUS_R_RISCV_CFG>, <&e902_core_rst 0>,
+					 <&r_ccu RST_BUS_R_SPI>,
+					 <&ccu RST_BUS_SPI2>,
+					 <&ccu RST_BUS_UART4>;
+				reset-names = "cfg", "core", "r-spi", "spi2", "uart4";
+				pinctrl-names = "default";
+				pinctrl-0 = <&e902_r_spi_pins>, <&e902_spi2_pins>,
+					    <&e902_uart4_pins>;
+				mboxes = <&msgbox 1>;	/* route 0 (E902), port 1 */
+				memory-region = <&rproc_carveout>;
+				firmware-name = "e902-firmware.elf";
+				status = "okay";
+			};
+		};
+	};
+};
