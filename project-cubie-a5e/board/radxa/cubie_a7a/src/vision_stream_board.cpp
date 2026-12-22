@@ -4,10 +4,11 @@
  *
  * Replaces multi-threaded blocking V4L2/socket loops and per-frame malloc/memcpy
  * with:
- *   1. Single-threaded lock-free Boost.Asio epoll reactor (`io_context{1}` on A55 CPU 1)
+ *   1. Single-threaded Boost.Asio epoll reactor (`io_context{1}` on A55 CPU 1)
  *      using C++20 stackless coroutines (`asio::awaitable`) for V4L2 capture, Cedrus
- *      H.264/H.265 M2M encode, non-blocking scatter-gather TCP (`async_write`), instant
- *      `<100 us` ISP control RX (`async_read`), and 1 Hz telemetry (`steady_timer`).
+ *      H.264/H.265 M2M encode, non-blocking scatter-gather TCP (`async_write`), ISP
+ *      control RX (`async_read`), and 1 Hz telemetry (`steady_timer`). Blocking ISP,
+ *      sensor and VCM ioctls run on a separate thread (`IspWorker`).
  *   2. Message-level TCP write synchronization via `asio::experimental::concurrent_channel`
  *      holding zero-copy V4L2/CMA buffer references (zero heap allocations or payload
  *      memcpy in steady state, with non-IDR P-frame shedding on Wi-Fi congestion).
@@ -48,8 +49,10 @@
 #include <cstring>
 #include <ctime>
 #include <fcntl.h>
+#include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <condition_variable>
 #include <sys/resource.h>
 #include <sys/socket.h>
@@ -68,6 +71,7 @@
 #include <linux/dma-heap.h>
 #include <linux/i2c-dev.h>
 #include <linux/videodev2.h>
+#include <poll.h>
 #include <sched.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
@@ -167,6 +171,7 @@ struct stream_cfg {
 	uint32_t gop = 30;
 	int qp = 18;
 	int max_frames = 0;
+	int mock_isp_stall_ms = 0;
 };
 
 uint64_t monotonic_us()
@@ -419,9 +424,21 @@ struct Nv12Resizer300 {
 				int16x8_t U = vsubq_s16(vreinterpretq_s16_u16(vmovl_u8(vld1_u8(u_tmp))), v128);
 				int16x8_t V = vsubq_s16(vreinterpretq_s16_u16(vmovl_u8(vld1_u8(v_tmp))), v128);
 
-				int16x8_t r16 = vaddq_s16(Y, vshrq_n_s16(vmulq_n_s16(V, 359), 8));
-				int16x8_t g16 = vsubq_s16(Y, vshrq_n_s16(vaddq_s16(vmulq_n_s16(U, 88), vmulq_n_s16(V, 183)), 8));
-				int16x8_t b16 = vaddq_s16(Y, vshrq_n_s16(vmulq_n_s16(U, 454), 8));
+				/* 454 * 127 does not fit in 16 bits: multiply in 32, narrow after >> 8 */
+				const int16x4_t ul = vget_low_s16(U), uh = vget_high_s16(U);
+				const int16x4_t vl = vget_low_s16(V), vh = vget_high_s16(V);
+				const int16x8_t dr = vcombine_s16(
+					vshrn_n_s32(vmull_n_s16(vl, 359), 8),
+					vshrn_n_s32(vmull_n_s16(vh, 359), 8));
+				const int16x8_t dg = vcombine_s16(
+					vshrn_n_s32(vmlal_n_s16(vmull_n_s16(ul, 88), vl, 183), 8),
+					vshrn_n_s32(vmlal_n_s16(vmull_n_s16(uh, 88), vh, 183), 8));
+				const int16x8_t db = vcombine_s16(
+					vshrn_n_s32(vmull_n_s16(ul, 454), 8),
+					vshrn_n_s32(vmull_n_s16(uh, 454), 8));
+				const int16x8_t r16 = vaddq_s16(Y, dr);
+				const int16x8_t g16 = vsubq_s16(Y, dg);
+				const int16x8_t b16 = vaddq_s16(Y, db);
 
 				uint8x8x3_t rgb_vec;
 				rgb_vec.val[0] = vqmovun_s16(r16);
@@ -445,6 +462,55 @@ struct Nv12Resizer300 {
 		}
 	}
 };
+
+/* Every (Y, U, V) through convert() against the scalar formula of the C streamer */
+int run_selftest_nv12()
+{
+	constexpr uint32_t dim = 600; /* 2:1, so each output pixel has its own UV pair */
+	constexpr uint32_t total = 1u << 24;
+	std::vector<uint8_t> nv12(dim * dim * 3u / 2u);
+	std::vector<uint8_t> rgb(300u * 300u * 3u);
+	Nv12Resizer300 resizer;
+	uint64_t bad = 0;
+
+	for (uint32_t base = 0; base < total; base += 90000u) {
+		for (uint32_t i = 0; i < 90000u; i++) {
+			const uint32_t c = (base + i) % total;
+			const uint32_t ox = i % 300u, oy = i / 300u;
+			nv12[oy * 2u * dim + ox * 2u] = static_cast<uint8_t>(c >> 16);
+			nv12[(dim + oy) * dim + ox * 2u] = static_cast<uint8_t>(c >> 8);
+			nv12[(dim + oy) * dim + ox * 2u + 1u] = static_cast<uint8_t>(c);
+		}
+		resizer.convert(nv12.data(), dim, dim, rgb.data());
+		for (uint32_t i = 0; i < 90000u; i++) {
+			const uint32_t c = (base + i) % total;
+			const int Y = static_cast<int>(c >> 16);
+			const int U = static_cast<int>((c >> 8) & 0xFFu) - 128;
+			const int V = static_cast<int>(c & 0xFFu) - 128;
+			const int want[3] = {
+				std::clamp(Y + ((359 * V) >> 8), 0, 255),
+				std::clamp(Y - ((88 * U + 183 * V) >> 8), 0, 255),
+				std::clamp(Y + ((454 * U) >> 8), 0, 255),
+			};
+			const uint8_t *got = &rgb[i * 3u];
+			if (got[0] == want[0] && got[1] == want[1] && got[2] == want[2])
+				continue;
+			if (bad++ == 0)
+				std::fprintf(stderr,
+					     "nv12 mismatch: YUV=(%d,%d,%d) got (%d,%d,%d) want (%d,%d,%d)\n",
+					     Y, U + 128, V + 128, got[0], got[1], got[2],
+					     want[0], want[1], want[2]);
+		}
+	}
+#if defined(__aarch64__)
+	const char *path = "neon";
+#else
+	const char *path = "scalar";
+#endif
+	std::printf("{\"nv12_path\":\"%s\",\"mismatches\":%llu}\n", path,
+		    static_cast<unsigned long long>(bad));
+	return bad ? 1 : 0;
+}
 
 /* ---- Zero-heap-allocation TX message & concurrent_channel ---- */
 
@@ -585,10 +651,162 @@ int run_selftest(const char *out_path, const stream_cfg &cfg)
 
 /* ---- Localhost TCP + Coroutine + NV12->RGB300 Benchmark Mode (--bench-local) ---- */
 
-asio::awaitable<void> tx_writer_coro(tcp::socket &sock, TxChannel &tx_ch,
-				     std::atomic<bool> &stop_flag)
+/*
+ * Ends a stream from any cause: --max-frames, a camera error or a lost client.
+ * Runs on the reactor thread only. Every coroutine must finish by itself so that
+ * io.run() returns while the buffers they use still exist.
+ */
+struct StreamSession {
+	static constexpr std::chrono::milliseconds DRAIN_LIMIT{ 1000 };
+
+	tcp::socket &sock;
+	TxChannel &tx_ch;
+	std::atomic<bool> &stop_flag;
+	asio::steady_timer stats_timer;
+	asio::steady_timer drain_timer;
+	std::function<void()> cancel_cameras;
+	bool stopping = false;
+	bool writer_done = false;
+
+	StreamSession(asio::io_context &io, tcp::socket &s, TxChannel &ch,
+		      std::atomic<bool> &sf)
+		: sock(s), tx_ch(ch), stop_flag(sf), stats_timer(io), drain_timer(io) {}
+
+	void close_socket()
+	{
+		error_code ig;
+		sock.shutdown(tcp::socket::shutdown_both, ig);
+		sock.close(ig);
+	}
+
+	void begin_stop()
+	{
+		if (stopping)
+			return;
+		stopping = true;
+		stop_flag.store(true);
+		/*
+		 * cancel() must come before close(): on a closed channel it handles
+		 * a waiting sender as a receiver. Queued packets stay readable.
+		 */
+		tx_ch.cancel();
+		tx_ch.close();
+		if (cancel_cameras)
+			cancel_cameras();
+		stats_timer.cancel();
+		if (writer_done)
+			return;
+		/* The writer sends what is queued, but a stalled client cannot hold us */
+		drain_timer.expires_after(DRAIN_LIMIT);
+		drain_timer.async_wait([this](error_code ec) {
+			if (!ec)
+				close_socket();
+		});
+	}
+
+	void writer_finished()
+	{
+		writer_done = true;
+		drain_timer.cancel();
+		close_socket(); /* Also ends the control RX coroutine */
+		begin_stop();
+	}
+};
+
+struct IspRequest {
+	int blc = 264;
+	double r_gain = 1.05;
+	double g_gain = 1.0;
+	double b_gain = 2.65;
+	int exposure_us = 36000;
+	double analog_gain = 10.0;
+	int test_pattern = -1;	/* < 0: leave as is */
+	int focus = -1;		/* < 0: leave as is */
+};
+
+/* Runs the blocking ISP/sensor/VCM ioctls off the reactor; newest request per camera wins */
+class IspWorker {
+public:
+	using ApplyFn = std::function<void(size_t cam, const IspRequest &req)>;
+
+	explicit IspWorker(ApplyFn fn) : apply_(std::move(fn)), thread_([this]() { run(); }) {}
+	~IspWorker() { stop(); }
+	IspWorker(const IspWorker &) = delete;
+	IspWorker &operator=(const IspWorker &) = delete;
+
+	void submit(size_t cam, IspRequest req)
+	{
+		{
+			std::lock_guard<std::mutex> lk(mtx_);
+			live_[cam] = req;
+			if (pending_[cam]) {
+				if (req.focus < 0)
+					req.focus = pending_[cam]->focus;
+				if (req.test_pattern < 0)
+					req.test_pattern = pending_[cam]->test_pattern;
+			}
+			pending_[cam] = req;
+		}
+		cv_.notify_one();
+	}
+
+	/* After STREAMON: the client's settings if it already sent some, else defaults */
+	void camera_started(size_t cam)
+	{
+		IspRequest req{};
+		{
+			std::lock_guard<std::mutex> lk(mtx_);
+			if (live_[cam])
+				req = *live_[cam];
+			pending_[cam] = req;
+		}
+		cv_.notify_one();
+	}
+
+	void stop()
+	{
+		{
+			std::lock_guard<std::mutex> lk(mtx_);
+			stop_ = true;
+		}
+		cv_.notify_one();
+		if (thread_.joinable())
+			thread_.join();
+	}
+
+private:
+	void run()
+	{
+		std::unique_lock<std::mutex> lk(mtx_);
+		for (;;) {
+			cv_.wait(lk, [this]() { return stop_ || pending_[0] || pending_[1]; });
+			for (size_t cam = 0; cam < pending_.size(); cam++) {
+				if (stop_)
+					return;
+				if (!pending_[cam])
+					continue;
+				const IspRequest req = *pending_[cam];
+				pending_[cam].reset();
+				lk.unlock();
+				apply_(cam, req);
+				lk.lock();
+			}
+		}
+	}
+
+	ApplyFn apply_;
+	std::mutex mtx_;
+	std::condition_variable cv_;
+	std::array<std::optional<IspRequest>, 2> pending_{};
+	std::array<std::optional<IspRequest>, 2> live_{};
+	bool stop_ = false;
+	std::thread thread_; /* Last: starts after the members above exist */
+};
+
+/* Sends until the channel is closed and empty, or the socket fails */
+asio::awaitable<void> tx_writer_coro(tcp::socket &sock, TxChannel &tx_ch)
 {
-	while (!stop_flag.load(std::memory_order_relaxed)) {
+	for (;;) {
 		auto [ec, item] = co_await tx_ch.async_receive(asio::as_tuple(asio::use_awaitable));
 		TxItemGuard guard{ item };
 		if (ec)
@@ -619,21 +837,15 @@ asio::awaitable<void> tx_writer_coro(tcp::socket &sock, TxChannel &tx_ch,
 			auto [wec, written] = co_await asio::async_write(
 				sock, bufs, asio::as_tuple(asio::use_awaitable));
 			(void)written;
-			if (wec) {
-				stop_flag.store(true, std::memory_order_relaxed);
-				tx_ch.close();
+			if (wec)
 				break;
-			}
 		} else {
 			auto [wec, written] = co_await asio::async_write(
 				sock, asio::buffer(raw, sizeof(raw)),
 				asio::as_tuple(asio::use_awaitable));
 			(void)written;
-			if (wec) {
-				stop_flag.store(true, std::memory_order_relaxed);
-				tx_ch.close();
+			if (wec)
 				break;
-			}
 		}
 	}
 }
@@ -664,6 +876,10 @@ int run_mock_tcp_server(const stream_cfg &cfg)
 	std::atomic<bool> stop_flag{ false };
 	std::atomic<uint32_t> isp_rx_count{ 0 };
 	TxChannel tx_ch{ io, TX_QUEUE_CAP };
+	StreamSession session{ io, sock, tx_ch, stop_flag };
+	IspWorker isp([&cfg](size_t, const IspRequest &) {
+		std::this_thread::sleep_for(std::chrono::milliseconds(cfg.mock_isp_stall_ms));
+	});
 	JsonSlotPool json_pool;
 
 	const int total_frames = (cfg.max_frames > 0) ? cfg.max_frames : 30;
@@ -694,7 +910,13 @@ int run_mock_tcp_server(const stream_cfg &cfg)
 	std::atomic<int> cams_done{ 0 };
 	const int num_cams = (cfg.cap_dev2 && cfg.cap_dev2[0]) ? 2 : 1;
 
-	asio::co_spawn(io, tx_writer_coro(sock, tx_ch, stop_flag), asio::detached);
+	asio::co_spawn(
+		io,
+		[&]() -> asio::awaitable<void> {
+			co_await tx_writer_coro(sock, tx_ch);
+			session.writer_finished();
+		},
+		asio::detached);
 
 	/* RX control coroutine: receives live ISP_PARAMS asynchronously while video streams */
 	asio::co_spawn(
@@ -725,6 +947,7 @@ int run_mock_tcp_server(const stream_cfg &cfg)
 				if (hdr.msg_type == CUBV_MSG_ISP_PARAMS) {
 					double blc = 264.0;
 					json_get_double(rx_buf.data(), "blc", &blc);
+					isp.submit(0, IspRequest{});
 					isp_rx_count.fetch_add(1u, std::memory_order_relaxed);
 					int slot = json_pool.acquire();
 					if (slot >= 0) {
@@ -800,19 +1023,8 @@ int run_mock_tcp_server(const stream_cfg &cfg)
 						break;
 					}
 				}
-				if (cams_done.fetch_add(1) + 1 >= num_cams) {
-					asio::steady_timer drain(io, std::chrono::milliseconds(20));
-					(void)co_await drain.async_wait(asio::as_tuple(asio::use_awaitable));
-					while (tx_ch.ready()) {
-						asio::steady_timer t(io, std::chrono::milliseconds(2));
-						(void)co_await t.async_wait(asio::as_tuple(asio::use_awaitable));
-					}
-					stop_flag.store(true, std::memory_order_relaxed);
-					tx_ch.close();
-					error_code ig;
-					sock.shutdown(tcp::socket::shutdown_both, ig);
-					sock.close(ig);
-				}
+				if (cams_done.fetch_add(1) + 1 >= num_cams)
+					session.begin_stop();
 			},
 			asio::detached);
 	};
@@ -821,7 +1033,7 @@ int run_mock_tcp_server(const stream_cfg &cfg)
 	if (num_cams == 2)
 		spawn_mock_cam(1, cam1_bufs, ring1);
 
-	/* Simulated CPU 6 NPU worker thread posting detections concurrently into concurrent_channel */
+	/* Simulated NPU worker thread posting detections concurrently into concurrent_channel */
 	std::thread npu_mock([&]() {
 		const cubv_detection det{ 0.1, 0.2, 0.5, 0.7, 0.91, 62, "tv" };
 		for (int i = 0; i < total_frames / 3 && !stop_flag.load(std::memory_order_relaxed); i++) {
@@ -1114,6 +1326,8 @@ void pin_current_thread_cpus(const char *role, const int *cpus, size_t count)
 	}
 }
 
+constexpr uint64_t ISP_PARAMS_TIMEOUT_US = 500000;
+
 struct sun60i_isp_params_hdr {
 	uint32_t version;
 	uint32_t module_en_update;
@@ -1157,7 +1371,7 @@ void apply_isp_and_sensor(const char *params_dev, const char *sensor_dev,
 	if (!params_dev || !params_dev[0])
 		return;
 
-	int pfd = open(params_dev, O_RDWR);
+	int pfd = open(params_dev, O_RDWR | O_NONBLOCK);
 	if (pfd < 0)
 		return;
 
@@ -1206,7 +1420,21 @@ void apply_isp_and_sensor(const char *params_dev, const char *sensor_dev,
 	b.bytesused = b.length;
 	int mtype = V4L2_BUF_TYPE_META_OUTPUT;
 	if (xioctl(pfd, VIDIOC_QBUF, &b) == 0 && xioctl(pfd, VIDIOC_STREAMON, &mtype) == 0) {
-		xioctl(pfd, VIDIOC_DQBUF, &b);
+		/* The ISP takes the buffer at a frame; do not wait forever if it stalls */
+		const uint64_t deadline = monotonic_us() + ISP_PARAMS_TIMEOUT_US;
+		int rc;
+		while ((rc = xioctl(pfd, VIDIOC_DQBUF, &b)) < 0 && errno == EAGAIN) {
+			const uint64_t now = monotonic_us();
+			if (now >= deadline) {
+				errno = ETIMEDOUT;
+				break;
+			}
+			pollfd p{ pfd, POLLOUT, 0 };
+			poll(&p, 1, static_cast<int>((deadline - now) / 1000u) + 1);
+		}
+		if (rc < 0)
+			std::fprintf(stderr, "ERROR: ISP params on %s not applied: %s\n",
+				     params_dev, std::strerror(errno));
 		xioctl(pfd, VIDIOC_STREAMOFF, &mtype);
 	}
 	munmap(map, b.length);
@@ -1335,8 +1563,8 @@ struct NpuDetector {
 };
 
 /*
- * Zero-copy NV12 CMA dma-buf handoff from CPU 1 Asio reactor to CPU 6 NPU worker.
- * CPU 6 reads the mmap'd NV12 buffer via LUT+NEON straight into TfLiteTensorData(in_t)
+ * Zero-copy NV12 CMA dma-buf handoff from CPU 1 Asio reactor to the NPU worker (CPU 2 by default).
+ * The worker reads the mmap'd NV12 buffer via LUT+NEON straight into TfLiteTensorData(in_t)
  * (~0.18 ms), immediately posts the CMA buffer release back to CPU 1, and only THEN
  * runs the blocking NPU invoke() (~3.6 - 25.8 ms).
  */
@@ -1549,14 +1777,16 @@ struct CamPipeline {
 	asio::io_context &io;
 	const stream_cfg &cfg;
 	const char *cap_dev;
-	const char *isp_params_dev;
-	const char *sensor_subdev;
+	IspWorker &isp;
+	size_t isp_slot;
 	uint8_t cam_id;
 	NpuWorkerCtx *npu;
 	TxChannel &tx_ch;
 	std::atomic<bool> &stop_flag;
 	std::atomic<uint64_t> &dropped_video;
 
+	asio::posix::stream_descriptor *cap_wait = nullptr;
+	asio::posix::stream_descriptor *enc_wait = nullptr;
 	int cap_fd = -1;
 	int enc_fd = -1;
 	bool streaming = false;
@@ -1575,10 +1805,10 @@ struct CamPipeline {
 	int enc_inflight_tx = 0;
 
 	CamPipeline(asio::io_context &ctx, const stream_cfg &c, const char *cdev,
-		    const char *idev, const char *sdev, uint8_t cid, NpuWorkerCtx *n,
+		    IspWorker &iw, size_t slot, uint8_t cid, NpuWorkerCtx *n,
 		    TxChannel &ch, std::atomic<bool> &sf, std::atomic<uint64_t> &dv)
-		: io(ctx), cfg(c), cap_dev(cdev), isp_params_dev(idev),
-		  sensor_subdev(sdev), cam_id(cid), npu(n), tx_ch(ch),
+		: io(ctx), cfg(c), cap_dev(cdev), isp(iw),
+		  isp_slot(slot), cam_id(cid), npu(n), tx_ch(ch),
 		  stop_flag(sf), dropped_video(dv)
 	{
 		buf_fds.fill(-1);
@@ -1587,6 +1817,16 @@ struct CamPipeline {
 	}
 
 	~CamPipeline() { teardown(); }
+
+	/* Wake run() from a V4L2 wait; it sees the error and returns */
+	void cancel_waits()
+	{
+		error_code ig;
+		if (cap_wait)
+			cap_wait->cancel(ig);
+		if (enc_wait)
+			enc_wait->cancel(ig);
+	}
 
 	void release_cap_buf(uint32_t idx) noexcept
 	{
@@ -1696,7 +1936,6 @@ struct CamPipeline {
 			std::fprintf(stderr, "ERROR: open capture %s failed: %s\n",
 				     cap_dev, std::strerror(errno));
 			stop_flag.store(true);
-			tx_ch.close();
 			co_return;
 		}
 
@@ -1706,7 +1945,6 @@ struct CamPipeline {
 				std::fprintf(stderr, "ERROR: open encoder %s failed: %s\n",
 					     cfg.enc_dev, std::strerror(errno));
 				stop_flag.store(true);
-				tx_ch.close();
 				co_return;
 			}
 		}
@@ -1715,7 +1953,6 @@ struct CamPipeline {
 		if (heap_fd < 0) {
 			std::perror("open default_cma_region");
 			stop_flag.store(true);
-			tx_ch.close();
 			co_return;
 		}
 
@@ -1730,7 +1967,6 @@ struct CamPipeline {
 				std::perror("DMA_HEAP_IOCTL_ALLOC");
 				close(heap_fd);
 				stop_flag.store(true);
-				tx_ch.close();
 				co_return;
 			}
 			buf_fds[i] = static_cast<int>(alloc.fd);
@@ -1748,7 +1984,6 @@ struct CamPipeline {
 		if (xioctl(cap_fd, VIDIOC_S_FMT, &cap_fmt) < 0) {
 			std::perror("capture VIDIOC_S_FMT");
 			stop_flag.store(true);
-			tx_ch.close();
 			co_return;
 		}
 
@@ -1759,7 +1994,6 @@ struct CamPipeline {
 		if (xioctl(cap_fd, VIDIOC_REQBUFS, &cap_req) < 0) {
 			std::perror("capture VIDIOC_REQBUFS");
 			stop_flag.store(true);
-			tx_ch.close();
 			co_return;
 		}
 
@@ -1779,7 +2013,6 @@ struct CamPipeline {
 			    xioctl(enc_fd, VIDIOC_S_FMT, &enc_cap_fmt) < 0) {
 				std::perror("encoder VIDIOC_S_FMT");
 				stop_flag.store(true);
-				tx_ch.close();
 				co_return;
 			}
 
@@ -1821,7 +2054,6 @@ struct CamPipeline {
 			    xioctl(enc_fd, VIDIOC_REQBUFS, &ec) < 0) {
 				std::perror("encoder VIDIOC_REQBUFS");
 				stop_flag.store(true);
-				tx_ch.close();
 				co_return;
 			}
 
@@ -1832,7 +2064,6 @@ struct CamPipeline {
 				b.index = static_cast<uint32_t>(i);
 				if (xioctl(enc_fd, VIDIOC_QUERYBUF, &b) < 0) {
 					stop_flag.store(true);
-					tx_ch.close();
 					co_return;
 				}
 				enc_cap_bufs[i].length = b.length;
@@ -1841,7 +2072,6 @@ struct CamPipeline {
 				if (enc_cap_bufs[i].start == MAP_FAILED ||
 				    xioctl(enc_fd, VIDIOC_QBUF, &b) < 0) {
 					stop_flag.store(true);
-					tx_ch.close();
 					co_return;
 				}
 			}
@@ -1856,7 +2086,6 @@ struct CamPipeline {
 			b.length = static_cast<uint32_t>(buf_size);
 			if (xioctl(cap_fd, VIDIOC_QBUF, &b) < 0) {
 				stop_flag.store(true);
-				tx_ch.close();
 				co_return;
 			}
 		}
@@ -1865,20 +2094,17 @@ struct CamPipeline {
 		if (xioctl(cap_fd, VIDIOC_STREAMON, &type) < 0) {
 			std::perror("capture STREAMON");
 			stop_flag.store(true);
-			tx_ch.close();
 			co_return;
 		}
 		if (!is_raw_nv12) {
 			type = V4L2_BUF_TYPE_VIDEO_OUTPUT;
 			if (xioctl(enc_fd, VIDIOC_STREAMON, &type) < 0) {
 				stop_flag.store(true);
-				tx_ch.close();
 				co_return;
 			}
 			type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 			if (xioctl(enc_fd, VIDIOC_STREAMON, &type) < 0) {
 				stop_flag.store(true);
-				tx_ch.close();
 				co_return;
 			}
 		}
@@ -1890,18 +2116,21 @@ struct CamPipeline {
 		if (!is_raw_nv12)
 			enc_desc = std::make_unique<asio::posix::stream_descriptor>(io, enc_fd);
 
+		cap_wait = &cap_desc;
+		enc_wait = enc_desc.get();
 		struct DescReleaser {
-			asio::posix::stream_descriptor &c;
-			asio::posix::stream_descriptor *e;
+			CamPipeline &cam;
 			~DescReleaser()
 			{
-				(void)c.release();
-				if (e)
-					(void)e->release();
+				(void)cam.cap_wait->release();
+				if (cam.enc_wait)
+					(void)cam.enc_wait->release();
+				cam.cap_wait = nullptr;
+				cam.enc_wait = nullptr;
 			}
-		} desc_guard{ cap_desc, enc_desc.get() };
+		} desc_guard{ *this };
 
-		apply_isp_and_sensor(isp_params_dev, sensor_subdev, 264, 1.05, 1.0, 2.65, 36000, 10.0, -1);
+		isp.camera_started(isp_slot);
 
 		for (uint64_t seq = 0;
 		     !stop_flag.load(std::memory_order_relaxed) &&
@@ -1930,7 +2159,7 @@ struct CamPipeline {
 			cap_refcnt[cidx] = 1; /* Held by coroutine frame */
 			const uint64_t ts_us = monotonic_us();
 
-			/* Zero-copy handoff to A76 CPU 6 NPU worker if idle */
+			/* Zero-copy handoff to the NPU worker if idle */
 			if (npu && buf_maps[cidx] != MAP_FAILED) {
 				NpuFrameJob job{};
 				job.cam_id = cam_id;
@@ -2082,7 +2311,6 @@ struct CamPipeline {
 		}
 
 		stop_flag.store(true);
-		tx_ch.close();
 	}
 };
 
@@ -2092,7 +2320,7 @@ int run_board_stream(const stream_cfg &cfg)
 	const bool is_dual = (cfg.cap_dev2 && cfg.cap_dev2[0]);
 	const bool has_npu = (cfg.npu_model && cfg.npu_model[0]);
 
-	/* Single lock-free Boost.Asio epoll reactor pinned to A55 CPU 1 */
+	/* Single Boost.Asio epoll reactor pinned to A55 CPU 1 */
 	static constexpr int a55_reactor[] = { 1 };
 	pin_current_thread_cpus("asio-io", a55_reactor, 1);
 
@@ -2129,6 +2357,15 @@ int run_board_stream(const stream_cfg &cfg)
 	std::atomic<uint64_t> dropped_video{ 0 };
 	TxChannel tx_ch{ io, TX_QUEUE_CAP };
 	JsonSlotPool json_pool;
+	StreamSession session{ io, sock, tx_ch, stop_flag };
+	IspWorker isp([&cfg](size_t cam, const IspRequest &q) {
+		apply_isp_and_sensor(cam ? cfg.isp_params_dev2 : cfg.isp_params_dev,
+				     cam ? cfg.sensor_subdev2 : cfg.sensor_subdev,
+				     q.blc, q.r_gain, q.g_gain, q.b_gain,
+				     q.exposure_us, q.analog_gain, q.test_pattern);
+		if (q.focus >= 0)
+			apply_dw9714_focus(cam ? cfg.vcm_i2c2 : cfg.vcm_i2c, q.focus);
+	});
 
 	std::unique_ptr<NpuWorkerCtx> npu_ctx;
 	std::thread npu_thread;
@@ -2137,24 +2374,39 @@ int run_board_stream(const stream_cfg &cfg)
 		npu_thread = std::thread([&]() { npu_ctx->run(); });
 	}
 
-	CamPipeline cam0(io, cfg, cfg.cap_dev, cfg.isp_params_dev, cfg.sensor_subdev,
+	CamPipeline cam0(io, cfg, cfg.cap_dev, isp, 0,
 			 is_dual ? 0 : cfg.cam_id, npu_ctx.get(), tx_ch, stop_flag, dropped_video);
 	std::unique_ptr<CamPipeline> cam1;
 	if (is_dual) {
 		cam1 = std::make_unique<CamPipeline>(
-			io, cfg, cfg.cap_dev2, cfg.isp_params_dev2, cfg.sensor_subdev2,
+			io, cfg, cfg.cap_dev2, isp, 1,
 			1, nullptr, tx_ch, stop_flag, dropped_video);
 	}
 
 	/* 1. Serialized non-blocking scatter-gather TCP writer coroutine */
-	asio::co_spawn(io, tx_writer_coro(sock, tx_ch, stop_flag), asio::detached);
+	asio::co_spawn(
+		io,
+		[&]() -> asio::awaitable<void> {
+			co_await tx_writer_coro(sock, tx_ch);
+			session.writer_finished();
+		},
+		asio::detached);
 
 	/* 2. Camera V4L2 + Cedrus M2M coroutines */
-	asio::co_spawn(io, cam0.run(), asio::detached);
+	session.cancel_cameras = [&]() {
+		cam0.cancel_waits();
+		if (cam1)
+			cam1->cancel_waits();
+	};
+	auto run_camera = [&](CamPipeline &cam) -> asio::awaitable<void> {
+		co_await cam.run();
+		session.begin_stop();
+	};
+	asio::co_spawn(io, run_camera(cam0), asio::detached);
 	if (cam1)
-		asio::co_spawn(io, cam1->run(), asio::detached);
+		asio::co_spawn(io, run_camera(*cam1), asio::detached);
 
-	/* 3. Event-driven ISP_PARAMS control RX coroutine (<100 us reaction, zero sleep-polling) */
+	/* 3. Event-driven ISP_PARAMS control RX coroutine; IspWorker does the blocking ioctls */
 	asio::co_spawn(
 		io,
 		[&]() -> asio::awaitable<void> {
@@ -2197,20 +2449,18 @@ int run_board_stream(const stream_cfg &cfg)
 						static_cast<int>(blc), rg, gg, bg,
 						static_cast<int>(exp_us), again,
 						static_cast<int>(focus), static_cast<int>(tp));
-					apply_isp_and_sensor(
-						cfg.isp_params_dev, cfg.sensor_subdev,
-						static_cast<int>(blc), rg, gg, bg,
-						static_cast<int>(exp_us), again, static_cast<int>(tp));
-					if (focus >= 0.0)
-						apply_dw9714_focus(cfg.vcm_i2c, static_cast<int>(focus));
-					if (is_dual) {
-						apply_isp_and_sensor(
-							cfg.isp_params_dev2, cfg.sensor_subdev2,
-							static_cast<int>(blc), rg, gg, bg,
-							static_cast<int>(exp_us), again, static_cast<int>(tp));
-						if (focus >= 0.0)
-							apply_dw9714_focus(cfg.vcm_i2c2, static_cast<int>(focus));
-					}
+					IspRequest req{};
+					req.blc = static_cast<int>(blc);
+					req.r_gain = rg;
+					req.g_gain = gg;
+					req.b_gain = bg;
+					req.exposure_us = static_cast<int>(exp_us);
+					req.analog_gain = again;
+					req.test_pattern = static_cast<int>(tp);
+					req.focus = static_cast<int>(focus);
+					isp.submit(0, req);
+					if (is_dual)
+						isp.submit(1, req);
 				}
 			}
 		},
@@ -2220,11 +2470,10 @@ int run_board_stream(const stream_cfg &cfg)
 	asio::co_spawn(
 		io,
 		[&]() -> asio::awaitable<void> {
-			asio::steady_timer timer(io);
 			uint64_t prev_total = 0, prev_idle = 0, stat_seq = 0;
 			while (!stop_flag.load(std::memory_order_relaxed)) {
-				timer.expires_after(std::chrono::seconds(1));
-				auto [ec] = co_await timer.async_wait(asio::as_tuple(asio::use_awaitable));
+				session.stats_timer.expires_after(std::chrono::seconds(1));
+				auto [ec] = co_await session.stats_timer.async_wait(asio::as_tuple(asio::use_awaitable));
 				if (ec || stop_flag.load(std::memory_order_relaxed))
 					break;
 				double cpu_pct = 0.0, temp_c = 0.0;
@@ -2264,8 +2513,6 @@ int run_board_stream(const stream_cfg &cfg)
 
 	io.run();
 
-	stop_flag.store(true);
-	tx_ch.close();
 	if (npu_ctx)
 		npu_ctx->wake_stop();
 	if (npu_thread.joinable())
@@ -2285,12 +2532,13 @@ void usage(const char *prog)
 		stderr,
 		"Usage:\n"
 		"  %s --selftest [OUT_FILE|-]\n"
+		"  %s --selftest-nv12\n"
 		"  %s --bench-local [FRAMES]\n"
-		"  %s --mock-serve [--port 0] [--max-frames 30] [--device2 mock]\n"
+		"  %s --mock-serve [--port 0] [--max-frames 30] [--device2 mock] [--mock-isp-stall-ms 0]\n"
 		"  %s --board a7z|a7a|a5e --codec h264|h265|nv12 --device /dev/video0 --enc /dev/video6\n"
 		"     [--cam-id 0] [--name CSI-R] [--port 5555] [--width 1920 --height 1080 --fps 30]\n"
 		"     [--bitrate-kbps 2000] [--gop 30] [--qp 18] [--max-frames 0]\n",
-		prog, prog, prog, prog);
+		prog, prog, prog, prog, prog);
 }
 
 } // namespace
@@ -2309,6 +2557,10 @@ int main(int argc, char **argv)
 			do_selftest = true;
 			if (i + 1 < argc && argv[i + 1][0] != '-')
 				selftest_out = argv[++i];
+		} else if (std::strcmp(argv[i], "--selftest-nv12") == 0) {
+			return run_selftest_nv12();
+		} else if (std::strcmp(argv[i], "--mock-isp-stall-ms") == 0 && i + 1 < argc) {
+			cfg.mock_isp_stall_ms = std::atoi(argv[++i]);
 		} else if (std::strcmp(argv[i], "--bench-local") == 0) {
 			do_bench_local = true;
 			if (i + 1 < argc && argv[i + 1][0] != '-')

@@ -4,11 +4,14 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 from PIL import Image
@@ -319,6 +322,97 @@ class TestCBoardWireCompatibility(unittest.TestCase):
             self.assertEqual(cpp_out["packets"], 3000)
             self.assertEqual(c_out["bytes"], cpp_out["bytes"])
             self.assertLess(cpp_out["nv12_to_rgb300_us"], c_out["nv12_to_rgb300_us"])
+
+    def _build_cpp(self, tmpdir: str) -> Path:
+        cpp_bin = Path(tmpdir) / "vision_stream_board"
+        res = subprocess.run(
+            ["g++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-O2",
+             "-pthread", "-DVISION_HOST_TEST", str(CPP_SRC), "-o", str(cpp_bin)],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, msg=res.stderr)
+        return cpp_bin
+
+    def _start_mock(self, cpp_bin: Path, *extra: str) -> tuple[subprocess.Popen, int]:
+        proc = subprocess.Popen(
+            [str(cpp_bin), "--mock-serve", "--port", "0", *extra],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        self.addCleanup(proc.stdout.close)
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        port = read_listening_port(proc)
+        self.assertIsNotNone(port)
+        return proc, int(port)
+
+    def test_cpp_neon_nv12_matches_scalar_for_every_yuv(self) -> None:
+        """Runs the ARM NEON path under QEMU; an x86 build only has the scalar path."""
+        candidates = [os.environ.get("CUBIE_AARCH64_CXX", "")] + [
+            str(REPO_ROOT.parent / bld / "host" / "bin" / "aarch64-linux-g++")
+            for bld in ("bld.a7a", "bld.a5e")
+        ]
+        cxx = next((c for c in candidates if c and Path(c).exists()), None)
+        self.assertIsNotNone(cxx, "no Buildroot aarch64 g++ (set CUBIE_AARCH64_CXX)")
+        qemu = shutil.which("qemu-aarch64") or shutil.which("qemu-aarch64-static")
+        self.assertIsNotNone(qemu, "qemu-aarch64 (qemu-user) is not installed")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            arm_bin = Path(tmpdir) / "vision_stream_board_arm"
+            res = subprocess.run(
+                [str(cxx), "-std=c++20", "-Wall", "-Wextra", "-Werror", "-O2", "-pthread",
+                 "-static", "-DVISION_HOST_TEST", str(CPP_SRC), "-o", str(arm_bin)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            run = subprocess.run(
+                [str(qemu), str(arm_bin), "--selftest-nv12"],
+                capture_output=True, text=True, timeout=300,
+            )
+            self.assertEqual(run.returncode, 0, msg=run.stdout + run.stderr)
+            self.assertEqual(json.loads(run.stdout), {"nv12_path": "neon", "mismatches": 0})
+
+    def test_cpp_stalled_isp_does_not_hold_video(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            proc, port = self._start_mock(
+                self._build_cpp(tmpdir), "--max-frames", "400", "--mock-isp-stall-ms", "3000"
+            )
+            with socket.create_connection(("127.0.0.1", port), timeout=5.0) as sock:
+                recv_packet(sock)
+                t0 = time.monotonic()
+                sock.sendall(pack_json_packet(MsgType.ISP_PARAMS, 0, 1, 1000, {"blc": 250}))
+                frames = acks = 0
+                while True:
+                    try:
+                        hdr, _ = recv_packet(sock)
+                    except EOFError:
+                        break
+                    frames += hdr.msg_type == MsgType.VIDEO_FRAME
+                    acks += hdr.msg_type == MsgType.STATS
+                elapsed = time.monotonic() - t0
+            self.assertEqual(frames, 400)
+            self.assertEqual(acks, 1)
+            self.assertLess(elapsed, 2.0)
+            self.assertEqual(proc.wait(timeout=6.0), 0)
+
+    def test_cpp_exits_when_client_stops_reading(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # 8 frames: the cameras finish with packets still queued for a client that
+            # never reads. 4000 frames: the client goes away while the cameras run.
+            for frames, client_closes in (("8", False), ("4000", True)):
+                with self.subTest(frames=frames):
+                    proc, port = self._start_mock(
+                        self._build_cpp(tmpdir), "--max-frames", frames
+                    )
+                    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+                        sock.connect(("127.0.0.1", port))
+                        if client_closes:
+                            time.sleep(0.3)
+                            sock.close()
+                        self.assertEqual(proc.wait(timeout=5.0), 0)
 
 
 class TestImGuiEnv(unittest.TestCase):
