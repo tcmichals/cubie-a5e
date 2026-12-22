@@ -523,7 +523,7 @@ Everything Linux touches to run the XuanTie E902 on the Allwinner A733 (Cubie A7
 | :--- | :--- | :--- | :--- | :--- |
 | Clock | `core` | `r_ccu` `CLK_RISCV` (27) | R-CCU `0x0701021c` bit 0 | E902 core clock gate (required) |
 | Clock | `bus` | `r_ccu` `CLK_RISCV_CFG` (26) | R-CCU `0x0701021c` bit 1 | `E902_CFG` block bus gate (required) |
-| Clock | — | `r_ccu` `CLK_RISCV_24M` (25) | R-CCU `0x07010210` bit 31 | Vendor BL31 enables it; **not needed** (E902 and its timer run with it off) |
+| Clock | — | `r_ccu` `CLK_R_RISCV` (24) | R-CCU `0x07010210` bit 31 | Clock of the E902 core timer (`mtime`), 26 MHz (crystal), **off after reset**. Vendor BL31 enables it when it starts the E902. Required by firmware that uses `mtime` (overlay clock `timer`); the core and `mcycle` run without it |
 | Clock | — | `r_ccu` `CLK_R_CPUCFG` | R-CCU `0x0701022c` bit 0 | `CLK_IS_CRITICAL`, always on |
 | Clock | `msgbox` | `ccu` `CLK_MSGBOX0` (35) | CCU `0x02001744` bit 0 | Host message box bank (`0x03004000`) |
 | Clock | `msgbox` | `r_ccu` `CLK_R_MBOX` (13) | R-CCU `0x0701017c` bit 0 | E902-side bank (`S_MBOX` `0x07094000`); **off by default — required** |
@@ -539,6 +539,14 @@ Everything Linux touches to run the XuanTie E902 on the Allwinner A733 (Cubie A7
 2. Load ELF into SRAM A2 at host `0x00044000` (E902 `0x40004000`).
 3. `start()`: write entry address to `E902_STA_ADD_REG` (`0x07032204 = 0x40004000`), then release `core` reset (`0x07050008` bit 0 = 1).
 4. `stop()`: assert `core` reset (`0x07050008` bit 0 = 0); core halts immediately.
+
+**Core timer (`mtime`), corrected 2026-12-22.** An earlier version of this table said the timer clock was not needed. That was wrong: the firmware behind it measured time with `mcycle`, never with `mtime`.
+- `mtime` `0xE000BFF8`, `mtimecmp` `0xE0004000`, CLIC `0xE0800000`: fixed in hardware (E902 user manual, tables 9.1 and 10.1).
+- `mtime` counts `RISCV_24M_CLK_REG` (R-CCU `0x07010210`): bit 31 gate, off after reset; bits 25:24 source, 0 = DCXO (A733 user manual §4.2.5.23).
+- DCXO is 26 MHz on the A7A (`logs/a7a-test-20261111/boot2-v6-26m-clk_summary.txt`: `r-riscv` 26000000, off) and on the A7Z v2 schematic, so 26 ticks are 1 µs. The T527 has a 24 MHz crystal.
+- Vendor BL31 sets bit 31 when it starts the E902; the vendor `scp.fex` moves the clock to the 16 MHz RC oscillator before it stops the crystal (both from disassembly).
+- In Mode 2 Linux holds it: `sunxi_rproc.c` optional clock `timer` = `<&r_ccu CLK_R_RISCV>` (`cubie-a7z-flight-e902.dtso`). `cubie-a7a-rproc.dtso` does not list it: its example firmware uses `mcycle` only.
+- Not yet run on a board.
 
 *(Writing `0x07032204` while `cfg` is held silently drops the write and the E902 fetches from POR `0x40014000`.)*
 

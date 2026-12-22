@@ -122,6 +122,10 @@ Rules:
   (GIC 58) arrives on line 57, TWI7 (GIC 50) on
   line 56 and UART4 (GIC 38) on line 54 after `INTC_CONFIG_REG0` (`0x02056010`) bits 26, 18 and 6 are set; the
   bit rule is inferred, the GIC numbers are from the vendor device tree. Nothing is polled (owner, 2026-12-22).
+- Linux must hold the E902 timer clock (overlay clock `timer`, `CLK_R_RISCV`, `0x07010210` bit 31). It is off
+  after reset and only the vendor BL31 turned it on, together with `scp.fex`, which this image leaves out. Without
+  it `mtime` stands still. It runs at 26 MHz, the crystal, not 24. Details:
+  [`ALLWINNER_HETEROGENEOUS_RISCV_REFERENCE.md`](ALLWINNER_HETEROGENEOUS_RISCV_REFERENCE.md) §13.2.
 - Linux must leave the data-ready interrupt alone. Mainline `pinctrl-sunxi.c` chains a handler on every GPIO
   bank and masks each edge nobody in Linux requested. The A7A branch keeps a bank's interrupt off until a
   Linux driver uses a pin of that bank (2026-12-22, not yet run on a board). The firmware counts a cleared
@@ -137,7 +141,7 @@ A firmware over 64 KB needs this overlay, not `cubie-a7a-rproc` (pool at `0x5400
 
 Overlay (2026-12-22): `cubie-a7z-flight-e902.dtso` replaces `cubie-a7a-rproc` on the A7Z and gives the
 IMU, GPS, compass and FPGA to the E902. Its remoteproc node holds the pins, clocks (S_SPI0 and SPI2 at 10 MHz)
-and resets while the firmware runs (`sunxi_rproc.c`, optional `r-spi*`, `spi2*`, `uart4`, `twi7` names).
+and resets while the firmware runs (`sunxi_rproc.c`, optional `r-spi*`, `spi2*`, `uart4`, `twi7`, `timer` names).
 PB4 is a GPIO hog, high at boot. Enable it in `config.txt`.
 Checked: it merges with the A7Z DTB and the IMX214 overlay, and KUnit passes. Not run on a board.
 
