@@ -65,8 +65,8 @@ On **Cubie A7Z v2**, **2× Radxa Camera 13M 214 (Sony IMX214)** stream **concurr
 | Subsystem | Allwinner Vendor BSP (Linux 5.15) | This Project (Mainline Linux 7.1 `PREEMPT_RT`) |
 | :--- | :--- | :--- |
 | **3.0 TOPS NPU** | Closed `vipcore`/`galcore` + Acuity offline `.nb` per-SoC binaries | **Open-source `etnaviv` DRM + Mesa 26.1.7 Teflon** running standard `.tflite` at runtime + PPU compute shaders + `dma-buf` PRIME ([comparison §9](docs/common/NPU_ACCELERATION_GUIDE.md)) |
-| **Camera & ISP** | Proprietary `sunxi-vin` + closed `libISP` binary blobs | **Mainline `sun6i-csi` / `sun6i-mipi-csi2` + open `sun60i-isp` (ISP 602 + TDM200)** + `libcamera` / V4L2 (6/6 nodes `49/49` compliant, 21-frame 3A) |
-| **Video Encoder** | Closed `CedarX` / `libcedarc` (`/dev/cedar_dev`) | **Mainline V4L2 M2M `sunxi-cedrus`** H.264 & H.265 with zero-copy `dma-buf` (`0` P-frame decode errors) |
+| **Camera & ISP** | Proprietary `sunxi-vin` + closed `libISP` binary blobs | **Mainline `sun6i-csi` / `sun6i-mipi-csi2` (`nickslkr` A523 base + A733 4-lane/VIPP) + open `sun60i-isp` (ISP 602 + TDM200)** + `libcamera` / V4L2 (6/6 nodes `49/49` compliant, 21-frame 3A) |
+| **Video Encoder** | Closed `CedarX` / `libcedarc` (`/dev/cedar_dev`) | **Mainline V4L2 M2M `sunxi-cedrus`** (Bootlin H.264 base + A733 H.264 quirks & H.265) with zero-copy `dma-buf` (`0` P-frame decode errors) |
 | **RISC-V Co-Proc** | Locked to closed vendor `scp.fex` | **Standard Linux `remoteproc` + `sun55i-msgbox` + VirtIO RPMsg** on stock BL31 (no SCP) |
 | **Board Images** | Separate BSP image per board | **Single unified Buildroot `sdcard.img`** auto-selecting A7A / A7Z v2 via U-Boot `${fdtfile}` |
 
