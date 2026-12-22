@@ -1,7 +1,7 @@
 # v4 Review Feedback → v5 Reconciliation
 
-Every comment from the v4 review ([../v4/COMMENTS.md](../v4/COMMENTS.md), 6 emails so far as of
-2026-12-21; re-ingest as human maintainer replies arrive), with the v5 change and how it is
+Every comment from the v4 review ([../v4/COMMENTS.md](../v4/COMMENTS.md), 7 emails so far as of
+2026-12-22; re-ingest as human maintainer replies arrive), with the v5 change and how it is
 verified. Status: **DECIDED** (owner chose), **PLANNED** (fix follows from a decision or needs
 none), **OPEN** (owner yes/no needed), **FIXED** (in the v5 code, with evidence), **EXPLAINED**
 (answered, no code change; only with the owner's OK).
@@ -21,11 +21,9 @@ driver, **5** DTS, **6** mailbox KUnit, **7** rproc KUnit.
 
 ## Maintainers
 
-*(No human maintainer replies on v4 yet as of 2026-12-21. Add rows here as `fetch_lore_reviews.py` ingests them.)*
-
 | ID | Reviewer | Patch | Comment | Repeat | v5 change | Status | Evidence in v5 |
 |:---|:---|:--:|:---|:--:|:---|:--:|:---|
-| – | – | – | *(awaiting maintainer review on v4)* | – | – | – | – |
+| V4-KK1 | Krzysztof Kozlowski | 1 | `Reviewed-by: Krzysztof Kozlowski <krzysztof.kozlowski@oss.qualcomm.com>` (`<20261222-thankful-daring-caracara-797d15@quoll>`) | – | Carry `Reviewed-by:` trailer forward on Patch 1/7 in v5; keep `allwinner,sun55i-a523-msgbox.yaml` untouched | DECIDED | Pending v5 tag application |
 
 ## Sashiko
 

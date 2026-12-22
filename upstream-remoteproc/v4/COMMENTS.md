@@ -4,9 +4,9 @@
 - **Lore Master Thread**: https://lore.kernel.org/linux-sunxi/20261221165702.2096171-1-tcmichals@gmail.com/
 - **Sashiko**: https://sashiko.dev/#/patchset/20261221165702.2096171-1-tcmichals@gmail.com
 - **Base**: next-20261218 (base-commit 1c7085b7b1c1af7a491a7c8275f02acb853e4045)
-- **Total Review Emails Received**: 6 so far (6 Sashiko bot; 0 human maintainer replies yet as of 2026-12-21; thread has 14 messages)
+- **Total Review Emails Received**: 7 so far (1 human maintainer + 6 Sashiko bot as of 2026-12-22; thread has 15 messages)
 - **Raw Email Archive Directory**: `upstream-remoteproc/v4/emails/`
-- **No replies yet** on 1/7 (mailbox DT binding). Sashiko reported 0 High, 10 Medium, and 3 Low findings across patches 2–7.
+- **Patch 1/7 (mailbox DT binding)**: **`Reviewed-by: Krzysztof Kozlowski <krzysztof.kozlowski@oss.qualcomm.com>`** (`2026-12-22`). Sashiko reported 0 High, 10 Medium, and 3 Low findings across patches 2–7 (0 on 1/7).
 
 Section 2 is the email text copied by script from the `.eml` files (EMAIL_INGEST_GUIDE rule 1:
 verbatim, never paraphrased). Section 1 is the resolution ledger for v5
@@ -22,6 +22,7 @@ finding is fixed or put to the owner; none is closed as "left as is" (Lesson 6.1
 
 | ID | Patch | From | Finding | Repeat? | v5 plan | Status |
 |----|-------|------|---------|---------|---------|--------|
+| V4-KK1 | 1/7 | Krzysztof Kozlowski | `Reviewed-by: Krzysztof Kozlowski <krzysztof.kozlowski@oss.qualcomm.com>` | — | Carry `Reviewed-by:` trailer forward on Patch 1/7 in v5 (do not modify `allwinner,sun55i-a523-msgbox.yaml`) | Decided |
 | V4-S1 | 3/7 | Sashiko (Medium) | Shared PRCM SRAM remap register (`0x07010364`) in required `reg` instead of syscon/regmap phandle | local review (D9) | Covered by D9 (`DESIGN_DECISIONS.md`: keep `remap` in `reg` and offer syscon/`allwinner,sram` in cover letter unless maintainers ask). Ask owner (Q1) / wait for DT & sunxi maintainer review on v4 before changing DT ABI | Open (Q1) |
 | V4-S2 | 5/7 | Sashiko (Medium) | `sun55i-a523.dtsi`: raw shared PRCM `0x07010364` `reg` entry on `rproc` instead of R-PRCM syscon | local review (D9) | Same as V4-S1 | Open (Q1) |
 | V4-S3 | 6/7 | Sashiko (Low) | `sun55i_msgbox_kunit.c`: missing `__force` on `__iomem` casts in `mock_decode()` and `create_mock_fixture()` | v3 7/7 pattern | Add `(__force uintptr_t)addr` and `(void __force __iomem *)fix->regs[i]`; verify with `C=2` sparse | Planned |
@@ -42,7 +43,44 @@ finding is fixed or put to the owner; none is closed as "left as is" (Lesson 6.1
 
 ### 1. Maintainer reviews
 
-*(None received yet as of 2026-12-21; re-run `python3 scripts/fetch_lore_reviews.py --version v4 --msgid 20261221165702.2096171-1-tcmichals@gmail.com` as replies arrive.)*
+---
+
+### 1.1. Krzysztof Kozlowski <krzk@kernel.org> — Re: [PATCH v4 1/7] dt-bindings: mailbox: Add Allwinner A523 message box
+- **Date**: Tue, 22 Dec 2026 09:27:39 +0100
+- **Message-ID**: `<20261222-thankful-daring-caracara-797d15@quoll>`
+- **Lore Link**: https://lore.kernel.org/linux-sunxi/20261222-thankful-daring-caracara-797d15@quoll/
+- **Raw Email File**: `v4/emails/15_20261222-thankful-daring-caracara-797d15_quoll.eml`
+
+#### Verbatim text
+````text
+On Mon, 21 Dec 2026 10:56:55 -0600, Tim Michals wrote:
+> The Allwinner A523, A527 and T527 (sun55i) message box connects the
+> Cortex-A55 host with the HiFi4 DSP, the CPUS power management core and
+> the XuanTie E906 RISC-V core. Each processor has its own register bank.
+> A sender writes a message into the receiving processor's bank, and a
+> channel has an 8-entry FIFO in each direction.
+>
+> The host bank has 12 channels, four for each remote processor. The
+> binding lists all four banks, since the host writes to and reads the
+> FIFO status of the remote banks, and lists the bank interrupts in the
+> same order: the host bank read interrupt and the write interrupts of
+> the three remote banks, which every A523 has. Each bank has its own bus
+> clock and reset, and an unclocked bank drops writes, so all four are
+> described.
+>
+> Signed-off-by: Tim Michals <tcmichals@gmail.com>
+>
+> ---
+> Changes in v4:
+> - Drop allwinner,tx-done-irq: it only chose how the driver detects TX
+>   done, on hardware every A523 has (Krzysztof, Sashiko)
+> [...]
+
+Reviewed-by: Krzysztof Kozlowski <krzysztof.kozlowski@oss.qualcomm.com>
+
+Best regards,
+Krzysztof
+````
 
 ---
 

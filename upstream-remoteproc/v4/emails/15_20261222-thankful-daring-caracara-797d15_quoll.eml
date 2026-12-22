@@ -1,0 +1,108 @@
+Authentication-Results: smtp.subspace.kernel.org;
+ arc=none smtp.remote-ip=100.103.45.18
+ARC-Seal: i=1; d=subspace.kernel.org; s=arc20261015; a=rsa-sha256; cv=none;
+	t=1797928062;
+	b=GNC5pVgY5LVWG12igIm7LiFiO8z6hNm7ulmiXoF23o81OjwU23Japctfy17nOiQi8v9U
+	 kos0Bx7fwDlEDJpE71Qxq0WA7yxeRgwPYc0YnO7zE1AR+ASQpGZ7Nj835GzvyHLGr93x8
+	 VNakOi1CDmz3TrNLeIZQJF/uuTVOcx1BR+YrS0qUPDjAcd5q7URgoc7uWVa6BYIrVIZUR
+	 ptd6DxLuxALpOih9eaD1lOrwOjH6zfcCsZ5jph4CHOvNkJMqK5nqML0pMZ82EU0fizltz
+	 OLIFCaEus7Djwet7l36aGCjvtnX8fHEssxLi0uC/3U8lRtZp+CuH5o/Az3SYp8SjH9w==
+ARC-Message-Signature: i=1; d=subspace.kernel.org; s=arc20261015;
+	a=rsa-sha256; c=relaxed/relaxed; t=1797928062;
+	h=Received:DKIM-Signature:Date:From:To:Cc:Subject:Message-ID:
+	 References:MIME-Version:Content-Type:Content-Disposition:In-Reply-To;
+	bh=q/16eQuRSBT5Y+ZBCPh/GjhwpFWmWUVomMKLWgOJt2s=;
+	b=SIr7U126HnUjyuVJrxZuefviIHEDcwTo0vSjryn/ufGaNIHCTHmNhuzPLfgSVIRsUxd2
+	 6Ef5aQIt+XyhU0xSQqw6byohHMCQBn6xXHjs27qSu/6c7sWlkIaPVlZ3iY/Mj12sF67GN
+	 SMJtp6jAUMiEHDZ02ASKSyoqDINFFXd3yq7YskYomZ6+rbOdzio7GZk8IQchQNSm8ShPl
+	 Imp3KZIx4vwdsHlhdg9K98fPTh27k1hOEBuCjpuKiJ3dTAgGYyiC2IG99w4FcaQAUb0/K
+	 HAqAiuYpm+X+gzOHVA6vNHU/qf4rBfC1Esj/NnMVakDQ/IdDs92+06XNw8mHPfid7nQ==
+ARC-Authentication-Results: i=1; smtp.subspace.kernel.org;
+	dkim=pass header.d=kernel.org header.i=@kernel.org header.a=rsa-sha256
+ header.s=k20260515 header.b=gwAe9Goh;
+	arc=none smtp.remote-ip=100.103.45.18
+Received: from smtp.kernel.org (quasi.space.kernel.org [100.103.45.18])
+	(using TLSv1.3 with cipher TLS_AES_256_GCM_SHA384 (256/256 bits)
+	 key-exchange X25519 server-signature ECDSA (prime256v1))
+	(No client certificate requested)
+	by smtp.subspace.kernel.org (Postfix) with ESMTPS id B7D92606A31A;
+	Tue, 22 Dec 2026 08:27:42 +0000 (UTC)
+Authentication-Results: smtp.subspace.kernel.org;
+	dkim=pass (2048-bit key) header.d=kernel.org header.i=@kernel.org
+ header.a=rsa-sha256 header.s=k20260515 header.b=gwAe9Goh
+Received: by smtp.kernel.org (Postfix) with ESMTPSA id C75151F000DA;
+	Tue, 22 Dec 2026 08:27:41 +0000 (UTC)
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=kernel.org;
+	s=k20260515; t=1797928062;
+	bh=q/16eQuRSBT5Y+ZBCPh/GjhwpFWmWUVomMKLWgOJt2s=;
+	h=Date:From:To:Cc:Subject:References:In-Reply-To;
+	b=gwAe9Gohj1PiqWiZG/Jc13AM5oc5MBUB6cnr5lXpzE785afNnwIle9vgcXnWTVuam
+	 Clv9sLGJp6Mqhsy7LbO9WXX7JtRcrjV/Cl3oEWR/3qtHpQdXVrKCyKG+AJ01owzVqe
+	 l3eVMj/wQ3wRAZaWaZnlA847iNLqFANK3nLeuL4YJC3zAzB6aOQb/yVJUSEkIBQorf
+	 GWO4n0D01UqYTDJwtpZ0cKEX5g0ZZyiwDl8Y9q1hYOwaGsYgjENotHLSuvrYzOH5qE
+	 ZfnJsrw26GXQAb/N09rW9urWTqy8a+zCVu4L1Ryp1pTd4nxCb8cqGJuam2NwhtFWXW
+	 pc5eeTRJbhwcg==
+Date: Tue, 22 Dec 2026 09:27:39 +0100
+From: Krzysztof Kozlowski <krzk@kernel.org>
+To: Tim Michals <tcmichals@gmail.com>
+Cc: Samuel Holland <samuel@sholland.org>,
+	Jernej Skrabec <jernej.skrabec@gmail.com>,
+ Mathieu Poirier <mathieu.poirier@linaro.org>,
+	linux-remoteproc@vger.kernel.org, Chen-Yu Tsai <wens@kernel.org>,
+ linux-sunxi@lists.linux.dev,
+	Krzysztof Kozlowski <krzk+dt@kernel.org>,
+ Bjorn Andersson <andersson@kernel.org>,
+	Rob Herring <robh@kernel.org>, Jassi Brar <jassisinghbrar@gmail.com>,
+	Uwe =?utf-8?Q?Kleine-K=C3=B6nig?= <u.kleine-koenig@baylibre.com>,
+ devicetree@vger.kernel.org, Conor Dooley <conor+dt@kernel.org>,
+	linux-arm-kernel@lists.infradead.org, linux-kernel@vger.kernel.org
+Subject: Re: [PATCH v4 1/7] dt-bindings: mailbox: Add Allwinner A523 message
+ box
+Message-ID: <20261222-thankful-daring-caracara-797d15@quoll>
+References: <20261221165702.2096171-1-tcmichals@gmail.com>
+ <20261221165702.2096171-2-tcmichals@gmail.com>
+X-Mailing-List: linux-sunxi@lists.linux.dev
+List-Id: <linux-sunxi.lists.linux.dev>
+List-Post: <mailto:linux-sunxi@lists.linux.dev>
+List-Help: <mailto:linux-sunxi+help@lists.linux.dev>
+List-Subscribe: <mailto:linux-sunxi+subscribe@lists.linux.dev>
+List-Unsubscribe: <mailto:linux-sunxi+unsubscribe@lists.linux.dev>
+List-Owner: <mailto:linux-sunxi+owner@lists.linux.dev>
+Precedence: list
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Disposition: inline
+In-Reply-To: <20261221165702.2096171-2-tcmichals@gmail.com>
+
+
+On Mon, 21 Dec 2026 10:56:55 -0600, Tim Michals wrote:
+> The Allwinner A523, A527 and T527 (sun55i) message box connects the
+> Cortex-A55 host with the HiFi4 DSP, the CPUS power management core and
+> the XuanTie E906 RISC-V core. Each processor has its own register bank.
+> A sender writes a message into the receiving processor's bank, and a
+> channel has an 8-entry FIFO in each direction.
+> 
+> The host bank has 12 channels, four for each remote processor. The
+> binding lists all four banks, since the host writes to and reads the
+> FIFO status of the remote banks, and lists the bank interrupts in the
+> same order: the host bank read interrupt and the write interrupts of
+> the three remote banks, which every A523 has. Each bank has its own bus
+> clock and reset, and an unclocked bank drops writes, so all four are
+> described.
+> 
+> Signed-off-by: Tim Michals <tcmichals@gmail.com>
+> 
+> ---
+> Changes in v4:
+> - Drop allwinner,tx-done-irq: it only chose how the driver detects TX
+>   done, on hardware every A523 has (Krzysztof, Sashiko)
+> [...]
+
+Reviewed-by: Krzysztof Kozlowski <krzysztof.kozlowski@oss.qualcomm.com>
+
+Best regards,
+Krzysztof
+
+
+
+
