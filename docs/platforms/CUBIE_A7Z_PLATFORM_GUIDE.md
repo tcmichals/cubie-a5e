@@ -122,9 +122,10 @@ Rules:
   (GIC 58) arrives on line 57, TWI7 (GIC 50) on
   line 56 and UART4 (GIC 38) on line 54 after `INTC_CONFIG_REG0` (`0x02056010`) bits 26, 18 and 6 are set; the
   bit rule is inferred, the GIC numbers are from the vendor device tree. Nothing is polled (owner, 2026-12-22).
-- Linux chains a handler on every GPIO bank, so a data-ready interrupt also reaches Linux, which masks an
-  edge that nobody there requested. The firmware checks for that and counts it; a count above 0 on the board
-  needs a pinctrl fix.
+- Linux must leave the data-ready interrupt alone. Mainline `pinctrl-sunxi.c` chains a handler on every GPIO
+  bank and masks each edge nobody in Linux requested. The A7A branch keeps a bank's interrupt off until a
+  Linux driver uses a pin of that bank (2026-12-22, not yet run on a board). The firmware counts a cleared
+  enable bit (`hal::drdy_rearms()`): it must stay 0.
 
 Load estimate with guessed register costs: about 14 % of the E902 at 200 MHz for an 8 kHz gyro, a
 4 kHz 64-byte dual transfer and two 100 Hz I2C sensors; about 34 % if register access is 3x slower.
