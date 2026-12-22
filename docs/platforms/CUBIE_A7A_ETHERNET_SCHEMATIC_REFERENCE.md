@@ -2,7 +2,7 @@
 
 > **Source**: [Radxa Cubie A7A V1.10 schematic, sheet 18 of 19](https://dl.radxa.com/cubie/a7a/docs/hw/radxa_cubie_a7a_v1.10_schematic.pdf), rendered and reviewed on 2026-09-01.
 >
-> **Local searchable conversion**: [`../extracted_vendor/radxa_cubie_a7a_v1.10_schematic.txt`](../extracted_vendor/radxa_cubie_a7a_v1.10_schematic.txt)
+> **Searchable text**: download the PDF and run `pdftotext -layout`; the schematic is not kept in this repo.
 
 ## PHY and RJ45
 

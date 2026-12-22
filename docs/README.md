@@ -28,9 +28,6 @@ docs/
 │   ├── CUBIE_A7A_ETHERNET_SCHEMATIC_REFERENCE.md <-- Decoded Cubie A7A V1.10 Ethernet sheet (PHY, RJ45, clock, reset, straps)
 │   └── CUBIE_A7A_DEBUG_LOG.md                 <-- Radxa Cubie A7A Forensic Bring-Up Log & Silicon Realignment
 │
-├── extracted_vendor/                           <-- Searchable text conversions of vendor artifacts
-│   └── radxa_cubie_a7a_v1.10_schematic.txt     <-- Complete 19-sheet Cubie A7A V1.10 schematic conversion
-│
 ├── vendor-a733-reference/                     <-- Allwinner A733 Official Hardware Reference Library
 │   ├── A733_Datasheet_V0.93.pdf               <-- Official Allwinner A733 Datasheet V0.93 PDF
 │   ├── dtbs/                                  <-- Decompiled Official Vendor DTS (A7A, A7S, A7Z, U-Boot)

@@ -595,4 +595,18 @@ Live silicon tests on Cubie A7A with `rproc@4e000000` (`no-map` `shared-dma-pool
 - **Checks ruled out**: `CLK_R_RISCV` (`0x07010210 = 0x80000000`) and `ahbs-auto-clk` (`0x0701033c = 0x01000000`) did not fix it; `E902_CFG +0x200` is RO `0`; E902 is NSI Port 11 (`0x02021600`, bypass `IAG_MODE=0`).
 - **Conclusion**: keep E902 firmware (`0x40004000`) and shared VirtIO/SPSC rings (`rproc@54000`, 128 KB) in **System SRAM A2**; do not place them in DDR DRAM.
 
+---
 
+## 14. E902 Sources and Credits (2026-12-22)
+These were read to learn how the hardware works. No code from the first four is copied into this repo or AbstractX.
+
+| Source | Used for |
+| :--- | :--- |
+| A733 User Manual V1.00 (Allwinner) | Interrupt lines, interrupt router, clocks, resets, memory map |
+| [XuanTie openE902](https://github.com/XUANTIE-RV/opene902): user manual, integration manual, core source and tests | Interrupt controller and timer registers, cache, `wfi` |
+| [Allwinner `arisc`](https://gitlab.com/tina5.0_aiot/lichee/arisc) (`sun60iw2p1`, the source of `scp.fex`; "All Rights Reserved": read only, do not copy) | Cross-check of the interrupt controller address, port M line 28, cache off, firmware in SRAM. It uses the R_TIMER block, not `mtime` |
+| [edk2-a733](https://github.com/alvinsun039/edk2-a733) (Cubie A7A UEFI port) | How BL31 starts the E902 (SIP call `0x8000FF10`); suspend and resume with the vendor firmware |
+| Linux `include/linux/remoteproc.h` (BSD-3-Clause) | Resource table structures, notice kept in `resource_table.h` |
+| FreeRTOS-Kernel V11.1.0 (MIT) | `portASM_e90x.S` is a modified copy, notice kept |
+
+The A7A schematic is at [Radxa](https://dl.radxa.com/cubie/a7a/docs/hw/radxa_cubie_a7a_v1.10_schematic.pdf); vendor files are linked, not stored here.

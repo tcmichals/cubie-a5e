@@ -131,7 +131,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 
 - [x] **Mesa correctness audit — DONE 2026-12-16** (`b139c66` `350e718` `e7e963d`): about 260 single-op shapes against the CPU. Wrong, hanging and crashing shapes are fixed or declined (table in guide §9.2); 11 regression probes added to the bench.
 - [x] **InceptionV1 concat scales — DONE 2026-12-16** (`d4062fc`): `22.0 → 19.3 ms`, cosine `0.999999`.
-- [ ] **Vendor files in the public repo**: `scp.bin` and `dragonsecboot` removed 2026-12-16 (unused; still in the git history). Decide on `docs/extracted_vendor/` and the vendor descriptor dumps in `logs/a733-vendor-nb-decode-20261208/`. Read the ACUITY licence before using the tool.
+- [ ] **Vendor files in the public repo**: `scp.bin` and `dragonsecboot` removed 2026-12-16 (unused; still in the git history). `docs/extracted_vendor/` (schematic text, kernel config, System.map, DTS) removed 2026-12-22, also still in the history. Decide on the vendor DTS inside `logs/a7a-usb-audit-bundle-20261001/` and the vendor descriptor dumps in `logs/a733-vendor-nb-decode-20261208/`. Read the ACUITY licence before using the tool.
 - [ ] **Remaining Mesa fixes (before new features)**:
   - Same audit for op sequences (shared inputs, several outputs, conv → concat → conv) and for INT8 per-channel shapes; run the audit on the T527.
   - Put back on the NPU the declined shapes real models use: non-square kernels (InceptionV3), broadcast ADD.
@@ -199,6 +199,6 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 ## 5. Questions for Allwinner (ask when they contact us about the ISP or anything else; owner, 2026-12-22)
 - [ ] **A733 E902 reads old data from DRAM.** When Linux (Arm) and the E902 use DRAM at the same time, the E902 sometimes reads a newer value and then an older one: 7 backwards reads and 16 mismatches in about 100,000 loops at `0x4E008000`, also with the two sides on separate 4 KB pages. E902 code run from DRAM (`0x4E010000`) hung after 52,737 loops. SRAM A2 passes 100,000 of 100,000, and so does DRAM used by the E902 alone.
   - Ruled out: caches (the E902 has no data cache, `mhcr` was 0; Linux side `no-map`, `O_SYNC`, `dsb sy`), `RISCV_24M_CLK_REG` (`0x07010210`), `ahbs-auto-clk` (`0x0701033c`).
-  - Ask: is there a read buffer or prefetch between the E902 AHB and DRAM (`P2P_ASYNC` bridge, NSI port 11), how is it turned off or drained, is this a known erratum, and is running code from DRAM through `0x80000000` with `E902_DDR_REMAP_REG` the supported way?
+  - Ask: is there a read buffer or prefetch between the E902 AHB and DRAM (`P2P_ASYNC` bridge, NSI port 11), how is it turned off or drained, is this a known erratum, does the vendor E902 firmware (`arisc`, `sun60iw2p1`) keep its code and messages out of DRAM on purpose, and is running code from DRAM through `0x80000000` with `E902_DDR_REMAP_REG` the supported way?
   - Data: `docs/platforms/ALLWINNER_HETEROGENEOUS_RISCV_REFERENCE.md` §13.7. Not blocking: firmware and RPMsg are in SRAM A2.
 - [ ] **ISP 602**: collect the open points from `docs/common/CAMERA_V4L2_GUIDE.md` here before replying.
