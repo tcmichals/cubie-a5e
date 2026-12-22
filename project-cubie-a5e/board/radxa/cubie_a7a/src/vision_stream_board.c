@@ -25,11 +25,13 @@
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <pthread.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/uio.h>
 #include <time.h>
@@ -414,6 +416,254 @@ static int run_selftest(const char *out_path, const struct stream_cfg *cfg)
 		fprintf(stderr, "selftest write failed: %s\n", strerror(-rc));
 		return 1;
 	}
+	return 0;
+}
+
+/* ---- Legacy pthread + malloc/memcpy + scalar NV12->RGB300 A/B benchmark ---- */
+
+struct legacy_bench_q {
+	pthread_mutex_t mtx;
+	pthread_cond_t cv_nonempty;
+	pthread_cond_t cv_nonfull;
+	struct {
+		uint8_t cam_id;
+		uint64_t seq;
+		uint64_t ts_us;
+		uint32_t len;
+		uint8_t *payload;
+	} items[24];
+	size_t head;
+	size_t count;
+	int fd;
+	int producers_done;
+};
+
+struct legacy_prod_arg {
+	struct legacy_bench_q *q;
+	uint8_t cam_id;
+	int frames;
+};
+
+struct legacy_drain_arg {
+	int fd;
+	uint64_t bytes;
+	uint64_t packets;
+};
+
+static void legacy_scalar_nv12_with_3_copies(const uint8_t *nv12, uint32_t w, uint32_t h,
+					     uint8_t *tfl_in)
+{
+	uint8_t tmp[300 * 300 * 3];
+	uint8_t ctx_buf[300 * 300 * 3];
+	uint8_t det_buf[300 * 300 * 3];
+	const uint8_t *uv_plane = nv12 + (size_t)w * h;
+
+	for (uint32_t y = 0; y < 300; y++) {
+		uint32_t sy = (y * h) / 300;
+		const uint8_t *y_row = nv12 + (size_t)sy * w;
+		const uint8_t *uv_row = uv_plane + (size_t)(sy >> 1) * w;
+		for (uint32_t x = 0; x < 300; x++) {
+			uint32_t sx = (x * w) / 300;
+			int Y = y_row[sx];
+			int U = (int)uv_row[(sx & ~1u)] - 128;
+			int V = (int)uv_row[(sx & ~1u) + 1u] - 128;
+			int R = Y + ((359 * V) >> 8);
+			int G = Y - ((88 * U + 183 * V) >> 8);
+			int B = Y + ((454 * U) >> 8);
+			if (R < 0) R = 0; else if (R > 255) R = 255;
+			if (G < 0) G = 0; else if (G > 255) G = 255;
+			if (B < 0) B = 0; else if (B > 255) B = 255;
+			size_t idx = ((size_t)y * 300u + x) * 3u;
+			tmp[idx] = (uint8_t)R;
+			tmp[idx + 1u] = (uint8_t)G;
+			tmp[idx + 2u] = (uint8_t)B;
+		}
+	}
+	memcpy(ctx_buf, tmp, sizeof(tmp));
+	memcpy(det_buf, ctx_buf, sizeof(ctx_buf));
+	memcpy(tfl_in, det_buf, sizeof(det_buf));
+}
+
+static void *legacy_bench_tx_thread(void *arg)
+{
+	struct legacy_bench_q *q = (struct legacy_bench_q *)arg;
+
+	for (;;) {
+		pthread_mutex_lock(&q->mtx);
+		while (q->count == 0 && q->producers_done < 2)
+			pthread_cond_wait(&q->cv_nonempty, &q->mtx);
+		if (q->count == 0 && q->producers_done >= 2) {
+			pthread_mutex_unlock(&q->mtx);
+			break;
+		}
+		uint8_t cid = q->items[q->head].cam_id;
+		uint64_t seq = q->items[q->head].seq;
+		uint64_t ts = q->items[q->head].ts_us;
+		uint32_t len = q->items[q->head].len;
+		uint8_t *ptr = q->items[q->head].payload;
+		q->head = (q->head + 1u) % 24u;
+		q->count--;
+		pthread_cond_signal(&q->cv_nonfull);
+		pthread_mutex_unlock(&q->mtx);
+
+		int rc = cubv_send_packet(q->fd, CUBV_MSG_VIDEO_FRAME, cid, CUBV_FLAG_KEYFRAME,
+					  seq, ts, CUBV_CODEC_H264_ANNEXB, ptr, len);
+		free(ptr);
+		if (rc < 0)
+			break;
+	}
+	return NULL;
+}
+
+static void *legacy_bench_prod_thread(void *arg)
+{
+	struct legacy_prod_arg *pa = (struct legacy_prod_arg *)arg;
+	struct legacy_bench_q *q = pa->q;
+	uint8_t *src = malloc(32768);
+	if (!src)
+		return NULL;
+	memset(src, pa->cam_id ? 0xA5 : 0x5A, 32768);
+
+	for (int i = 0; i < pa->frames; i++) {
+		uint8_t *copy = malloc(32768);
+		if (!copy)
+			break;
+		memcpy(copy, src, 32768);
+
+		pthread_mutex_lock(&q->mtx);
+		while (q->count >= 24u)
+			pthread_cond_wait(&q->cv_nonfull, &q->mtx);
+		size_t tail = (q->head + q->count) % 24u;
+		q->items[tail].cam_id = pa->cam_id;
+		q->items[tail].seq = (uint64_t)i;
+		q->items[tail].ts_us = monotonic_us();
+		q->items[tail].len = 32768;
+		q->items[tail].payload = copy;
+		q->count++;
+		pthread_cond_signal(&q->cv_nonempty);
+		pthread_mutex_unlock(&q->mtx);
+	}
+	pthread_mutex_lock(&q->mtx);
+	q->producers_done++;
+	pthread_cond_broadcast(&q->cv_nonempty);
+	pthread_mutex_unlock(&q->mtx);
+	free(src);
+	return NULL;
+}
+
+static void *legacy_bench_drain_thread(void *arg)
+{
+	struct legacy_drain_arg *da = (struct legacy_drain_arg *)arg;
+	uint8_t *rbuf = malloc(131072);
+	if (!rbuf)
+		return NULL;
+
+	for (;;) {
+		struct cubv_header hdr;
+		if (cubv_recv_header(da->fd, &hdr) < 0)
+			break;
+		size_t rem = hdr.payload_len;
+		while (rem > 0) {
+			size_t chunk = rem < 131072u ? rem : 131072u;
+			ssize_t n = read(da->fd, rbuf, chunk);
+			if (n <= 0) {
+				free(rbuf);
+				return NULL;
+			}
+			rem -= (size_t)n;
+		}
+		da->bytes += 32ULL + hdr.payload_len;
+		da->packets += 1ULL;
+	}
+	free(rbuf);
+	return NULL;
+}
+
+static int run_bench_local(int frames)
+{
+	if (frames <= 0)
+		frames = 2000;
+
+	const uint32_t w = 1920, h = 1080;
+	size_t nv_sz = (size_t)w * h * 3u / 2u;
+	uint8_t *nv12 = malloc(nv_sz);
+	uint8_t *rgb = malloc(300u * 300u * 3u);
+	if (!nv12 || !rgb) {
+		free(nv12);
+		free(rgb);
+		return 1;
+	}
+	memset(nv12, 128, nv_sz);
+	for (size_t i = 0; i < nv_sz; i += 7)
+		nv12[i] = (uint8_t)((i * 31u) & 0xFFu);
+
+	legacy_scalar_nv12_with_3_copies(nv12, w, h, rgb);
+	const int nv12_iters = 200;
+	uint64_t t_nv0 = monotonic_us();
+	for (int i = 0; i < nv12_iters; i++)
+		legacy_scalar_nv12_with_3_copies(nv12, w, h, rgb);
+	double nv12_us = (double)(monotonic_us() - t_nv0) / (double)nv12_iters;
+	free(nv12);
+	free(rgb);
+
+	int sv[2];
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv) < 0) {
+		perror("socketpair");
+		return 1;
+	}
+	int sndbuf = 256 * 1024;
+	setsockopt(sv[0], SOL_SOCKET, SO_SNDBUF, &sndbuf, sizeof(sndbuf));
+	setsockopt(sv[1], SOL_SOCKET, SO_RCVBUF, &sndbuf, sizeof(sndbuf));
+
+	struct legacy_drain_arg da = { .fd = sv[1], .bytes = 0, .packets = 0 };
+	pthread_t th_drain;
+	pthread_create(&th_drain, NULL, legacy_bench_drain_thread, &da);
+
+	struct rusage ru0, ru1;
+	getrusage(RUSAGE_SELF, &ru0);
+	uint64_t t0 = monotonic_us();
+
+	struct legacy_bench_q q;
+	memset(&q, 0, sizeof(q));
+	pthread_mutex_init(&q.mtx, NULL);
+	pthread_cond_init(&q.cv_nonempty, NULL);
+	pthread_cond_init(&q.cv_nonfull, NULL);
+	q.fd = sv[0];
+
+	struct legacy_prod_arg p0 = { .q = &q, .cam_id = 0, .frames = frames };
+	struct legacy_prod_arg p1 = { .q = &q, .cam_id = 1, .frames = frames };
+	pthread_t th_tx, th_p0, th_p1;
+	pthread_create(&th_tx, NULL, legacy_bench_tx_thread, &q);
+	pthread_create(&th_p0, NULL, legacy_bench_prod_thread, &p0);
+	pthread_create(&th_p1, NULL, legacy_bench_prod_thread, &p1);
+	pthread_join(th_p0, NULL);
+	pthread_join(th_p1, NULL);
+	pthread_join(th_tx, NULL);
+	close(sv[0]);
+	pthread_join(th_drain, NULL);
+	close(sv[1]);
+
+	uint64_t wall_us = monotonic_us() - t0;
+	getrusage(RUSAGE_SELF, &ru1);
+	pthread_cond_destroy(&q.cv_nonempty);
+	pthread_cond_destroy(&q.cv_nonfull);
+	pthread_mutex_destroy(&q.mtx);
+
+	uint64_t user_us =
+		(uint64_t)(ru1.ru_utime.tv_sec - ru0.ru_utime.tv_sec) * 1000000ULL +
+		(uint64_t)(ru1.ru_utime.tv_usec - ru0.ru_utime.tv_usec);
+	uint64_t sys_us =
+		(uint64_t)(ru1.ru_stime.tv_sec - ru0.ru_stime.tv_sec) * 1000000ULL +
+		(uint64_t)(ru1.ru_stime.tv_usec - ru0.ru_stime.tv_usec);
+	long ctx_sw = (ru1.ru_nvcsw - ru0.ru_nvcsw) + (ru1.ru_nivcsw - ru0.ru_nivcsw);
+	double mb_s = ((double)da.bytes / (1024.0 * 1024.0)) / ((double)wall_us / 1e6);
+
+	printf("{\"engine\":\"c11-pthread-malloc\",\"packets\":%llu,\"bytes\":%llu,"
+	       "\"wall_ms\":%.2f,\"cpu_user_ms\":%.2f,\"cpu_sys_ms\":%.2f,"
+	       "\"ctx_switches\":%ld,\"throughput_mb_s\":%.1f,\"nv12_to_rgb300_us\":%.1f}\n",
+	       (unsigned long long)da.packets, (unsigned long long)da.bytes,
+	       (double)wall_us / 1000.0, (double)user_us / 1000.0, (double)sys_us / 1000.0,
+	       ctx_sw, mb_s, nv12_us);
 	return 0;
 }
 
@@ -1488,6 +1738,8 @@ int main(int argc, char **argv)
 {
 	const char *selftest_out = NULL;
 	bool do_selftest = false;
+	bool do_bench_local = false;
+	int bench_frames = 2000;
 	struct stream_cfg cfg = {
 		.board = "a7z",
 		.codec_name = "h264",
@@ -1523,6 +1775,10 @@ int main(int argc, char **argv)
 			do_selftest = true;
 			if (i + 1 < argc && argv[i + 1][0] != '-')
 				selftest_out = argv[++i];
+		} else if (strcmp(argv[i], "--bench-local") == 0) {
+			do_bench_local = true;
+			if (i + 1 < argc && argv[i + 1][0] != '-')
+				bench_frames = atoi(argv[++i]);
 		} else if (strcmp(argv[i], "--board") == 0 && i + 1 < argc) {
 			cfg.board = argv[++i];
 			if (strcmp(cfg.board, "a5e") == 0) {
@@ -1592,6 +1848,8 @@ int main(int argc, char **argv)
 
 	if (do_selftest)
 		return run_selftest(selftest_out, &cfg);
+	if (do_bench_local)
+		return run_bench_local(bench_frames);
 
 #ifdef VISION_HOST_TEST
 	fprintf(stderr,

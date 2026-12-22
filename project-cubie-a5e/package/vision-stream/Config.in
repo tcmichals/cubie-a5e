@@ -1,7 +1,11 @@
 config BR2_PACKAGE_VISION_STREAM
 	bool "vision-stream"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	select BR2_PACKAGE_BOOST
 	help
-	  Board-side CUBV v1 Wi-Fi camera/NPU streamer and camera test
-	  utilities (/usr/bin/vision-stream-board, /usr/bin/vision-stream-py,
-	  /usr/bin/cam_check, /usr/bin/csi-enc-zerocopy) for Cubie A7Z,
-	  Cubie A7A, and Cubie A5E.
+	  Board-side CUBV v1 Wi-Fi camera/NPU streamer (C++20 Boost.Asio
+	  coroutines + zero-copy V4L2/Cedrus/NEON /usr/bin/vision-stream-board,
+	  legacy C pthreads baseline /usr/bin/vision-stream-board-legacy,
+	  /usr/bin/vision-stream-py, /usr/bin/cam_check, and
+	  /usr/bin/csi-enc-zerocopy) for Cubie A7Z, Cubie A7A, and Cubie A5E.

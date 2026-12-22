@@ -17,6 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 VISION_DIR = REPO_ROOT / "tools" / "vision_demo"
 VENV_PY = VISION_DIR / ".venv" / "bin" / "python"
 C_SRC = REPO_ROOT / "project-cubie-a5e" / "board" / "radxa" / "cubie_a7a" / "src" / "vision_stream_board.c"
+CPP_SRC = REPO_ROOT / "project-cubie-a5e" / "board" / "radxa" / "cubie_a7a" / "src" / "vision_stream_board.cpp"
 STREAMER = VISION_DIR / "board_streamer.py"
 VIEWER = VISION_DIR / "pc_viewer.py"
 
@@ -150,63 +151,174 @@ class TestCubvProtocol(unittest.TestCase):
 
 
 class TestCBoardWireCompatibility(unittest.TestCase):
-    def test_c_selftest_h264_and_h265_match_python_protocol(self) -> None:
+    def _verify_selftest_binary(self, bin_path: Path, tmpdir: str) -> None:
+        out_path = Path(tmpdir) / f"{bin_path.name}_selftest.bin"
+        run_res = subprocess.run(
+            [str(bin_path), "--board", "a7z", "--codec", "h265", "--selftest", str(out_path)],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(run_res.returncode, 0, msg=run_res.stderr)
+
+        sock = BytesSocketAdapter(out_path.read_bytes(), max_chunk=9)
+        h_hello, p_hello = recv_packet(sock)  # type: ignore[arg-type]
+        self.assertEqual(h_hello.msg_type, MsgType.HELLO)
+        self.assertEqual(h_hello.cam_id, GLOBAL_CAM_ID)
+        hello_obj = decode_json(p_hello)
+        self.assertEqual(hello_obj["board"], "a7z")
+        self.assertEqual(hello_obj["codec"], "h265")
+        self.assertEqual(hello_obj["cameras"][0]["name"], "CSI-R")
+
+        h_h264, p_h264 = recv_packet(sock)  # type: ignore[arg-type]
+        self.assertEqual(h_h264.msg_type, MsgType.VIDEO_FRAME)
+        self.assertEqual(h_h264.codec, Codec.H264_ANNEXB)
+        self.assertEqual(h_h264.flags, Flags.KEYFRAME)
+        self.assertEqual(h_h264.seq, 42)
+        self.assertEqual(p_h264, b"\x00\x00\x00\x01\x65\x88\x84\x21")
+
+        h_h265, p_h265 = recv_packet(sock)  # type: ignore[arg-type]
+        self.assertEqual(h_h265.msg_type, MsgType.VIDEO_FRAME)
+        self.assertEqual(h_h265.codec, Codec.H265_ANNEXB)
+        self.assertEqual(h_h265.flags, Flags.KEYFRAME)
+        self.assertEqual(h_h265.seq, 43)
+        self.assertEqual(p_h265, b"\x00\x00\x00\x01\x26\x01\xaf\x08")
+
+        h_det, p_det = recv_packet(sock)  # type: ignore[arg-type]
+        self.assertEqual(h_det.msg_type, MsgType.DETECTIONS)
+        self.assertEqual(h_det.seq, 42)
+        det_obj = decode_json(p_det)
+        self.assertEqual(det_obj["detections"][0]["label"], "drone")
+        self.assertAlmostEqual(det_obj["detections"][0]["score"], 0.93, places=3)
+
+    def test_c_and_cpp_asio_selftest_match_python_protocol(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
-            bin_path = Path(tmpdir) / "vision_stream_board"
-            out_path = Path(tmpdir) / "selftest.bin"
+            c_bin = Path(tmpdir) / "vision_stream_board_legacy"
+            cpp_bin = Path(tmpdir) / "vision_stream_board"
 
-            compile_cmd = [
-                "gcc",
-                "-std=c11",
-                "-Wall",
-                "-Wextra",
-                "-Werror",
-                "-O2",
-                "-DVISION_HOST_TEST",
-                str(C_SRC),
-                "-o",
-                str(bin_path),
-            ]
-            c_res = subprocess.run(compile_cmd, capture_output=True, text=True)
-            self.assertEqual(c_res.returncode, 0, msg=f"gcc failed:\n{c_res.stderr}")
-            self.assertEqual(c_res.stderr.strip(), "", msg=f"unexpected warnings:\n{c_res.stderr}")
-
-            run_res = subprocess.run(
-                [str(bin_path), "--board", "a7z", "--codec", "h265", "--selftest", str(out_path)],
+            c_res = subprocess.run(
+                [
+                    "gcc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
+                    "-pthread", "-DVISION_HOST_TEST", str(C_SRC), "-o", str(c_bin),
+                ],
                 capture_output=True,
                 text=True,
             )
-            self.assertEqual(run_res.returncode, 0, msg=run_res.stderr)
+            self.assertEqual(c_res.returncode, 0, msg=f"gcc failed:\n{c_res.stderr}")
+            self.assertEqual(c_res.stderr.strip(), "", msg=f"unexpected warnings:\n{c_res.stderr}")
 
-            sock = BytesSocketAdapter(out_path.read_bytes(), max_chunk=9)
-            h_hello, p_hello = recv_packet(sock)  # type: ignore[arg-type]
-            self.assertEqual(h_hello.msg_type, MsgType.HELLO)
-            self.assertEqual(h_hello.cam_id, GLOBAL_CAM_ID)
-            hello_obj = decode_json(p_hello)
-            self.assertEqual(hello_obj["board"], "a7z")
-            self.assertEqual(hello_obj["codec"], "h265")
-            self.assertEqual(hello_obj["cameras"][0]["name"], "CSI-R")
+            cpp_res = subprocess.run(
+                [
+                    "g++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-O2",
+                    "-pthread", "-DVISION_HOST_TEST", str(CPP_SRC), "-o", str(cpp_bin),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(cpp_res.returncode, 0, msg=f"g++ failed:\n{cpp_res.stderr}")
+            self.assertEqual(cpp_res.stderr.strip(), "", msg=f"unexpected warnings:\n{cpp_res.stderr}")
 
-            h_h264, p_h264 = recv_packet(sock)  # type: ignore[arg-type]
-            self.assertEqual(h_h264.msg_type, MsgType.VIDEO_FRAME)
-            self.assertEqual(h_h264.codec, Codec.H264_ANNEXB)
-            self.assertEqual(h_h264.flags, Flags.KEYFRAME)
-            self.assertEqual(h_h264.seq, 42)
-            self.assertEqual(p_h264, b"\x00\x00\x00\x01\x65\x88\x84\x21")
+            self._verify_selftest_binary(c_bin, tmpdir)
+            self._verify_selftest_binary(cpp_bin, tmpdir)
 
-            h_h265, p_h265 = recv_packet(sock)  # type: ignore[arg-type]
-            self.assertEqual(h_h265.msg_type, MsgType.VIDEO_FRAME)
-            self.assertEqual(h_h265.codec, Codec.H265_ANNEXB)
-            self.assertEqual(h_h265.flags, Flags.KEYFRAME)
-            self.assertEqual(h_h265.seq, 43)
-            self.assertEqual(p_h265, b"\x00\x00\x00\x01\x26\x01\xaf\x08")
+    def test_cpp_asio_concurrent_channel_dual_cam_and_isp_control(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cpp_bin = Path(tmpdir) / "vision_stream_board"
+            cpp_res = subprocess.run(
+                [
+                    "g++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-O2",
+                    "-pthread", "-DVISION_HOST_TEST", str(CPP_SRC), "-o", str(cpp_bin),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(cpp_res.returncode, 0, msg=cpp_res.stderr)
 
-            h_det, p_det = recv_packet(sock)  # type: ignore[arg-type]
-            self.assertEqual(h_det.msg_type, MsgType.DETECTIONS)
-            self.assertEqual(h_det.seq, 42)
-            det_obj = decode_json(p_det)
-            self.assertEqual(det_obj["detections"][0]["label"], "drone")
-            self.assertAlmostEqual(det_obj["detections"][0]["score"], 0.93, places=3)
+            proc = subprocess.Popen(
+                [
+                    str(cpp_bin), "--mock-serve", "--board", "a7z", "--codec", "h264",
+                    "--device2", "mock", "--port", "0", "--max-frames", "24",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            try:
+                port = read_listening_port(proc)
+                self.assertIsNotNone(port)
+                with socket.create_connection(("127.0.0.1", int(port)), timeout=5.0) as sock:
+                    h0, p0 = recv_packet(sock)
+                    self.assertEqual(h0.msg_type, MsgType.HELLO)
+                    hello = decode_json(p0)
+                    self.assertEqual(hello["source"], "asio-mock")
+                    self.assertEqual(len(hello["cameras"]), 2)
+
+                    # Send fragmented ISP_PARAMS control packet while dual-cam + NPU stream concurrently
+                    isp_pkt = pack_json_packet(MsgType.ISP_PARAMS, 0, 99, 1000, {"blc": 250, "r_gain": 1.2})
+                    sock.sendall(isp_pkt[:11])
+                    sock.sendall(isp_pkt[11:])
+
+                    cam_frames = {0: 0, 1: 0}
+                    det_count = 0
+                    isp_acks = 0
+                    while True:
+                        try:
+                            hdr, payload = recv_packet(sock)
+                        except EOFError:
+                            break
+                        if hdr.msg_type == MsgType.VIDEO_FRAME:
+                            cam_frames[hdr.cam_id] = cam_frames.get(hdr.cam_id, 0) + 1
+                            expected_len = 32768 if hdr.cam_id == 0 else 24576
+                            self.assertEqual(len(payload), expected_len)
+                            # Verify zero byte interleaving across concurrent coroutines!
+                            self.assertEqual(len(set(payload)), 1)
+                        elif hdr.msg_type == MsgType.DETECTIONS:
+                            det_count += 1
+                            d = decode_json(payload)
+                            self.assertEqual(d["detections"][0]["label"], "tv")
+                        elif hdr.msg_type == MsgType.STATS:
+                            s = decode_json(payload)
+                            if s.get("isp_ack", 0) >= 1 and s.get("blc") == 250:
+                                isp_acks += 1
+
+                    self.assertEqual(cam_frames[0], 24)
+                    self.assertEqual(cam_frames[1], 24)
+                    self.assertGreater(det_count, 0)
+                    self.assertGreaterEqual(isp_acks, 1)
+                proc.wait(timeout=5.0)
+                self.assertEqual(proc.returncode, 0)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait(timeout=3.0)
+                if proc.stdout:
+                    proc.stdout.close()
+                if proc.stderr:
+                    proc.stderr.close()
+
+    def test_ab_benchmark_asio_coro_vs_legacy_pthreads(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            c_bin = Path(tmpdir) / "vision_stream_board_legacy"
+            cpp_bin = Path(tmpdir) / "vision_stream_board"
+            subprocess.run(
+                ["gcc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
+                 "-pthread", "-DVISION_HOST_TEST", str(C_SRC), "-o", str(c_bin)],
+                check=True,
+            )
+            subprocess.run(
+                ["g++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-O2",
+                 "-pthread", "-DVISION_HOST_TEST", str(CPP_SRC), "-o", str(cpp_bin)],
+                check=True,
+            )
+            c_out = json.loads(
+                subprocess.check_output([str(c_bin), "--bench-local", "1500"], text=True).strip()
+            )
+            cpp_out = json.loads(
+                subprocess.check_output([str(cpp_bin), "--bench-local", "1500"], text=True).strip()
+            )
+            self.assertEqual(c_out["packets"], 3000)
+            self.assertEqual(cpp_out["packets"], 3000)
+            self.assertEqual(c_out["bytes"], cpp_out["bytes"])
+            self.assertLess(cpp_out["nv12_to_rgb300_us"], c_out["nv12_to_rgb300_us"])
 
 
 class TestImGuiEnv(unittest.TestCase):

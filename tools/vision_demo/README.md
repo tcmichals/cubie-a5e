@@ -12,7 +12,8 @@ Offline-testable and board-ready implementation of the **Camera → NPU → PC A
 | [`board_validator.py`](board_validator.py) | Strict SSH board validator checking kernel modules, V4L2/ISP/Cedrus drivers, `etnaviv`+Teflon NPU, installed `/usr/bin/*` binaries on `sdcard.img`, Wi-Fi IPv4, and thermals |
 | [`run_viewer.sh`](run_viewer.sh) | Launcher using `tools/vision_demo/.venv/bin/python` |
 | [`compressed_examples.py`](compressed_examples.py) | Runs all 6 staged raw & compressed examples with `ffprobe` + `ffmpeg` PSNR/SSIM verification |
-| [`../../project-cubie-a5e/board/radxa/cubie_a7a/src/vision_stream_board.c`](../../project-cubie-a5e/board/radxa/cubie_a7a/src/vision_stream_board.c) | C `CUBV` v1 framer (`writev`) + V4L2/Cedrus H.264/H.265 zero-copy loop (packaged in Buildroot `vision-stream` -> `sdcard.img`) |
+| [`../../project-cubie-a5e/board/radxa/cubie_a7a/src/vision_stream_board.cpp`](../../project-cubie-a5e/board/radxa/cubie_a7a/src/vision_stream_board.cpp) | C++20 `Boost.Asio` coroutine (`io_context{1}` `epoll` on A55 `CPU 1`) + `concurrent_channel` zero-copy V4L2/Cedrus TCP framer + A55 `CPU 2` LUT/NEON NPU worker (keeping both A76 cores `CPU 6` & `CPU 7` free; installed as `/usr/bin/vision-stream-board`) |
+| [`../../project-cubie-a5e/board/radxa/cubie_a7a/src/vision_stream_board.c`](../../project-cubie-a5e/board/radxa/cubie_a7a/src/vision_stream_board.c) | Legacy C11 `pthread` + `malloc`/`memcpy` baseline kept as `/usr/bin/vision-stream-board-legacy` for head-to-head A/B benchmarking (`--bench-local`) |
 | [`../../testing/test_vision_demo.py`](../../testing/test_vision_demo.py) | Protocol tests, C ↔ Python wire check, staged raw/compressed/NPU/ISP tests, Wi-Fi reconnect, and strict `v4l2` checks |
 
 ---
