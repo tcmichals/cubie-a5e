@@ -104,22 +104,24 @@ at the same time. There is only one S_SPI, so one of the two SPI buses is SPI2 f
 | Gyro data ready | PM3 | 33 | 14 |
 | SPI2 CS0 / CLK / MOSI / MISO (dual) | PB0 / PB1 / PB2 / PB3 | 7 / 11 / 29 / 31 | 4 |
 | UART4 TX / RX (GPS, 9600 baud) | PJ24 / PJ25 | 16 / 18 | 4 |
-| S_TWI2 SCK / SDA (external pull-ups) | PM4 / PM5 | 37 / 32 | 3 |
+| TWI7 SDA / SCK (compass) | PJ23 / PJ22 | 3 / 5 | 6 |
 
 IMU wiring (ICM-42688-P, board powered off): VCC to pin 1 or 17 (3.3 V, not 2 or 4: 5 V), GND to pin 20,
 SCLK 22, SDI/MOSI 13, SDO/MISO 15, CS 36, INT1 33. The header's own SPI1 pins (19, 21, 23, 24) are not used.
+GPS puck: TX to pin 18, RX to pin 16, compass SDA to pin 3, SCL to pin 5 (not 4: 5 V). FPGA: CS 7, CLK 11,
+MOSI 29, MISO 31. Same tables for wiring: AbstractX `docs/tier3_targets/hardware/CUBIE_A7Z_E902_WIRING.md`.
 
-PB4 is I2S0 MCLK, so this excludes I2S audio on the header. PM5 is USB_HOST_EN on the A7A: never
-apply an A7Z overlay with these pins to an A7A.
+PB4 is I2S0 MCLK, so this excludes I2S audio on the header. This wiring is for the A7Z only, not the A7A.
 
 Rules:
 - The E902 never writes a register Linux also writes: port L/M data registers (no set/clear registers)
   and `S_TWI_BGR_REG` (PRCM `0x19C`), which also holds the PMIC I2C clock and reset.
 - Linux holds clocks, resets and pins through the remoteproc node (bulk clocks as in
   `imx_dsp_rproc.c`) and binds no driver to these controllers. Do not rely on `clk_ignore_unused`.
-- Interrupts (manual table 12-2): S_SPI 38, S_TWI2 33, port M 28 and message box 39 arrive directly. SPI2
-  (GIC 58) arrives on line 57 and UART4 (GIC 38) on line 54 after `INTC_CONFIG_REG0` (`0x02056010`) bits 26
-  and 6 are set; the bit rule and the UART4 number are inferred. Nothing is polled (owner, 2026-12-22).
+- Interrupts (manual table 12-2): S_SPI 38, port M 28 and message box 39 arrive directly. SPI2
+  (GIC 58) arrives on line 57, TWI7 (GIC 50) on
+  line 56 and UART4 (GIC 38) on line 54 after `INTC_CONFIG_REG0` (`0x02056010`) bits 26, 18 and 6 are set; the
+  bit rule is inferred, the GIC numbers are from the vendor device tree. Nothing is polled (owner, 2026-12-22).
 - Linux chains a handler on every GPIO bank, so a data-ready interrupt also reaches Linux, which masks an
   edge that nobody there requested. The firmware checks for that and counts it; a count above 0 on the board
   needs a pinctrl fix.
@@ -128,14 +130,14 @@ Load estimate with guessed register costs: about 14 % of the E902 at 200 MHz for
 4 kHz 64-byte dual transfer and two 100 Hz I2C sensors; about 34 % if register access is 3x slower.
 
 Firmware: AbstractX target `targets/allwinner_e902` (2026-12-22) has the interrupt dispatcher, S_SPI0, SPI2
-with dual SPI, UART4 and RPMsg. Not run on a board. Missing: the I2C driver for the compass.
+with dual SPI, UART4, TWI7 (compass) and RPMsg. Not run on a board.
 SRAM A2 only, no DRAM: host `0x44000`-`0x63fff` firmware (128 KB), `0x64000`-`0x73fff` RPMsg pool (64 KB).
 A firmware over 64 KB needs this overlay, not `cubie-a7a-rproc` (pool at `0x54000`).
 
 Overlay (2026-12-22): `cubie-a7z-flight-e902.dtso` replaces `cubie-a7a-rproc` on the A7Z and gives the
-IMU, GPS and FPGA to the E902. Its remoteproc node holds the pins, clocks (S_SPI0 and SPI2 at 10 MHz)
-and resets while the firmware runs (`sunxi_rproc.c`, optional `r-spi*`, `spi2*`, `uart4` names).
-PB4 is a GPIO hog, high at boot. The compass (S_TWI2) is not in it yet. Enable it in `config.txt`.
+IMU, GPS, compass and FPGA to the E902. Its remoteproc node holds the pins, clocks (S_SPI0 and SPI2 at 10 MHz)
+and resets while the firmware runs (`sunxi_rproc.c`, optional `r-spi*`, `spi2*`, `uart4`, `twi7` names).
+PB4 is a GPIO hog, high at boot. Enable it in `config.txt`.
 Checked: it merges with the A7Z DTB and the IMX214 overlay, and KUnit passes. Not run on a board.
 
 Bench test: S_SPI0 MOSI-MISO jumper with a changing pattern, an SPI flash read in dual mode (`0x3B`) and
