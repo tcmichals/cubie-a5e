@@ -186,6 +186,12 @@ Generated image:
 
 - `bld/images/sdcard.img`
 
+## A7Z: choosing the E902 overlay
+
+`dtoverlay_a7z=` in `config.txt` picks the overlays. `cubie-a7a-rproc` (default) starts the E902 with no
+peripherals and 64 KB for its firmware. `cubie-a7z-flight-e902` gives it the IMU, GPS and FPGA and 128 KB.
+Use one or the other: both define the same remoteproc node.
+
 ## How to add a new overlay
 
 Recommended workflow:

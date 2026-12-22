@@ -38,9 +38,14 @@
 			#address-cells = <2>;
 			#size-cells = <2>;
 
-			rproc_carveout: rproc@54000 {
+			rproc_carveout: rproc@64000 {
 				compatible = "shared-dma-pool";
-				reg = <0x00 0x00054000 0x00 0x00020000>; /* 128 KB pool in SRAM A2 */
+				/*
+				 * RPMsg rings and buffers in SRAM A2, no DRAM. Below it,
+				 * 0x44000-0x63fff (128 KB) is the firmware. The bring-up
+				 * overlay cubie-a7a-rproc leaves only 64 KB for that.
+				 */
+				reg = <0x00 0x00064000 0x00 0x00010000>;
 				no-map;
 			};
 		};

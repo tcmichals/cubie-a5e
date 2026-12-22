@@ -106,6 +106,9 @@ at the same time. There is only one S_SPI, so one of the two SPI buses is SPI2 f
 | UART4 TX / RX (GPS, 9600 baud) | PJ24 / PJ25 | 16 / 18 | 4 |
 | S_TWI2 SCK / SDA (external pull-ups) | PM4 / PM5 | 37 / 32 | 3 |
 
+IMU wiring (ICM-42688-P, board powered off): VCC to pin 1 or 17 (3.3 V, not 2 or 4: 5 V), GND to pin 20,
+SCLK 22, SDI/MOSI 13, SDO/MISO 15, CS 36, INT1 33. The header's own SPI1 pins (19, 21, 23, 24) are not used.
+
 PB4 is I2S0 MCLK, so this excludes I2S audio on the header. PM5 is USB_HOST_EN on the A7A: never
 apply an A7Z overlay with these pins to an A7A.
 
@@ -114,16 +117,20 @@ Rules:
   and `S_TWI_BGR_REG` (PRCM `0x19C`), which also holds the PMIC I2C clock and reset.
 - Linux holds clocks, resets and pins through the remoteproc node (bulk clocks as in
   `imx_dsp_rproc.c`) and binds no driver to these controllers. Do not rely on `clk_ignore_unused`.
-- Interrupts: S_SPI 38, S_TWI2 33 and port M 28 arrive directly. SPI2 (GIC 58) arrives on line 57
-  after `INTC_CONFIG_REG0` (`0x02056010`) bit 26 is set; that bit rule is inferred.
-- Linux chains a handler on every GPIO bank, so a data-ready interrupt also reaches Linux. Start with a
-  timer-paced gyro read.
+- Interrupts (manual table 12-2): S_SPI 38, S_TWI2 33, port M 28 and message box 39 arrive directly. SPI2
+  (GIC 58) arrives on line 57 and UART4 (GIC 38) on line 54 after `INTC_CONFIG_REG0` (`0x02056010`) bits 26
+  and 6 are set; the bit rule and the UART4 number are inferred. Nothing is polled (owner, 2026-12-22).
+- Linux chains a handler on every GPIO bank, so a data-ready interrupt also reaches Linux, which masks an
+  edge that nobody there requested. The firmware checks for that and counts it; a count above 0 on the board
+  needs a pinctrl fix.
 
 Load estimate with guessed register costs: about 14 % of the E902 at 200 MHz for an 8 kHz gyro, a
 4 kHz 64-byte dual transfer and two 100 Hz I2C sensors; about 34 % if register access is 3x slower.
 
-Missing: an A733 SPI driver (`firmware/common/hal/spi.cpp` is T527 only), an I2C driver, a CLIC interrupt
-dispatcher for the E902, and a UART4 driver on the E902 side.
+Firmware: AbstractX target `targets/allwinner_e902` (2026-12-22) has the interrupt dispatcher, S_SPI0, SPI2
+with dual SPI, UART4 and RPMsg. Not run on a board. Missing: the I2C driver for the compass.
+SRAM A2 only, no DRAM: host `0x44000`-`0x63fff` firmware (128 KB), `0x64000`-`0x73fff` RPMsg pool (64 KB).
+A firmware over 64 KB needs this overlay, not `cubie-a7a-rproc` (pool at `0x54000`).
 
 Overlay (2026-12-22): `cubie-a7z-flight-e902.dtso` replaces `cubie-a7a-rproc` on the A7Z and gives the
 IMU, GPS and FPGA to the E902. Its remoteproc node holds the pins, clocks (S_SPI0 and SPI2 at 10 MHz)
