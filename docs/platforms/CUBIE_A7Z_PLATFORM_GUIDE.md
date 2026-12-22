@@ -145,6 +145,21 @@ and resets while the firmware runs (`sunxi_rproc.c`, optional `r-spi*`, `spi2*`,
 PB4 is a GPIO hog, high at boot. Enable it in `config.txt`.
 Checked: it merges with the A7Z DTB and the IMX214 overlay, and KUnit passes. Not run on a board.
 
+GPS by DMA (2026-12-22, not run on a board): the overlay also lists DMAC0's bus gate, memory-bus gate and
+reset (`dma-bus`, `dma-mbus`, `dma`; `0x04601000`, A733 user manual 13.1). Linux has no driver on DMAC0; the
+E902 firmware uses channels 8-15 and routes their interrupts to itself. The kernel needs the commit that adds
+these three names to `sunxi_rproc.c`; an older kernel ignores them and the firmware then receives the GPS by
+interrupt, which also works. The firmware tests each DMA channel with a 32-byte copy before it uses it, and
+never touches DMAC0 when the clocks are off (AbstractX `[SPEC-E902-HAL-04]`).
+Check on the board, in this order:
+1. Kernel without the commit: GPS frames arrive; `clk_summary` shows `bus-dma0` and `mbus-dma0` off.
+2. Kernel with it: both clocks on while the E902 runs, off after `echo stop`.
+3. Firmware trace: whether a channel passed the test, and the interrupt count of lines 50 and 51 (one of them
+   must count, about one per 64 GPS bytes plus one per frame on line 54).
+4. GPS frames complete and in order for 10 minutes at 9600 and at 115200 baud; no dropped bytes, no byte twice
+   (a doubled byte means the descriptor's wait cycles, `0x40`, are too short for this chip's UART clock).
+5. Linux still works: USB, Wi-Fi, SD and cameras show no errors in `dmesg` while the E902 receives.
+
 Bench test: S_SPI0 MOSI-MISO jumper with a changing pattern, an SPI flash read in dual mode (`0x3B`) and
 compared with a single-mode read, an I2C EEPROM write/read. First each alone, then all three for
 10 minutes while Linux uses the LED, the PMIC and the cameras. Any mismatch, timeout or missing transfer

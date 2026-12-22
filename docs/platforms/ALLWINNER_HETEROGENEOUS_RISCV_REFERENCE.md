@@ -548,6 +548,14 @@ Everything Linux touches to run the XuanTie E902 on the Allwinner A733 (Cubie A7
 - In Mode 2 Linux holds it: `sunxi_rproc.c` optional clock `timer` = `<&r_ccu CLK_R_RISCV>` (`cubie-a7z-flight-e902.dtso`). `cubie-a7a-rproc.dtso` does not list it: its example firmware uses `mcycle` only.
 - Not yet run on a board.
 
+**DMA from the E902 (2026-12-22, not run on a board).** A733 user manual 13.1 and table 12-2:
+- DMAC0 `0x04601000`, 16 channels at `0x100 + N*0x40`. Unlike the T527, interrupt enable and pending are one register pair per channel (`+0x34`, `+0x38`).
+- `0x34` routes a channel's interrupt to the CPU, `0x38` to the E902 (CPUS); both default to all channels. The firmware takes channels 8-15.
+- E902 lines 50 (`DMAC0_CPUS_NS`) and 51 (`DMAC0_CPUS_S`). Channels are non-secure after reset (`0x20` = `0xFFFF`), so 50 is expected; the firmware handles both.
+- UART4 is request port 18. Memory ports: 0 = SRAM over the AHB master port, 1 = DRAM over MBUS. SRAM A2 needs port 0, with the bus address (`0x40004000` on the E902 is `0x00044000`).
+- Clocks: `DMA0_BGR_REG` (CCU `0x704`, bits 0 and 16) and `MBUS_GATE_EN_REG` (CCU `0x5E4`, bit 0). In Mode 2 Linux holds them: `sunxi_rproc.c` optional clocks `dma-bus`, `dma-mbus` and reset `dma`.
+- Not known until a board run: whether DMAC0 reaches SRAM A2, and which line fires. The firmware finds out with a test copy and falls back to interrupts.
+
 *(Writing `0x07032204` while `cfg` is held silently drops the write and the E902 fetches from POR `0x40014000`.)*
 
 ### 13.4 E902 Memory Map (A733 User Manual & Silicon Verified)

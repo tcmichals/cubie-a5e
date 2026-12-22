@@ -17,6 +17,9 @@
  *        SDA  PJ23 pin 3    SCK  PJ22 pin 5
  *   FPGA Tang Primer 25K, SPI2 (0x02542000), 10 MHz to start
  *        CS0  PB0 pin 7     CLK  PB1 pin 11    MOSI PB2 pin 29    MISO PB3 pin 31
+ *   DMA  DMAC0 (0x04601000), channels 8-15, for the GPS UART. Linux has no
+ *        driver on this controller. Without these clocks, or with a kernel
+ *        that does not know their names, the firmware receives by interrupt.
  *
  * Pins: radxa_cubie_a7z_schematic_v2.00.pdf sheet 14; functions: A733 datasheet
  * V0.93 tables 4-31, 4-38, 4-40.
@@ -123,20 +126,23 @@
 					 <&r_ccu CLK_BUS_R_SPI>, <&r_ccu CLK_R_SPI>,
 					 <&ccu CLK_BUS_SPI2>, <&ccu CLK_SPI2>,
 					 <&ccu CLK_BUS_UART4>, <&ccu CLK_BUS_I2C7>,
-					 <&r_ccu CLK_R_RISCV>;	/* E902 mtime, 26 MHz */
+					 <&r_ccu CLK_R_RISCV>,	/* E902 mtime, 26 MHz */
+					 <&ccu CLK_BUS_DMA0>, <&ccu CLK_MBUS_DMA0>;
 				clock-names = "core", "bus",
 					      "r-spi-bus", "r-spi",
 					      "spi2-bus", "spi2",
-					      "uart4", "twi7", "timer";
+					      "uart4", "twi7", "timer",
+					      "dma-bus", "dma-mbus";
 				assigned-clocks = <&r_ccu CLK_R_SPI>, <&ccu CLK_SPI2>;
 				assigned-clock-rates = <10000000>, <10000000>;
 				resets = <&r_ccu RST_BUS_R_RISCV_CFG>, <&e902_core_rst 0>,
 					 <&r_ccu RST_BUS_R_SPI>,
 					 <&ccu RST_BUS_SPI2>,
 					 <&ccu RST_BUS_UART4>,
-					 <&ccu RST_BUS_I2C7>;
+					 <&ccu RST_BUS_I2C7>,
+					 <&ccu RST_BUS_DMA0>;
 				reset-names = "cfg", "core", "r-spi", "spi2", "uart4",
-					      "twi7";
+					      "twi7", "dma";
 				pinctrl-names = "default";
 				pinctrl-0 = <&e902_r_spi_pins>, <&e902_spi2_pins>,
 					    <&e902_uart4_pins>, <&e902_twi7_pins>;
