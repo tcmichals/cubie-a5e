@@ -100,8 +100,8 @@ The A733's `VIP9000Nano-DI` (`0x9202`, `HW_V83`) has **8× INT8 NN cores**, **1�
 | Subsystem | Allwinner Vendor BSP (Linux 5.15) | This Project (Mainline Linux 7.1 `PREEMPT_RT`) |
 | :--- | :--- | :--- |
 | **3.0 TOPS NPU** | Closed `vipcore`/`galcore` + Acuity offline `.nb` per-SoC binaries | **Open-source `etnaviv` DRM + Mesa 26.1.7 Teflon** running standard `.tflite` at runtime + PPU compute shaders + `dma-buf` PRIME |
-| **Camera & ISP** | Proprietary `sunxi-vin` + closed `libISP` binary blobs | **Mainline `sun6i-csi` / `sun6i-mipi-csi2` + open `sun60i-isp` (ISP 602 + TDM200)** + `libcamera` / V4L2 (`49/49` on 6/6 nodes, 21-frame 3A) |
-| **Video Encoder** | Closed `CedarX` / `libcedarc` (`/dev/cedar_dev`) | **Mainline V4L2 M2M `sunxi-cedrus`** H.264 & H.265 with zero-copy `dma-buf` (`0` P-frame decode errors) |
+| **Camera & ISP** | Proprietary `sunxi-vin` + closed `libISP` binary blobs | **Mainline `sun6i-csi` / `sun6i-mipi-csi2` (`nickslkr` A523 base + A733 4-lane/VIPP) + open `sun60i-isp` (ISP 602 + TDM200)** + `libcamera` / V4L2 (`49/49` on 6/6 nodes, 21-frame 3A) |
+| **Video Encoder** | Closed `CedarX` / `libcedarc` (`/dev/cedar_dev`) | **Mainline V4L2 M2M `sunxi-cedrus`** (Bootlin H.264 base + A733 quirks & H.265) with zero-copy `dma-buf` (`0` P-frame decode errors) |
 | **RISC-V E902** | Locked to closed vendor `scp.fex` | **Standard Linux `remoteproc` + `sun55i-msgbox` + VirtIO RPMsg** on stock BL31 (no SCP) |
 | **Board Images** | Separate BSP image per board | **Single unified Buildroot `sdcard.img`** auto-selecting A7A / A7Z v2 via U-Boot `${fdtfile}` |
 
@@ -109,29 +109,30 @@ The A733's `VIP9000Nano-DI` (`0x9202`, `HW_V83`) has **8× INT8 NN cores**, **1�
 
 We track every model honestly against both CPU-4T TFLite and Radxa's published vendor VIPLite `.nb` numbers (full gap plan in [`NPU_ACCELERATION_GUIDE.md` §9–10](../common/NPU_ACCELERATION_GUIDE.md)):
 
-| Model (A733) | Vendor VIPLite (`.nb`, published) | Mainline `etnaviv` + Mesa Teflon (measured) | CPU-4T TFLite (measured) |
+| Model (A733, 8-bit) | Vendor VIPLite (`.nb`, published) | Mainline `etnaviv` + Mesa Teflon (Gate 3c, measured) | CPU-4T TFLite (measured) |
 | :--- | :--- | :--- | :--- |
-| **MobileNetV1 uint8** | **1.8 ms** | **4.92 ms** A7A / **5.07 ms** A7Z (**197–203 FPS**, `10.9%` CPU, `Cosine 0.999958`) | ~18 ms |
-| **MobileNetV2** | **2.0 ms** | **5.37 ms** A7A / **5.53 ms** A7Z (**181–186 FPS**, `16.3%` CPU, `Cosine 0.99986`) | ~22 ms |
-| **SSD-MobileNetV1 300×300** | — | **12.67 ms** (**78.9 FPS**, `13.8%` CPU, **PASS** in `npu_sweep.py`) | **21.8 ms** (`45.8 FPS`) |
-| **YOLOv8n 640 INT8** | **12.6 ms** | **~475 ms** *(0 GPU hangs; graph splits on per-channel quant G1 + SiLU G9)* | ~500 ms |
+| **MobileNetV1 224×224** | **1.8 ms** | **3.6 ms** (**277 FPS**, exact-checked, `0` errors) | ~18 ms |
+| **MobileNetV2 224×224** | **2.0 ms** | **4.3 ms** (**232 FPS**, exact-checked, `0` errors) | ~22 ms |
+| **SSD-MobileNetV1 300×300** | — | **9.7 ms** (**103 FPS**, live detector in vision demo) | **21.8 ms** (`45.8 FPS`) |
+| **InceptionV1 224×224** | — | **8.7 ms** (**115 FPS**, NN stride-2 maxpool + NEON) | ~45 ms |
+| **YOLOv8n 640 INT8** | **12.6 ms** | **20.3 ms** NPU network (**25.8 ms** with CPU box decode; `12,000`-invoke repeat = `0` mismatches) | ~500 ms |
 
-*(Update 2026-12-17: YOLOv8n now takes 28.6 ms and MobileNetV1 3.5 ms on Mesa Teflon; current table in the [NPU guide](../common/NPU_ACCELERATION_GUIDE.md) §9.1.)*
+*(Vendor `.nb` verification on the same A7Z v2 running Radxa's r6 5.15 image confirmed published figures within ~5%: YOLOv5s measured `20.05 ms` vs `20.1 ms` published, ResNet50 `7.6 ms` vs `7.3 ms` published; see [Part 10](part10_a733_npu_vendor_compiler_vs_mesa_teflon.md) for the full compiler comparison and current Radxa/Allwinner runtime license inquiry status.)*
 
-**Takeaway**: Vendor `.nb` is still ~2.7× faster on MobileNet and ~35× faster on YOLOv8n because Acuity compiles offline with per-channel INT8 quant, fused SiLU/pooling/pad on NN, and VIP SRAM coefficient preload. Meanwhile, Mainline `etnaviv` + Mesa Teflon already delivers **78–203 FPS** on MobileNet/SSD directly from standard `.tflite` files on Linux 7.1 `PREEMPT_RT` with zero proprietary blobs — and closing G1 (per-channel quant) and G9 (fused SiLU `LOGISTIC+MUL`) in Mesa will close the YOLO gap next. *(Head-to-head CPU % on Radxa's Vendor 5.15 image is not yet measured and remains on our benchmark roadmap.)*
+**Takeaway**: Native `HW_V83` per-channel INT8 quantization, VIP SRAM input/weight caching, `PAD` folding, learned tiling, and NN-engine LUT/maxpool brought YOLOv8n down from `~475 ms` to **`20.3 ms`** (`1.6×` of published vendor `.nb`) while running standard `.tflite` files directly on mainline Linux 7.1 `PREEMPT_RT` with zero proprietary blobs and ~1,800 random-graph + 12,000-invoke repeatability checks.
 
 ---
 
-## 5. Systems Engineering: Confining the Vision Pipeline to 3 Cortex-A55 Cores
+## 5. Systems Engineering: Confining the Vision Pipeline to Cortex-A55 Cores
 
-The A733 has **6× Cortex-A55 (`cpu0–cpu5`) + 2× Cortex-A76 (`cpu6–cpu7`)**. We tested both spreading the vision daemon across all 6 A55 cores and packing it tightly onto **3 A55 cores (`cpu0–cpu2`)**:
+The A733 has **6× Cortex-A55 (`cpu0–cpu5`) + 2× Cortex-A76 (`cpu6–cpu7`)**. In our latest C++20 `Boost.Asio` coroutine update ([`vision_stream_board.cpp`](../../project-cubie-a5e/board/radxa/cubie_a7a/src/vision_stream_board.cpp)), all non-blocking V4L2/Cedrus/TCP I/O and NPU preprocessing stay strictly on the **A55 cluster** (`cpu0–cpu2`, with the legacy C11 pthread baseline preserved as `/usr/bin/vision-stream-board-legacy`):
 
 | Thread (`vision-stream-board`) | Pinned Core | Responsibility |
 | :--- | :---: | :--- |
-| `cam-0` (`CSI-R`) + `cam-1` (`CSI-L`) | **A55 `cpu0`** | Zero-copy V4L2 `DQBUF` → Cedrus `QBUF`/`DQBUF` |
-| `tx-wifi` + `ctrl-stat` | **A55 `cpu1`** | Async `CUBV/1` TCP `writev`, live `ISP_PARAMS` / telemetry |
-| `npu-det` (1-thread Teflon) | **A55 `cpu2`** | Async NV12→RGB300 + Vivante NPU `SSD-MobileNetV1` (`26–27 ms`) |
-| **Unused by vision** | **`cpu3–cpu5` (3× A55) + `cpu6–cpu7` (2× A76)** | **5 full cores completely free** for PREEMPT_RT flight loop, SLAM, E902 IPC |
+| Kernel IRQs + USB2 `aic8800` Wi-Fi | **A55 `cpu0`** | Hardware interrupts and Wi-Fi 6 USB driver threads |
+| `asio-io` (`io_context{1}` C++20 coroutines) | **A55 `cpu1`** | Lock-free `epoll` V4L2 `cam-0`/`cam-1` + Cedrus M2M + `concurrent_channel` zero-copy scatter-gather TCP (`async_write`, `<100 µs` `ISP_PARAMS` RX, 0 per-frame `malloc`/`memcpy`) |
+| `npu-det` (1-thread Teflon + NEON) | **A55 `cpu2`** | LUT + ARM64 NEON `NV12→RGB300` straight into `TfLiteTensorData(input)` + Vivante NPU `SSD-MobileNetV1` (`9.7 ms`) |
+| **Unused by vision** | **`cpu3–cpu5` (3× A55) + `cpu6–cpu7` (2× A76)** | **Both Cortex-A76 big cores (`cpu6` & isolated `cpu7`) + 3 A55 cores completely free** for PREEMPT_RT flight loop, autonomy, and E902 IPC |
 
 Both 3-core and 6-core layouts delivered the **exact same 60.0 FPS combined (`30.0 + 30.1 FPS`, 0 drops)** over 5 GHz Wi-Fi 6 (`390 MBit/s`, `-48 dBm`) at ~15–16% total CPU. Confining the entire vision pipeline to **3 A55 cores** minimizes cache migration and leaves five cores completely uncontended for hard real-time control.
 

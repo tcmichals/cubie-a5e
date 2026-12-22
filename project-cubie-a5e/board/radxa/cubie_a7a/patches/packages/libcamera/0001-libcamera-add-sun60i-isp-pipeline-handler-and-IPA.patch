@@ -1,4 +1,4 @@
-From 04f0f0f8465827ea48785ee25155b4c8d9883d12 Mon Sep 17 00:00:00 2001
+From 2552d130ebd0e7bf4d949d8e5a1eca30205f3ad2 Mon Sep 17 00:00:00 2001
 From: Tim Michals <tcmichals@gmail.com>
 Date: Sun, 15 Nov 2026 17:45:13 -0600
 Subject: [PATCH] libcamera: add sun60i-isp pipeline handler and IPA
@@ -8,28 +8,36 @@ Subject: [PATCH] libcamera: add sun60i-isp pipeline handler and IPA
  include/libcamera/ipa/sun60i_isp.mojom        |  34 +
  include/linux/sun60i-isp-config.h             | 116 +++
  include/linux/videodev2.h                     |   2 +
+ meson.build                                   |   1 +
  meson_options.txt                             |   3 +-
+ src/ipa/meson.build                           |   1 +
  src/ipa/sun60i-isp/meson.build                |  27 +
- src/ipa/sun60i-isp/sun60i_isp.cpp             | 287 +++++++
+ src/ipa/sun60i-isp/sun60i_isp.cpp             | 286 +++++++
  src/libcamera/pipeline/sun60i-isp/meson.build |   5 +
- .../pipeline/sun60i-isp/sun60i_isp.cpp        | 701 ++++++++++++++++++
- 9 files changed, 1175 insertions(+), 1 deletion(-)
+ .../pipeline/sun60i-isp/sun60i_isp.cpp        | 702 ++++++++++++++++++
+ 11 files changed, 1177 insertions(+), 1 deletion(-)
+ create mode 100644 include/libcamera/ipa/sun60i_isp.mojom
+ create mode 100644 include/linux/sun60i-isp-config.h
+ create mode 100644 src/ipa/sun60i-isp/meson.build
+ create mode 100644 src/ipa/sun60i-isp/sun60i_isp.cpp
+ create mode 100644 src/libcamera/pipeline/sun60i-isp/meson.build
+ create mode 100644 src/libcamera/pipeline/sun60i-isp/sun60i_isp.cpp
 
 diff --git a/include/libcamera/ipa/meson.build b/include/libcamera/ipa/meson.build
-index 3ee3ada..ab09b98 100644
+index fb518526..baa43602 100644
 --- a/include/libcamera/ipa/meson.build
 +++ b/include/libcamera/ipa/meson.build
 @@ -69,6 +69,7 @@ pipeline_ipa_mojom_mapping = {
      'rpi/pisp': 'raspberrypi.mojom',
      'rpi/vc4': 'raspberrypi.mojom',
-     'simple': 'soft.mojom',
+     'simple': 'softisp.mojom',
 +    'sun60i-isp': 'sun60i_isp.mojom',
      'vimc': 'vimc.mojom',
  }
  
 diff --git a/include/libcamera/ipa/sun60i_isp.mojom b/include/libcamera/ipa/sun60i_isp.mojom
 new file mode 100644
-index 0000000..97a293b
+index 00000000..97a293bc
 --- /dev/null
 +++ b/include/libcamera/ipa/sun60i_isp.mojom
 @@ -0,0 +1,34 @@
@@ -69,7 +77,7 @@ index 0000000..97a293b
 +};
 diff --git a/include/linux/sun60i-isp-config.h b/include/linux/sun60i-isp-config.h
 new file mode 100644
-index 0000000..cf7bed5
+index 00000000..cf7bed50
 --- /dev/null
 +++ b/include/linux/sun60i-isp-config.h
 @@ -0,0 +1,116 @@
@@ -190,28 +198,40 @@ index 0000000..cf7bed5
 +
 +#endif /* _UAPI_SUN60I_ISP_CONFIG_H */
 diff --git a/include/linux/videodev2.h b/include/linux/videodev2.h
-index b40b43d..231fc02 100644
+index 8bccad84..52ea1a5a 100644
 --- a/include/linux/videodev2.h
 +++ b/include/linux/videodev2.h
-@@ -862,6 +862,8 @@ struct v4l2_pix_format {
- 
+@@ -863,6 +863,8 @@ struct v4l2_pix_format {
+ /* Vendor specific - used for Arm Mali-C55 ISP */
  #define V4L2_META_FMT_MALI_C55_PARAMS	v4l2_fourcc('C', '5', '5', 'P') /* ARM Mali-C55 Parameters */
- #define V4L2_META_FMT_MALI_C55_3A_STATS        v4l2_fourcc('C', '5', '5', 'S') /* ARM Mali-C55 3A Statistics */
+ #define V4L2_META_FMT_MALI_C55_STATS	v4l2_fourcc('C', '5', '5', 'S') /* ARM Mali-C55 3A Statistics */
 +#define V4L2_META_FMT_SUN60I_ISP_PARAMS	v4l2_fourcc('S', '6', '0', 'P') /* Allwinner ISP 602 Parameters */
 +#define V4L2_META_FMT_SUN60I_ISP_STAT	v4l2_fourcc('S', '6', '0', 'S') /* Allwinner ISP 602 Statistics */
  
  /*
   * Line-based metadata formats. Remember to update v4l_fill_fmtdesc() when
+diff --git a/meson.build b/meson.build
+index 37fe9ce4..73e26ae9 100644
+--- a/meson.build
++++ b/meson.build
+@@ -222,6 +222,7 @@ pipelines_support = {
+     'rpi/pisp':     arch_arm,
+     'rpi/vc4':      arch_arm,
+     'simple':       ['any'],
++    'sun60i-isp':   arch_arm,
+     'uvcvideo':     ['any'],
+     'vimc':         ['test'],
+     'virtual':      ['any'],
 diff --git a/meson_options.txt b/meson_options.txt
-index 20baacc..f98f1d5 100644
+index e829ebe6..c42b96c2 100644
 --- a/meson_options.txt
 +++ b/meson_options.txt
 @@ -49,7 +49,7 @@ option('gstreamer',
  option('ipas',
          type : 'array',
-         choices : ['ipu3', 'mali-c55', 'rkisp1', 'rpi/pisp', 'rpi/vc4', 'simple',
--                   'vimc'],
-+                   'sun60i-isp', 'vimc'],
+         choices : ['ipu3', 'mali-c55', 'rkisp1', 'rpi/pisp', 'rpi/vc4',
+-                   'softisp', 'vimc'],
++                   'softisp', 'sun60i-isp', 'vimc'],
          description : 'Select which IPA modules to build')
  
  option('lc-compliance',
@@ -223,9 +243,21 @@ index 20baacc..f98f1d5 100644
              'uvcvideo',
              'vimc',
              'virtual'
+diff --git a/src/ipa/meson.build b/src/ipa/meson.build
+index ab4a1897..90dec164 100644
+--- a/src/ipa/meson.build
++++ b/src/ipa/meson.build
+@@ -31,6 +31,7 @@ supported_ipas = {
+     'rpi/pisp':   'rpi/pisp',
+     'rpi/vc4':    'rpi/vc4',
+     'simple':     'softisp',
++    'sun60i-isp': 'sun60i-isp',
+     'vimc':       'vimc'
+ }
+ 
 diff --git a/src/ipa/sun60i-isp/meson.build b/src/ipa/sun60i-isp/meson.build
 new file mode 100644
-index 0000000..64ab5c7
+index 00000000..64ab5c7c
 --- /dev/null
 +++ b/src/ipa/sun60i-isp/meson.build
 @@ -0,0 +1,27 @@
@@ -258,10 +290,10 @@ index 0000000..64ab5c7
 +ipa_names += ipa_name
 diff --git a/src/ipa/sun60i-isp/sun60i_isp.cpp b/src/ipa/sun60i-isp/sun60i_isp.cpp
 new file mode 100644
-index 0000000..4ceeabc
+index 00000000..72c5b961
 --- /dev/null
 +++ b/src/ipa/sun60i-isp/sun60i_isp.cpp
-@@ -0,0 +1,287 @@
+@@ -0,0 +1,286 @@
 +/* SPDX-License-Identifier: LGPL-2.1-or-later */
 +/*
 + * Allwinner A733 / T527 Hardware ISP 602 IPA Module
@@ -272,13 +304,13 @@ index 0000000..4ceeabc
 +#include <cstdint>
 +#include <cstring>
 +#include <map>
++#include <span>
 +#include <vector>
 +
 +#include <linux/sun60i-isp-config.h>
 +#include <linux/v4l2-controls.h>
 +
 +#include <libcamera/base/log.h>
-+#include <libcamera/base/span.h>
 +
 +#include <libcamera/control_ids.h>
 +#include <libcamera/ipa/ipa_interface.h>
@@ -538,7 +570,6 @@ index 0000000..4ceeabc
 +	IPA_MODULE_API_VERSION,
 +	1,
 +	"sun60i-isp",
-+	"sun60i-isp",
 +};
 +
 +IPAInterface *ipaCreate()
@@ -551,7 +582,7 @@ index 0000000..4ceeabc
 +} /* namespace libcamera */
 diff --git a/src/libcamera/pipeline/sun60i-isp/meson.build b/src/libcamera/pipeline/sun60i-isp/meson.build
 new file mode 100644
-index 0000000..378f820
+index 00000000..378f820c
 --- /dev/null
 +++ b/src/libcamera/pipeline/sun60i-isp/meson.build
 @@ -0,0 +1,5 @@
@@ -562,10 +593,10 @@ index 0000000..378f820
 +])
 diff --git a/src/libcamera/pipeline/sun60i-isp/sun60i_isp.cpp b/src/libcamera/pipeline/sun60i-isp/sun60i_isp.cpp
 new file mode 100644
-index 0000000..4a86277
+index 00000000..18f0ec46
 --- /dev/null
 +++ b/src/libcamera/pipeline/sun60i-isp/sun60i_isp.cpp
-@@ -0,0 +1,701 @@
+@@ -0,0 +1,702 @@
 +/* SPDX-License-Identifier: LGPL-2.1-or-later */
 +/*
 + * Pipeline handler for Allwinner A733 / T527 Hardware ISP 602 (sun60i-isp)
@@ -577,6 +608,7 @@ index 0000000..4a86277
 +#include <memory>
 +#include <queue>
 +#include <set>
++#include <span>
 +#include <string>
 +#include <vector>
 +
@@ -683,7 +715,7 @@ index 0000000..4a86277
 +	PipelineHandlerSun60iIsp(CameraManager *manager);
 +
 +	std::unique_ptr<CameraConfiguration>
-+	generateConfiguration(Camera *camera, Span<const StreamRole> roles) override;
++	generateConfiguration(Camera *camera, std::span<const StreamRole> roles) override;
 +	int configure(Camera *camera, CameraConfiguration *config) override;
 +
 +	int exportFrameBuffers(Camera *camera, Stream *stream,
@@ -860,7 +892,7 @@ index 0000000..4a86277
 +
 +std::unique_ptr<CameraConfiguration>
 +PipelineHandlerSun60iIsp::generateConfiguration(Camera *camera,
-+						Span<const StreamRole> roles)
++						std::span<const StreamRole> roles)
 +{
 +	Sun60iIspCameraData *data = cameraData(camera);
 +	auto config = std::make_unique<Sun60iIspCameraConfiguration>(data);
@@ -973,7 +1005,7 @@ index 0000000..4a86277
 +
 +	unsigned int ipaBufferId = 1;
 +	for (const std::unique_ptr<FrameBuffer> &buf : paramBuffers_) {
-+		Span<const FrameBuffer::Plane> planes = buf->planes();
++		std::span<const FrameBuffer::Plane> planes = buf->planes();
 +		buf->setCookie(ipaBufferId++);
 +		data->ipaParamBuffers_.emplace_back(buf->cookie(),
 +						    std::vector<FrameBuffer::Plane>{ planes.begin(),
@@ -982,7 +1014,7 @@ index 0000000..4a86277
 +	}
 +
 +	for (const std::unique_ptr<FrameBuffer> &buf : statBuffers_) {
-+		Span<const FrameBuffer::Plane> planes = buf->planes();
++		std::span<const FrameBuffer::Plane> planes = buf->planes();
 +		buf->setCookie(ipaBufferId++);
 +		data->ipaStatBuffers_.emplace_back(buf->cookie(),
 +						   std::vector<FrameBuffer::Plane>{ planes.begin(),

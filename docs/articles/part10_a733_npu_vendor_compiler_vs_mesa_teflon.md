@@ -3,7 +3,7 @@
 **By Tim Michals**
 *Embedded Linux, Edge AI & Robotics Engineering Blog*
 
-*Draft, 2026-12-17*
+*Updated 2026-12-22*
 
 ---
 
@@ -140,37 +140,60 @@ Our worst mistake was trusting a single number. We compared a whole YOLOv8n outp
 
 Now every change has to pass these checks on the board:
 
-- about 1,400 small test graphs, half of them random, judged by their largest error and not by an average
+- about 1,800 small test graphs (half of them random), judged by their largest error and not by an average
 - a layer-by-layer comparison with exact arithmetic, because TensorFlow Lite's own CPU results are rounded too
-- speed and repeatability runs of the complete models
+- a 12,000-invoke repeatability run on YOLOv8n (and 1,000 invokes per other model) requiring identical output on every single invoke, after a subtle SRAM image-cache hazard produced one wrong result roughly every 2,000 runs (`c80f0f9`)
 
 The random graphs earn their keep. One of them showed that our tile rule allowed slightly too much data per tile, which gave wrong results for 5×5 and 7×7 kernels. None of the benchmark models had noticed.
 
 ## 6. Where we are today
 
-Cubie A7Z, one Cortex-A76 core, 8-bit models:
+Cubie A7Z v2, one Cortex-A76 core, 8-bit models:
 
 | Model | Mesa Teflon | Allwinner (published) | Ratio |
 | :--- | ---: | ---: | ---: |
 | MobileNetV1 224×224 | 3.6 ms | 1.8 ms | 2.0× |
 | MobileNetV2 224×224 | 4.3 ms | 2.0 ms | 2.2× |
+| SSD-MobileNetV1 300×300 | 9.7 ms | not published | |
+| InceptionV1 224×224 | 8.7 ms | not published | |
 | YOLOv8n 640×640, network only | 20.3 ms | 12.6 ms | 1.6× |
 | YOLOv8n with box decoding on the CPU | 25.8 ms | not published | |
-| InceptionV1 224×224 | 8.7 ms | not published | |
 
 Please read the comparison with care. Allwinner's times in the table are the ones in Radxa's documentation. We ran the vendor stack on the same board with the two ready-made models we could find, and they confirm Radxa's figures within about 5 %: YOLOv5s took 20.05 ms on the NPU (published: 20.1) and ResNet50 7.6 ms (published: 7.3). We did not run the models of the table on it: that needs Allwinner's compiler, whose licence forbids to disassemble, decompile or reverse engineer it. We did not want to risk that for an open-source driver, so we never ran it, and no ready-made A733 files for these models are public. We also do not know whether its YOLOv8n is cut at exactly the same point as ours.
 
-## 7. What remains
+## 7. What remains open in Mesa
 
-- **The YOLOv8n activations.** They still run as separate jobs and take up to 9 ms. The vendor merges them, but every vendor file we have seen does so with one weight scale per layer, while our model has one per channel, which is usually more accurate. We will test a one-scale version on real images and use it only if the detections stay good.
-- **Copies and layout changes** at the start and end of a model, which are a large share of the small MobileNets.
-- **The CPU steps inside YOLOv8n's NPU part**: 2× resize and 5×5 max pooling, about 2.5 ms. The box decoding itself takes only 0.25 ms.
-- **Planning the SRAM**, once the steps above are measured.
+We have stopped active NPU speed tuning at this point: `3.6 ms` on MobileNetV1, `9.7 ms` on SSD-MobileNetV1, and `20.3 ms` (`25.8 ms` end-to-end) on YOLOv8n are fast enough for our live 30+30 FPS stereo vision pipeline, and the `cubie-npu-26.1` branch in [`tcmichals/mesa-cubie`](https://github.com/tcmichals/mesa-cubie) is public for anyone who wants to push further:
 
-## Which one should you use?
+- **The YOLOv8n activations.** In per-channel quantized models, the 59 SiLU activations still run as separate NN jobs (~8.5 ms). Every vendor `.nb` file we inspected fuses SiLU using per-tensor weights (one weight scale per layer); anyone exporting a per-tensor YOLOv8n model can fuse them if real-image detection accuracy holds up.
+- **Copies and layout changes** at the start and end of a model, which account for a large share of tiny networks like MobileNetV1.
+- **The remaining CPU steps inside YOLOv8n**: 2× resize and 5×5 stride-1 max pooling (~2.5 ms on Cortex-A76). Box decoding itself takes only 0.25 ms.
+- **Full intermediate-tensor planning in the 512 KB VIP SRAM** beyond input/weight caching.
 
-If you need the highest speed today, and a fixed model on a vendor kernel is fine, the vendor tools are ahead. If you want mainline Linux, ordinary `.tflite` files and code you can inspect and repair, the open stack works now on the A733 and is getting faster.
+---
 
-The code is at [`tcmichals/mesa-cubie`](https://github.com/tcmichals/mesa-cubie) (branch `cubie-npu-26.1`). The engineering details, including the failures, are in the [NPU guide](../common/NPU_ACCELERATION_GUIDE.md).
+## 8. Series Wrap-Up & Holding Pattern (December 2026)
 
-*Related: [what is inside the NPU](part6_a733_npu_nn_vs_shaders_best_uses.md) and [the problems we solved to get it running](part7_a733_npu_silicon_debugging_problems_solved.md). Older articles show the speeds of their time; the table above is the current one.*
+This article wraps up our mainline Linux 7.1 `PREEMPT_RT` bring-up phase across the Allwinner A733 (Radxa Cubie A7Z v2 and Cubie A7A) and T527 (Cubie A5E). Here is where the whole platform stands and what comes next:
+
+1. **Unified A733 Mainline Stack Complete (Cubie A7Z v2 & Cubie A7A)**:
+   - **Boot, Power & Storage**: A single unified Buildroot `sdcard.img` boots both the A7A and A7Z v2 via U-Boot `${fdtfile}` on stock BL31 (no closed `scp.fex`), with AXP8191/AXP318 DVFS (`416–1794 MHz` A55, `416–2002 MHz` A76), five calibrated thermal zones with passive CPU/NPU cooling, 128 GB UFS 3.x (`757 MB/s`), and AIC8800D80 5 GHz Wi-Fi 6 (`80 MHz`).
+   - **Stereo Vision, Hardware ISP 602, Cedrus & NPU**: Dual 4-lane Sony IMX214 cameras (`95.4 FPS` combined RAW10) time-division multiplexed through TDM200 and Hardware ISP 602 (`sun60i-isp`, 6/6 V4L2 nodes `49/49` compliant, closed-loop 3A) feed zero-copy `dma-buf` frames into Cedrus H.264 (`62.97 FPS`, 0 P-frame errors) / H.265 (`72.62 FPS`) and Mesa 26.1.7 Teflon on the 3.0 TOPS VIP9000 NPU.
+   - **C++20 `Boost.Asio` Coroutine Streamer on A55 Cores**: The board daemon (`/usr/bin/vision-stream-board`) now runs a single-threaded `Boost.Asio` `io_context{1}` `epoll` coroutine reactor + `concurrent_channel` zero-copy V4L2/Cedrus TCP framer on Cortex-A55 `CPU 1` and a LUT+NEON NPU worker on Cortex-A55 `CPU 2` (`-35.3%` CPU time and `-58.5%` fewer context switches than the legacy pthread/malloc baseline) — leaving **both Cortex-A76 cores (`CPU 6` and `CPU 7`) 100% free** for hard real-time flight control (`isolcpus=7`) and autonomy.
+   - **XuanTie RISC-V Co-Processors**: E902 on A733 (`82.5 µs` RPMsg RTT, `20,000/20,000` messages with 0 drops in System SRAM A2) and E906 on T527 (`14.5 µs` shared-SRAM / `141.7 µs` RPMsg RTT).
+2. **Flight Hardware Consolidation on Cubie A7Z v2 + Tang FPGA**:
+   - Because the Cubie A5E's compact 25×25×10 mm fanless heatsink cannot sustain heavy continuous load without active airflow, we retired the A5E from flight duty. All flight sensors (GPS, ICM-42688-P IMU, HMC5883L compass) and the Sipeed Tang FPGA (`SPI2` dual-SPI) move permanently to the **Cubie A7Z v2** 40-pin header + E902 I/O firmware.
+3. **Upstream Linux Kernel Submissions**:
+   - **Allwinner `sun55i` RemoteProc & Message Box (`v4`)**: Posted to `linux-remoteproc` and `linux-sunxi` with `60/60` KUnit tests and 100% line coverage; Patch `1/7` (`allwinner,sun55i-a523-msgbox.yaml`) has already received `Reviewed-by: Krzysztof Kozlowski`, and `v5` is in a holding pattern awaiting remaining maintainer reviews.
+   - **Next Upstream Series**: Allwinner A733 thermal sensor (`sun8i_thermal`) support, followed by coordinating A523/A733 CSI & MIPI D-PHY upstreaming with original A523 base author Nick Sl (`nickslkr/orangepi-4a-imx219`) and Cedrus encoder upstreaming with Bootlin (`cedrus/h264-encoding`).
+4. **Waiting on Radxa & Allwinner License Clarification**:
+   - Some users may still want the vendor offline `.nb` runtime speed on a mainline Linux 7.1 kernel. While the vendor `vipcore` kernel module (`drivers/npu/aw_nna_vip/vip2`) is MIT/GPL, the userspace `npu-runtime` package (`vpm_run`, `libVIPlite`, `libNBGlinker`) currently ships without an explicit license or redistribution file, and the license of the generated ISP 602 tuning headers remains open (`radxa/allwinner-isp6xx` issue #2).
+   - We have sent a status report and license inquiry to Radxa and Allwinner developer relations and are **holding off on any `vipcore` mainline port or runtime redistribution until we receive written clarification** on the usage and redistribution terms (and any public A733 `.nb` builds of MobileNetV1/V2 or YOLOv8n for direct model-for-model comparison).
+
+## Which stack should you use?
+
+If you need the absolute lowest inference latency today on a fixed model and a vendor 5.15 kernel is acceptable, Allwinner's offline `.nb` stack is still ~1.6–2.2× faster. If you want mainline Linux 7.1 `PREEMPT_RT`, standard `.tflite` models with zero offline PC conversion, zero-copy integration with V4L2/ISP/Cedrus, and 100% open source code you can inspect and repair, the `etnaviv` + Mesa Teflon stack works today on the Cubie A7Z v2 and A7A.
+
+Code and guides: [`tcmichals/cubie-a5e`](https://github.com/tcmichals/cubie-a5e) and [`tcmichals/mesa-cubie`](https://github.com/tcmichals/mesa-cubie) (branch `cubie-npu-26.1`), with full benchmarks and verification gates in the [NPU Acceleration Guide](../common/NPU_ACCELERATION_GUIDE.md) and [Camera & V4L2 Guide](../common/CAMERA_V4L2_GUIDE.md).
+
+*Related: [dual 1080p30 stereo cameras, ISP 602, Cedrus & NPU vision pipeline](part9_a733_dual_camera_tdm_isp_cedrus_npu_vision_pipeline.md), [what is inside the NPU](part6_a733_npu_nn_vs_shaders_best_uses.md), and [the silicon problems we solved to get it running](part7_a733_npu_silicon_debugging_problems_solved.md). Older articles show the speeds of their time; the table above is the current one.*
