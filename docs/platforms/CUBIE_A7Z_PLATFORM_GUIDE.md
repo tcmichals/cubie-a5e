@@ -159,6 +159,14 @@ Board test 2026-12-23 (`logs/a7z-sensors-20261223/`), with the E902 firmware and
   it; the firmware sets bit 0 (24 MHz, whole bank). Then `inav_e902` gets 1008.9 Hz: 25224 samples in 25 s, no gap, 1.018 g.
 - `virtio_rpmsg_bus: msg received with no recipient` repeats when the Linux reader closes its endpoint while the E902
   still sends. It is harmless and already rate-limited (`dev_warn_ratelimited`).
+- PM3 also works as a Linux GPIO interrupt: `gpiochip1` line 35, with `PM_INT_DEB` bit 0 set.
+- Shared clock for Linux and the E902: `TIMESTAMP_STA` `0x08010000` (A733 user manual V1.00, 5.1.7; low word, then high
+  word, 24 MHz). It matches `CNTVCT` to within 9 ticks.
+- `schedutil` (our default) causes 1 to 2 ms stalls in IMU reads by Linux and in RPMsg arrival: each speed change sets the
+  core voltage over I2C. The `performance` governor removes them.
+
+The results from data-ready down and the IMU comparison (E902 against Linux, `[SPEC-IMULAT-01]` in the AbstractX
+`engineering_log.md`) were measured by the AbstractX session on 2026-12-23.
 
 GPS receive uses interrupts on the A7Z (AbstractX `846cb35`, 2026-12-23): the A733 DMAC writes UART data to SRAM
 only in full 64-byte packages, so short u-blox answers arrive too late by DMA. `UART_DMA_REQ_EN` is at `+0x8C` on the
