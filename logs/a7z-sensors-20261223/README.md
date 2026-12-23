@@ -11,5 +11,8 @@ Kernel 7.1.0 #51 (`33546b40f221`), Cubie A7Z v2. The scripts ran on the board (`
 | SPI controllers | every Linux transfer completes at 1 and 10 MHz |
 | E902 SPI timeouts | TXD written before the FIFO reset ends: `spi-fifo-reset-race.txt` (3 of 3 stuck without a wait, 3 of 3 complete with it, 23 kHz) |
 
+After the wires were corrected (GPS TX/RX swapped, IMU CS), E902 with `e902_bringup_spifix.elf`, 18 s:
+`imu=47 fpga=aaaaaaaa compass=1e gps=4992 drdy=1 kcycles=200067`, `gps dma=1`, 38 interrupts per SPI port.
+
 The NMEA output is not stored here: it contains the location.
 `pins.py`, `imu.py`: GPIO tests. `spi.py`, `gps.py`: Linux drivers. `gpsd.py`: software UART on PJ24. `seq.py`, `race.py`: SPI2 register sequence.

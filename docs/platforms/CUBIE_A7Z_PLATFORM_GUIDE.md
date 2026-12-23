@@ -153,7 +153,8 @@ Board test 2026-12-23 (`logs/a7z-sensors-20261223/`), with the E902 firmware and
   module-clock cycles; a byte written earlier is lost and `XCH` never ends. Reproduced on SPI2 at 23 kHz.
   Firmware with that wait (AbstractX `e902_bringup_app`, md5 `985e4fb3`): 147 s, 294 interrupts on each SPI port,
   two per report, no timeout.
-- GPS TX and RX were crossed (data on pin 16). IMU: chip select and SDO work, but it reads 00 for every register.
+- Two wiring faults, both corrected: GPS TX and RX were crossed (data on pin 16), and the IMU chip select wire was wrong
+  (every register read 00). After that the E902 reads `imu=47`, `compass=1e` and GPS bytes by DMA. The FPGA does not answer yet.
 
 GPS by DMA (2026-12-22, not run on a board): the overlay also lists DMAC0's bus gate, memory-bus gate and
 reset (`dma-bus`, `dma-mbus`, `dma`; `0x04601000`, A733 user manual 13.1). Linux has no driver on DMAC0; the
