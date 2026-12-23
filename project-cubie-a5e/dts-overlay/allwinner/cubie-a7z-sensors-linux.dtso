@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Radxa Cubie A7Z v2: IMU, GPS and compass driven by Linux (wiring test)
+ *
+ * Same wires as cubie-a7z-flight-e902, but Linux owns the controllers. Use it
+ * INSTEAD of that overlay, never with it: the E902 is not started here.
+ *
+ *   IMU      S_SPI0  /dev/spidev0.0, CS PB4 (GPIO)
+ *   FPGA     SPI2    /dev/spidev2.0
+ *   GPS      UART4   /dev/ttyS1, 9600 baud
+ *   Compass  TWI7    /dev/i2c-7
+ *
+ * Interrupt numbers: vendor device tree (sun60i-a733-cubie-a7a.dts).
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/clock/allwinner,sun60i-a733-ccu.h>
+#include <dt-bindings/clock/allwinner,sun60i-a733-r-ccu.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+#include <dt-bindings/reset/allwinner,sun60i-a733-ccu.h>
+#include <dt-bindings/reset/allwinner,sun60i-a733-r-ccu.h>
+
+/ {
+	compatible = "radxa,cubie-a7z", "allwinner,sun60i-a733";
+
+	fragment@0 {
+		target-path = "/aliases";
+		__overlay__ {
+			serial1 = "/soc/serial@2504000";
+			i2c7 = "/soc/i2c@2517000";
+			spi0 = "/soc/spi@7092000";
+			spi2 = "/soc/spi@2542000";
+		};
+	};
+
+	fragment@1 {
+		target = <&pio>;
+		__overlay__ {
+			sens_spi2_pins: sens-spi2-pins {
+				pins = "PB0", "PB1", "PB2", "PB3";
+				function = "spi2";
+				allwinner,pinmux = <4>;
+			};
+
+			sens_uart4_pins: sens-uart4-pins {
+				pins = "PJ24", "PJ25";
+				function = "uart4";
+				allwinner,pinmux = <4>;
+			};
+
+			sens_twi7_pins: sens-twi7-pins {
+				pins = "PJ22", "PJ23";
+				function = "twi7";
+				allwinner,pinmux = <6>;
+				bias-pull-up;
+			};
+		};
+	};
+
+	fragment@2 {
+		target = <&r_pio>;
+		__overlay__ {
+			sens_r_spi_pins: sens-r-spi-pins {
+				pins = "PL5", "PL6", "PL7";
+				function = "r_spi0";
+				allwinner,pinmux = <4>;
+			};
+		};
+	};
+
+	fragment@3 {
+		target-path = "/soc";
+		__overlay__ {
+			spi@7092000 {
+				compatible = "allwinner,sun55i-a523-spi";
+				reg = <0x07092000 0x1000>;
+				interrupts = <GIC_SPI 210 IRQ_TYPE_LEVEL_HIGH>;
+				clocks = <&r_ccu CLK_BUS_R_SPI>, <&r_ccu CLK_R_SPI>;
+				clock-names = "ahb", "mod";
+				resets = <&r_ccu RST_BUS_R_SPI>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&sens_r_spi_pins>;
+				cs-gpios = <&pio 1 4 GPIO_ACTIVE_LOW>;	/* PB4 */
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				spidev@0 {
+					compatible = "rohm,dh2228fv";
+					reg = <0>;
+					spi-max-frequency = <10000000>;
+				};
+			};
+
+			spi@2542000 {
+				compatible = "allwinner,sun55i-a523-spi";
+				reg = <0x02542000 0x1000>;
+				interrupts = <GIC_SPI 26 IRQ_TYPE_LEVEL_HIGH>;
+				clocks = <&ccu CLK_BUS_SPI2>, <&ccu CLK_SPI2>;
+				clock-names = "ahb", "mod";
+				resets = <&ccu RST_BUS_SPI2>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&sens_spi2_pins>;
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				spidev@0 {
+					compatible = "rohm,dh2228fv";
+					reg = <0>;
+					spi-max-frequency = <10000000>;
+				};
+			};
+
+			serial@2504000 {
+				compatible = "snps,dw-apb-uart";
+				reg = <0x02504000 0x400>;
+				interrupts = <GIC_SPI 6 IRQ_TYPE_LEVEL_HIGH>;
+				reg-shift = <2>;
+				reg-io-width = <4>;
+				clocks = <&ccu CLK_BUS_UART4>;
+				resets = <&ccu RST_BUS_UART4>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&sens_uart4_pins>;
+			};
+
+			i2c@2517000 {
+				compatible = "allwinner,sun6i-a31-i2c";
+				reg = <0x02517000 0x400>;
+				interrupts = <GIC_SPI 18 IRQ_TYPE_LEVEL_HIGH>;
+				clocks = <&ccu CLK_BUS_I2C7>;
+				resets = <&ccu RST_BUS_I2C7>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&sens_twi7_pins>;
+				#address-cells = <1>;
+				#size-cells = <0>;
+			};
+		};
+	};
+};

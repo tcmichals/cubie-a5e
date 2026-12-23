@@ -190,6 +190,7 @@ Generated image:
 
 `dtoverlay_a7z=` in `config.txt` picks the overlays. `cubie-a7a-rproc` (default) starts the E902 with no
 peripherals and 64 KB for its firmware. `cubie-a7z-flight-e902` gives it the IMU, GPS, compass and FPGA and 128 KB.
+`cubie-a7z-sensors-linux` gives the same wires to Linux drivers instead, to test the wiring without the E902.
 Use one or the other: both define the same remoteproc node.
 
 ## How to add a new overlay

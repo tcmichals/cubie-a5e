@@ -18,6 +18,8 @@ dtoverlay_a7z=cubie-a7a-rproc cubie-a7z-imx214
 # Cubie A7Z with the IMU, GPS, compass and FPGA wired to the header and driven by the E902
 # (replaces cubie-a7a-rproc, never both):
 # dtoverlay_a7z=cubie-a7z-flight-e902 cubie-a7z-imx214
+# Same wires driven by Linux, E902 not used (wiring test: spidev0.0, spidev2.0, ttyS1, i2c-7):
+# dtoverlay_a7z=cubie-a7z-sensors-linux cubie-a7z-imx214
 
 # ==============================================================================
 # 2. Kernel Command-Line Arguments (cmdline)

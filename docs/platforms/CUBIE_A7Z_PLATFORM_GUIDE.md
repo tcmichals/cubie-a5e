@@ -143,7 +143,15 @@ Overlay (2026-12-22): `cubie-a7z-flight-e902.dtso` replaces `cubie-a7a-rproc` on
 IMU, GPS, compass and FPGA to the E902. Its remoteproc node holds the pins, clocks (S_SPI0 and SPI2 at 10 MHz)
 and resets while the firmware runs (`sunxi_rproc.c`, optional `r-spi*`, `spi2*`, `uart4`, `twi7`, `timer` names).
 PB4 is a GPIO hog, high at boot. Enable it in `config.txt`.
-Checked: it merges with the A7Z DTB and the IMX214 overlay, and KUnit passes. Not run on a board.
+Booted on the A7Z 2026-12-23; the kernel needs `33546b40f221` (gpiolib hog fix), without it there is no console and no SD card.
+
+Board test 2026-12-23 (`logs/a7z-sensors-20261223/`), with the E902 firmware and with `cubie-a7z-sensors-linux`
+(same wires, Linux drivers: `/dev/spidev0.0`, `/dev/spidev2.0`, `/dev/ttyS1`, `/dev/i2c-7`):
+- E902: starts by hand, clocks held, `mtime` at 26 MHz, compass answers at `0x1e`. Both SPI ports timed out.
+- SPI controllers work: Linux `spi-sun6i` (`allwinner,sun55i-a523-spi`) completes every transfer, 1 and 10 MHz.
+- After a FIFO reset (`FCR` bits 31 and 15) wait until the bits clear before writing `TXD`. The reset takes
+  module-clock cycles; a byte written earlier is lost and `XCH` never ends. Reproduced on SPI2 at 23 kHz.
+- GPS TX and RX were crossed (data on pin 16). IMU: chip select and SDO work, but it reads 00 for every register.
 
 GPS by DMA (2026-12-22, not run on a board): the overlay also lists DMAC0's bus gate, memory-bus gate and
 reset (`dma-bus`, `dma-mbus`, `dma`; `0x04601000`, A733 user manual 13.1). Linux has no driver on DMAC0; the

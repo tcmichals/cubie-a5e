@@ -15,7 +15,7 @@ cp -f "${BOARD_DIR}/config.txt" "${BINARIES_DIR}/config.txt"
 cp -f "${BOARD_DIR}/uEnv.txt" "${BINARIES_DIR}/uEnv.txt"
 
 # Stage device tree overlays if available
-for ov in cubie-a7a-rproc.dtbo cubie-a7a-ov5647.dtbo cubie-a7z-imx214.dtbo cubie-a7z-flight-e902.dtbo; do
+for ov in cubie-a7a-rproc.dtbo cubie-a7a-ov5647.dtbo cubie-a7z-imx214.dtbo cubie-a7z-flight-e902.dtbo cubie-a7z-sensors-linux.dtbo; do
     if [ -f "${BOARD_DIR}/../../dts-overlay/allwinner/${ov}" ]; then
         cp -f "${BOARD_DIR}/../../dts-overlay/allwinner/${ov}" "${BINARIES_DIR}/${ov}"
     fi
@@ -46,7 +46,7 @@ python3 "${BOARD_DIR}/patch_fit_no_scp.py" "${BINARIES_DIR}/radxa_a733_bootloade
 
 # 4. Run genimage packaging pipeline
 rm -rf "${GENIMAGE_TMP}"
-PATH="${HOST_DIR}/bin:$PATH" ${HOST_DIR}/bin/genimage --config "${GENIMAGE_CFG}" --rootpath "${TARGET_DIR}" --tmppath "${GENIMAGE_TMP}" --inputpath "${BINARIES_DIR}" --outputpath "${BINARIES_DIR}"
+PATH="${HOST_DIR}/bin:$PATH" ${HOST_DIR}/bin/genimage --config "${GENIMAGE_CFG}" --rootpath "${TARGET_DIR}" --tmppath "${GENIMAGE_TMP}" --inputpath "${BINARIES_DIR}" --outputpath "${BINARIES_DIR}" || exit 1
 
 exit 0
 
