@@ -164,6 +164,8 @@ Board test 2026-12-23 (`logs/a7z-sensors-20261223/`), with the E902 firmware and
   word, 24 MHz). It matches `CNTVCT` to within 9 ticks.
 - `schedutil` (our default) causes 1 to 2 ms stalls in IMU reads by Linux and in RPMsg arrival: each speed change sets the
   core voltage over I2C. The `performance` governor removes them.
+- The A733's E902 has no instruction cache: `mhcr` (`0x7C1`) stays 0 and access to `mcor` (`0x7C2`) traps as an illegal
+  instruction. `inav_e902` uses about 12 % of the core (AbstractX `0bdf83e`).
 
 The results from data-ready down and the IMU comparison (E902 against Linux, `[SPEC-IMULAT-01]` in the AbstractX
 `engineering_log.md`) were measured by the AbstractX session on 2026-12-23.

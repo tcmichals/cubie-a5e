@@ -80,7 +80,7 @@ In our reference `riscv-firmware` repository, **D-Cache is intentionally kept di
 * Eliminates cache-related race conditions during Linux driver verification and upstream patch submission.
 
 ### 3.3 The E902 Simplification (Cubie A7A)
-The XuanTie E902 on the A733 features a 2-stage Harvard pipeline with an optional instruction cache, but **NO Data Cache**. Therefore, on the A7A, **all data writes are intrinsically hardware-coherent with SRAM A2**, eliminating the coherency hazard altogether.
+The XuanTie E902 on the A733 features a 2-stage Harvard pipeline with an optional instruction cache, which the A733 does not have (measured 2026-12-23: `mhcr` stays 0, `mcor` traps), and **NO Data Cache**. Therefore, on the A7A, **all data writes are intrinsically hardware-coherent with SRAM A2**, eliminating the coherency hazard altogether.
 
 ---
 
