@@ -160,7 +160,11 @@ Board test 2026-12-23 (`logs/a7z-sensors-20261223/`), with the E902 firmware and
 - `virtio_rpmsg_bus: msg received with no recipient` repeats when the Linux reader closes its endpoint while the E902
   still sends. It is harmless and already rate-limited (`dev_warn_ratelimited`).
 
-GPS by DMA (2026-12-22, not run on a board): the overlay also lists DMAC0's bus gate, memory-bus gate and
+GPS receive uses interrupts on the A7Z (AbstractX `846cb35`, 2026-12-23): the A733 DMAC writes UART data to SRAM
+only in full 64-byte packages, so short u-blox answers arrive too late by DMA. `UART_DMA_REQ_EN` is at `+0x8C` on the
+A733 (`+0xB4` on the T527). By interrupt: 8 samples/s, 1138 samples, 0 lost, with the IMU at 1 kHz.
+
+The DMA path is still in the overlay and the firmware, off by default: the overlay also lists DMAC0's bus gate, memory-bus gate and
 reset (`dma-bus`, `dma-mbus`, `dma`; `0x04601000`, A733 user manual 13.1). Linux has no driver on DMAC0; the
 E902 firmware uses channels 8-15 and routes their interrupts to itself. The kernel needs the commit that adds
 these three names to `sunxi_rproc.c`; an older kernel ignores them and the firmware then receives the GPS by
