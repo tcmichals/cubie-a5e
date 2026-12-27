@@ -90,8 +90,8 @@ Kernel `#3` (Image sha256 `d426eed2…eaa8`) copied to `/boot/Image` over Wi-Fi 
 `/boot/Image.bak-20261114`), `reboot` worked: readback `0x1b14 00020000`, no `-110` line, genpd
 `VE_ENC off-0` with the device suspended, `PWSR` 0.
 
-Board notes: login `root` with no password on the serial console after a cold boot. Wi-Fi: the SSID is
-`TP-Link_4EA4_5G` (case matters); with that and a `ctrl_interface` line in `/etc/wpa_supplicant.conf`
+Board notes: login `root` with no password on the serial console after a cold boot. Wi-Fi: with the network name (case matters)
+and password and a `ctrl_interface` line in `/etc/wpa_supplicant.conf`
 the board joins 5 GHz and gets `192.168.0.194` by DHCP, also after `reboot`. Ethernet `eth0` is on a
 different router (`192.168.3.4`). SSH from this PC needs a key on the board (not installed).
 
