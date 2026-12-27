@@ -1,0 +1,9 @@
+# Radxa Cubie A5E camera preview image (Linux v7.4 + A523 camera series)
+#
+# Base DTB with the OV5647 on MIPI0 already merged in. For a boot without the
+# camera use: base_dtb=sun55i-a527-cubie-a5e.dtb
+base_dtb=sun55i-a527-cubie-a5e-ov5647.dtb
+
+# No overlays: the flight-stack ones need the 7.1 kernel.
+overlays=
+cmdline=
