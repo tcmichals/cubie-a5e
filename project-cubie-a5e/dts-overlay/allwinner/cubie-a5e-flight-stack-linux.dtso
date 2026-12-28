@@ -124,10 +124,12 @@
     };
 };
 
-/* Configure Port C and Port K IO rail to 3.3V for 40-pin header peripherals */
+/*
+ * CLDO1 must stay at the 1.8 V of the base DTS: besides VCC-PC and VCC-PK it
+ * feeds VCC-MCSI (camera receiver), VCC18-HDMI, VCC18-PCIE, VCC-EFUSE and
+ * VCC-LVDS1, whose absolute maximum is 2.16 V (A527 datasheet, table 6-1).
+ */
 &reg_cldo1 {
-    regulator-min-microvolt = <3300000>;
-    regulator-max-microvolt = <3300000>;
     regulator-always-on;
 };
 
