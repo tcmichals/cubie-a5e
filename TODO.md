@@ -26,6 +26,15 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
   - **Direction (owner, 2026-12-27):** stay on 7.1, use the A7A camera code, one SD card, one change at a time. Nick's 7.4 series comes after 7.1 works. "Receiver damaged" is unproven: do not treat it as the cause.
   - **Known:** the camera driver files on the A5E tree are identical to the A7A ones (`a7a_remoteproc_camera_usb`, works on A733 on receivers 0 and 1). Only the device tree, clocks, power and pins differ. On the A5E the sensor answers and streams (LED on only while streaming), the lanes idle high and toggle, CSI clock and VI power are on, but there are 0 interrupts and 0 frames, and the receiver status `0x058101f0` stays `0x00010033`.
   - **Already tried, no effect:** receiver re-init, deskew, forced termination/HS/S2P, CSI clock 100/300/400 MHz, master clocks, ISP reset/clock, port K set to 1.8 V (`0x02000380` bit 10 cleared).
+  - **Compared with Nick's working board (Orange Pi 4A, T527, IMX219 on receiver 2; done 2026-12-27, by reading only):** no mistake found in the A5E camera nodes. Same supply (CLDO1 1.8 V for port K and VCC-MCSI), same power domain, same receiver settings, same wiring of the nodes. Nick's 7.4 series gives no frames on the A5E either. What differs: receiver 0 instead of 2, the sensor, this board, and a running camera master clock (tried here, no effect). Nick's code also leaves out 2a and 2b and works, so these are quick checks, not likely fixes. Step 3 is the test that decides.
+  - **Two Claude sessions** (one board, one card, so only session A uses them):
+    - **Session A, 7.1 and the board:** owns the board, SD card, serial port, `bld.a5e` and `linux-a5e-camera-71`. Prompt: `Read TODO.md Part I section 1. You are session A: do steps 1 to 3 on the A5E. Stay on 7.1, one change at a time, record every result in TODO.md.`
+    - **Session B, Nick's series, no board:** owns its own kernel folder with Nick's 7.4 series. Prompt: `Read TODO.md Part I section 1. You are session B: work on Nick's A523 camera series at the desk. Do not use the board, SD card, serial port or bld.a5e. Send nothing to Nick or a mailing list.`
+      - [ ] Check Nick's receiver 0 path against the vendor code: PHY, CSI-2 port, parser and clock gates for port 0, compared with port 2.
+      - [ ] List every register the vendor writes for receiver 0 that Nick's code and ours do not, as a table session A can test.
+      - [ ] Check for a newer version of the series and what reviewers said.
+      - [ ] Fix the lane table below on `a5e-camera-7.1` only after agreeing with session A, which has that folder.
+    - Both: `git pull --ff-only` before editing `TODO.md`, commit small, push at once. One kernel build at a time.
   - **Start on another PC** (the work is on GitHub; if `git status` lists files, sort them out before pulling):
     ```sh
     cd ~/projects/cubie/cubie-a5e && git status --short && git pull --ff-only
@@ -34,7 +43,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
     cd ../linux-v4-71 && git pull --ff-only origin cubie-linux-7.1     # if this folder exists
     ```
     - `a5e-camera-7.1` = `cubie-linux-7.1` + the pin voltage fix + the A7A camera drivers + the A5E device tree. Test scripts: `logs/a5e-camera-20261227/`.
-    - Then start at step 1 below. Stay on 7.1, one change at a time.
+    - Then start the two sessions above; session A begins at step 1 below.
     - Bring: the A5E, camera, SD card, wall supply and USB serial adapter. The card still holds the Radxa system that did not boot, so write a 7.1 image first.
     - Optional, to skip the first build: the card image `~/projects/cubie/downloads/a5e-71-camera/a5e-71-camera.img` on the first PC (7.1, camera, Wi-Fi, SSH; not booted yet, without the pin voltage fix). It holds the Wi-Fi key: copy it by USB stick, never put it in git.
     - SSH: that image only accepts the first PC's key. Add the new PC's public key to `/root/.ssh/authorized_keys` in the image before writing the card.
@@ -46,7 +55,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
     - [ ] 2b. Receiver calibration: the vendor also writes `0xa` to `0x05810004` bits 20:16 (`CMB_PHYA_TRESCAL_RESULT`). Ours does not; the A733 works without it.
     - [ ] 2c. CSI clock at 600 MHz, as on the A7A (only 100 to 400 MHz tried).
     - Pass: at least 300 frames at 30 fps, no CSI error counters, and a saved image that looks right. Then put the fix in the driver or device tree and repeat after a cold boot.
-  - [ ] **Step 3. Only if step 2 fails:** Radxa's 5.15 system **unmodified** on the same card, then the camera driver on top. Our modified image reached U-Boot only (cause unknown). Frames there: compare its registers with ours. No frames there: stop camera work until another A5E can be tried.
+  - [ ] **Step 3. As soon as 2a to 2c fail (no more register guessing):** Radxa's 5.15 system **unmodified** on the same card, then the camera driver on top. Our modified image reached U-Boot only (cause unknown). Frames there: compare its registers with ours. No frames there: stop camera work until another A5E can be tried.
   - [ ] **Step 4. ISP:** RAW10 in, NV12 out, using the A7A ISP work (T527 ISP is revision 601, A733 is 602; guide section 6). Then the video encoder.
   - [ ] **Step 5. Compare with Nick's series** on 7.4. Nothing is sent without the owner's go-ahead.
   - [ ] Fix the lane table: `sun55i_a523_mipi_csi2_lane_map` holds the A733 values. The T527 needs `{0,1,4,5} {4,5} {8,9,12,13} {12,13}` and has 4 receivers (vendor `combo_csi_reg.c:25-29`). Receiver 0 with 2 lanes is not affected.
