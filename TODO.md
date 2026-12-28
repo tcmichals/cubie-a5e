@@ -26,7 +26,19 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
   - **Direction (owner, 2026-12-27):** stay on 7.1, use the A7A camera code, one SD card, one change at a time. Nick's 7.4 series comes after 7.1 works. "Receiver damaged" is unproven: do not treat it as the cause.
   - **Known:** the camera driver files on the A5E tree are identical to the A7A ones (`a7a_remoteproc_camera_usb`, works on A733 on receivers 0 and 1). Only the device tree, clocks, power and pins differ. On the A5E the sensor answers and streams (LED on only while streaming), the lanes idle high and toggle, CSI clock and VI power are on, but there are 0 interrupts and 0 frames, and the receiver status `0x058101f0` stays `0x00010033`.
   - **Already tried, no effect:** receiver re-init, deskew, forced termination/HS/S2P, CSI clock 100/300/400 MHz, master clocks, ISP reset/clock, port K set to 1.8 V (`0x02000380` bit 10 cleared).
-  - **Where the work is (on GitHub):** `linux-cubie` branch `a5e-camera-7.1` = `cubie-linux-7.1` + the pin voltage fix + the A7A camera drivers + the A5E device tree. On the other PC: `git -C linux-cubie fetch origin && git -C linux-cubie worktree add ../linux-a5e-camera-71 a5e-camera-7.1`. Test scripts: `logs/a5e-camera-20261227/`.
+  - **Start on another PC** (the work is on GitHub; if `git status` lists files, sort them out before pulling):
+    ```sh
+    cd ~/projects/cubie/cubie-a5e && git status --short && git pull --ff-only
+    cd ../linux-cubie && git status --short && git pull --ff-only      # stays on the A7A branch
+    git worktree add ../linux-a5e-camera-71 a5e-camera-7.1             # the A5E camera kernel
+    cd ../linux-v4-71 && git pull --ff-only origin cubie-linux-7.1     # if this folder exists
+    ```
+    - `a5e-camera-7.1` = `cubie-linux-7.1` + the pin voltage fix + the A7A camera drivers + the A5E device tree. Test scripts: `logs/a5e-camera-20261227/`.
+    - Then start at step 1 below. Stay on 7.1, one change at a time.
+    - Bring: the A5E, camera, SD card, wall supply and USB serial adapter. The card still holds the Radxa system that did not boot, so write a 7.1 image first.
+    - Optional, to skip the first build: the card image `~/projects/cubie/downloads/a5e-71-camera/a5e-71-camera.img` on the first PC (7.1, camera, Wi-Fi, SSH; not booted yet, without the pin voltage fix). It holds the Wi-Fi key: copy it by USB stick, never put it in git.
+    - SSH: that image only accepts the first PC's key. Add the new PC's public key to `/root/.ssh/authorized_keys` in the image before writing the card.
+    - Before the next A7A build: `make -C bld.a7a cubie_a7a_defconfig` (two A7Z overlays moved to `dts-overlay-a733`).
   - **To build it:** point `LINUX_OVERRIDE_SRCDIR` in `bld.a5e/local.mk` at that worktree; kernel options `VIDEO_OV5647=m`, `PHY_SUN55I_A523_MIPI_DPHY=m`, `VIDEO_SUN60I_ISP=m` (not in the A5E kernel config yet); boot `sun55i-a527-cubie-a5e-ov5647.dtb` (`base_dtb=` in `config.txt`) with a Wi-Fi overlay only.
   - [ ] **Step 1. Stable base:** build `bld.a5e` with the pin voltage fix and the overlays at 1.8 V; boot; Wi-Fi and SSH work; `uname -r` matches `/lib/modules`; 10 minutes of full CPU and memory load on the wall supply (over 3 minutes passed on 2026-12-27; PC USB power is too weak).
   - [ ] **Step 2. Raw frames.** Each boot, first disable the ISP link (`media-ctl -d /dev/media0 -l '"sun6i-csi-bridge":1->"sun60i-isp":0[0]'`) and set 1920x1080 `GB10`. Read receiver registers only while streaming. One test at a time:
