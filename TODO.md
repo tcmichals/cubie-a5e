@@ -32,7 +32,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
     | CLDO1 back to 1.8 V in the three flight-stack overlays | `cubie-a5e` `f689b63` | checked in the merged device trees, not booted |
     | A7A camera drivers and A5E camera device tree on 7.1 | `a5e-camera-7.1` | on the board: sensor detected and streams, no frames |
     | AIC8800 Wi-Fi driver builds on 7.4 | `cubie-a5e` `c629e7b` | see the commit |
-    | Nick's series + A5E OV5647 overlay on 7.4 | `a5e-camera-preview`, local commit `03aa6a815363`, **first PC only, not on GitHub** | on the board: no frames |
+    | Nick's series + A5E OV5647 overlay on 7.4 | `a5e-camera-preview` (`03aa6a815363`) on GitHub `linux-cubie` | on the board: no frames |
 
     Still to fix: the lane table and the pinout document (below).
   - **Direction (owner, 2026-12-27):** stay on 7.1, use the A7A camera code, one SD card, one change at a time. Nick's 7.4 series comes after 7.1 works. "Receiver damaged" is unproven: do not treat it as the cause.
@@ -41,7 +41,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
   - **Compared with Nick's working board (Orange Pi 4A, T527, IMX219 on receiver 2; done 2026-12-27, by reading only):** no mistake found in the A5E camera nodes. Same supply (CLDO1 1.8 V for port K and VCC-MCSI), same power domain, same receiver settings, same wiring of the nodes. Nick's 7.4 series gives no frames on the A5E either. What differs: receiver 0 instead of 2, the sensor, this board, and a running camera master clock (tried here, no effect). Nick's code also leaves out 2a and 2b and works, so these are quick checks, not likely fixes. Step 3 is the test that decides.
   - **Two Claude sessions** (one board, one card, so only session A uses them):
     - **Session A, 7.1 and the board:** owns the board, SD card, serial port, `bld.a5e` and `linux-a5e-camera-71`. Prompt: `Read TODO.md Part I section 1. You are session A: do steps 1 to 3 on the A5E. Stay on 7.1, one change at a time, record every result in TODO.md.`
-    - **Session B, Nick's series, no board:** owns its own kernel folder with Nick's 7.4 series. Prompt: `Read TODO.md Part I section 1. You are session B: work on Nick's A523 camera series at the desk. Do not use the board, SD card, serial port or bld.a5e. Send nothing to Nick or a mailing list.`
+    - **Session B, Nick's series, no board:** owns its own kernel folder with Nick's 7.4 series: `git -C linux-cubie fetch origin && git -C linux-cubie worktree add ../linux-a5e-preview a5e-camera-preview`. Prompt: `Read TODO.md Part I section 1. You are session B: work on Nick's A523 camera series at the desk. Do not use the board, SD card, serial port or bld.a5e. Send nothing to Nick or a mailing list.`
       - [ ] Check Nick's receiver 0 path against the vendor code: PHY, CSI-2 port, parser and clock gates for port 0, compared with port 2.
       - [ ] List every register the vendor writes for receiver 0 that Nick's code and ours do not, as a table session A can test.
       - [ ] Check for a newer version of the series and what reviewers said.
@@ -54,7 +54,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
     git worktree add ../linux-a5e-camera-71 a5e-camera-7.1             # the A5E camera kernel
     cd ../linux-v4-71 && git pull --ff-only origin cubie-linux-7.1     # if this folder exists
     ```
-    - `a5e-camera-7.1` = `cubie-linux-7.1` + the pin voltage fix + the A7A camera drivers + the A5E device tree. Test scripts: `logs/a5e-camera-20261227/`.
+    - `a5e-camera-7.1` = `cubie-linux-7.1` + the pin voltage fix + the A7A camera drivers + the A5E device tree. Test scripts and the engineering log: `logs/a5e-camera-20261227/`.
     - Then start the two sessions above; session A begins at step 1 below.
     - Bring: the A5E, camera, SD card, wall supply and USB serial adapter. The card still holds the Radxa system that did not boot, so write a 7.1 image first.
     - Optional, to skip the first build: the card image `~/projects/cubie/downloads/a5e-71-camera/a5e-71-camera.img` on the first PC (7.1, camera, Wi-Fi, SSH; not booted yet, without the pin voltage fix). It holds the Wi-Fi key: copy it by USB stick, never put it in git.

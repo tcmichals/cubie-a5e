@@ -520,7 +520,9 @@ Write-up of what differs between the two chips for the camera path, kept up to d
 | ISPs, DMA channels, scalers | 7 / 18 / 18 | 7 / 18 / 18 | Same | `VIN_MAX_ISP`, `VIN_MAX_DEV`, `VIN_MAX_SCALER` |
 | ISP 600 register layout, load/statistics buffer sizes | Phase 0 | not checked | — | to fill in Phase 0 (A733) and 6.1 (T527) |
 | Clocks, resets, power domain | Phase 0 | not checked | — | to fill in Phase 0 and 6.1 |
-| Mainline CSI / MIPI drivers working | Yes (Milestone 19) | not checked | — | `CUBIE_A7A_DEBUG_LOG.md` Milestone 19 |
+| Mainline CSI / MIPI drivers working | Yes (Milestone 19) | **No frames yet** (2026-12-27, 7.1 and Nick's 7.4 series) | — | `CUBIE_A7A_DEBUG_LOG.md` Milestone 19 |
+
+**A5E state (2026-12-27):** the OV5647 is detected and streams, the receiver does not react, cause unknown. Log: [`logs/a5e-camera-20261227/`](../../logs/a5e-camera-20261227/README.md). Next steps: `TODO.md`, Part I, section 1.
 
 **Pattern so far:** the register map is the same; interrupt numbers move (T527 is 4–5 higher), the ISP's IOMMU master differs, and the T527 has one more CSI/MIPI receiver. The backport should mostly be per-SoC data, not new code; Phase 0 and 6.1 confirm or break that.
 
