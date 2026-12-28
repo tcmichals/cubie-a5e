@@ -48,21 +48,21 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
       - [ ] Check for a newer version of the series and what reviewers said.
       - [ ] Fix the lane table below on `a5e-camera-7.1` only after agreeing with session A, which has that folder.
     - Both: `git pull --ff-only` before editing `TODO.md`, commit small, push at once. One kernel build at a time.
-  - **Start on another PC** (the work is on GitHub; if `git status` lists files, sort them out before pulling):
+  - **Start on the desktop** (no AI needed for the build; if `git status` lists files, sort them out before pulling):
     ```sh
     cd ~/projects/cubie/cubie-a5e && git status --short && git pull --ff-only
-    cd ../linux-cubie && git status --short && git pull --ff-only      # stays on the A7A branch
-    git worktree add ../linux-a5e-camera-71 a5e-camera-7.1             # the A5E camera kernel
-    cd ../linux-v4-71 && git pull --ff-only origin cubie-linux-7.1     # if this folder exists
+    git -C ../linux-cubie status --short && git -C ../linux-cubie pull --ff-only   # stays on the A7A branch
+    tools/build_a5e_clean.sh --check                       # one minute, deletes nothing
+    nohup tools/build_a5e_clean.sh >/dev/null 2>&1 &       # hours; deletes bld.a5e, saves the old image first
+    tail -3 ../build-a5e.log                               # finished when it says BUILD OK or BUILD FAILED
     ```
-    - `a5e-camera-7.1` = `cubie-linux-7.1` + the pin voltage fix + the A7A camera drivers + the A5E device tree. Test scripts and the engineering log: `logs/a5e-camera-20261227/`.
-    - Then start session A at step 1 below.
-    - Bring: the A5E, camera, SD card, wall supply and USB serial adapter. The card still holds the Radxa system that did not boot, so write a 7.1 image first.
-    - Optional, to skip the first build: the card image `~/projects/cubie/downloads/a5e-71-camera/a5e-71-camera.img` on the first PC (7.1, camera, Wi-Fi, SSH; not booted yet, without the pin voltage fix). It holds the Wi-Fi key: copy it by USB stick, never put it in git.
-    - SSH: that image only accepts the first PC's key. Add the new PC's public key to `/root/.ssh/authorized_keys` in the image before writing the card.
+    - If `--check` stops, it prints what is missing and the command to fix it. New PC: run `tools/setup_workspace.sh` first.
+    - The script gets the camera kernel (`a5e-camera-7.1` in `linux-a5e-camera-71`), writes `local.mk`, builds, and checks modules, `v4l2-ctl` and the boot files. The image boots the camera device tree with Wi-Fi by default; the flight stack is a comment in `config.txt`.
+    - Then write `bld.a5e/images/sdcard.img` to the card and run `sudo tools/setup_a5e_card.sh` (asks for the Wi-Fi name and password, adds this PC's SSH key).
+    - Test scripts and the engineering log: `logs/a5e-camera-20261227/`. Then session A does step 1 below.
+    - Bring: the A5E, camera, SD card, wall supply and USB serial adapter. The card still holds the Radxa system that did not boot.
     - Before the next A7A build: `make -C bld.a7a cubie_a7a_defconfig` (two A7Z overlays moved to `dts-overlay-a733`).
-  - **To build it:** point `LINUX_OVERRIDE_SRCDIR` in `bld.a5e/local.mk` at that worktree; kernel options `VIDEO_OV5647=m`, `PHY_SUN55I_A523_MIPI_DPHY=m`, `VIDEO_SUN60I_ISP=m` (not in the A5E kernel config yet); boot `sun55i-a527-cubie-a5e-ov5647.dtb` (`base_dtb=` in `config.txt`) with a Wi-Fi overlay only.
-  - [ ] **Step 1. Stable base:** clean kernel rebuild (`make -C bld.a5e linux-dirclean`, then `make -C bld.a5e`) from `a5e-camera-7.1`, with the pin voltage fix and the overlays at 1.8 V; boot; Wi-Fi and SSH work; `uname -r` matches `/lib/modules`; 10 minutes of full CPU and memory load on the wall supply (over 3 minutes passed on 2026-12-27; PC USB power is too weak).
+  - [ ] **Step 1. Stable base:** full clean build with `tools/build_a5e_clean.sh` (`a5e-camera-7.1`), with the pin voltage fix and the overlays at 1.8 V; boot; Wi-Fi and SSH work; `uname -r` matches `/lib/modules`; 10 minutes of full CPU and memory load on the wall supply (over 3 minutes passed on 2026-12-27; PC USB power is too weak).
   - [ ] **Step 2. Raw frames.** Each boot, first disable the ISP link (`media-ctl -d /dev/media0 -l '"sun6i-csi-bridge":1->"sun60i-isp":0[0]'`) and set 1920x1080 `GB10`. Read receiver registers only while streaming. One test at a time:
     - [ ] 2a. Pin voltage self-adaption: the vendor T527 pin driver sets the port bit in `0x02000384`, ours leaves it 0. Set bit 10 (port K), then stream.
     - [ ] 2b. Receiver calibration: the vendor also writes `0xa` to `0x05810004` bits 20:16 (`CMB_PHYA_TRESCAL_RESULT`). Ours does not; the A733 works without it.

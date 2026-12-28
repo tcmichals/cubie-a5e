@@ -100,7 +100,7 @@ echo "[4/5] Configuring bld.a5e build environment..."
 mkdir -p bld.a5e
 cat << 'EOF' > bld.a5e/local.mk
 # Local Buildroot package overrides for live development
-LINUX_OVERRIDE_SRCDIR = $(TOPDIR)/../linux-v4-71
+LINUX_OVERRIDE_SRCDIR = $(TOPDIR)/../linux-a5e-camera-71
 MESA3D_OVERRIDE_SRCDIR = $(TOPDIR)/../mesa-npu
 EOF
 
