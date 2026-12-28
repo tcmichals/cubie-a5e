@@ -9,8 +9,14 @@
 # ==============================================================================
 # Space-separated list of overlays. You can omit the '.dtbo' extension.
 #
-# Default: Flight stack (dedicated RISC-V UART2/SPI0, sensors, pin muxing)
-dtoverlay=cubie-a5e-flight-stack
+# Default: OV5647 camera on MIPI0 and the onboard Wi-Fi
+base_dtb=sun55i-a527-cubie-a5e-ov5647.dtb
+dtoverlay=cubie-a5e-wifi
+
+# Flight stack (RISC-V firmware memory, sensors, pin muxing; includes Wi-Fi).
+# Use it instead of the two lines above, not together with cubie-a5e-wifi:
+# base_dtb=sun55i-a527-cubie-a5e.dtb
+# dtoverlay=cubie-a5e-flight-stack
 
 # UIO mode (Profile 3: userspace owns the message box, testPing firmware).
 # Needs its own base DTB as well as the overlay: the remoteproc's "mboxes"

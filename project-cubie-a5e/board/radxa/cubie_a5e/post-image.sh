@@ -13,6 +13,10 @@ ${HOST_DIR}/bin/mkenvimage -s 0x10000 -o "${BINARIES_DIR}/uboot.env" "$(dirname 
 cp -f "${BOARD_DIR}/config.txt" "${BINARIES_DIR}/config.txt"
 cp -f "${BOARD_DIR}/uEnv.txt" "${BINARIES_DIR}/uEnv.txt"
 
+# The camera DTB is made from the base one, so only the camera DTB is in
+# BR2_LINUX_KERNEL_INTREE_DTS_NAME: two parallel jobs would write the base DTB.
+cp -f "${BUILD_DIR}/linux-custom/arch/arm64/boot/dts/allwinner/sun55i-a527-cubie-a5e.dtb" "${BINARIES_DIR}/" || exit 1
+
 # Run genimage packaging pipeline
 rm -rf "${GENIMAGE_TMP}"
 genimage --config "${GENIMAGE_CFG}" --rootpath "${TARGET_DIR}" --tmppath "${GENIMAGE_TMP}" --inputpath "${BINARIES_DIR}" --outputpath "${BINARIES_DIR}" || exit 1

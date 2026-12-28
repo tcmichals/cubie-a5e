@@ -1,0 +1,35 @@
+diff --git a/package/mesa3d/Config.in b/package/mesa3d/Config.in
+index e184039150..ec5a7275fa 100644
+--- a/package/mesa3d/Config.in
++++ b/package/mesa3d/Config.in
+@@ -541,6 +541,13 @@ comment "patented video codecs need Gallium VA-API or a Vulkan driver"
+ 	depends on !BR2_PACKAGE_MESA3D_GALLIUM_VA && \
+ 		!BR2_PACKAGE_MESA3D_VULKAN_DRIVER
+ 
++config BR2_PACKAGE_MESA3D_TEFLON
++	bool "Teflon TensorFlow Lite delegate"
++	select BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ETNAVIV
++	help
++	  Enable the Teflon TensorFlow Lite delegate frontend for
++	  Vivante/Etnaviv NPU compute cores.
++
+ config BR2_PACKAGE_PROVIDES_LIBGBM
+ 	default "mesa3d" if BR2_PACKAGE_MESA3D_GBM
+ 
+diff --git a/package/mesa3d/mesa3d.mk b/package/mesa3d/mesa3d.mk
+index 87c7f427e4..96d80feed8 100644
+--- a/package/mesa3d/mesa3d.mk
++++ b/package/mesa3d/mesa3d.mk
+@@ -158,6 +158,12 @@ ifeq ($(BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_ETNAVIV),y)
+ MESA3D_DEPENDENCIES += host-python-pycparser
+ endif
+ 
++ifeq ($(BR2_PACKAGE_MESA3D_TEFLON),y)
++MESA3D_CONF_OPTS += -Dteflon=true
++else
++MESA3D_CONF_OPTS += -Dteflon=false
++endif
++
+ ifeq ($(BR2_PACKAGE_MESA3D_HOST_NATIVE_CONTEXT_DRIVER_AMDGPU),y)
+ MESA3D_CONF_OPTS += -Damdgpu-virtio=true
+ else
