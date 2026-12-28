@@ -30,13 +30,14 @@ grep -q 'BR2_PACKAGE_MESA3D_TEFLON' buildroot/package/mesa3d/Config.in || die "B
 
 stage="getting the kernel"
 git -C linux-cubie fetch origin "$KB"
+TIP="$(git -C linux-cubie rev-parse FETCH_HEAD)"
 if [ ! -e "$K/.git" ]; then
 	git -C linux-cubie worktree add "../$K" "$KB" 2>/dev/null ||
-		git -C linux-cubie worktree add -b "$KB" "../$K" "origin/$KB"
+		git -C linux-cubie worktree add -b "$KB" "../$K" "$TIP"
 fi
 [ "$(git -C "$K" branch --show-current)" = "$KB" ] || die "$K is not on $KB"
 [ -z "$(git -C "$K" status --porcelain)" ] || die "$K has uncommitted changes"
-git -C "$K" merge --ff-only FETCH_HEAD
+git -C "$K" merge --ff-only "$TIP"
 [ -f "$K/drivers/phy/allwinner/phy-sun55i-a523-mipi-dphy.c" ] || die "the camera drivers are not in $K"
 echo "cubie-a5e $(git -C "$A" rev-parse --short HEAD), kernel $(git -C "$K" rev-parse --short HEAD), mesa $(git -C mesa-npu rev-parse --short HEAD), buildroot $(git -C buildroot rev-parse --short HEAD)"
 if [ $CHECK = 1 ]; then echo "CHECK OK: ready to build. Nothing was deleted."; exit 0; fi
