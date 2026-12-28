@@ -23,6 +23,18 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 
 ## 1. TOP PRIORITY: Stable 7.1 and a Working Camera
 - [ ] **A5E camera on Linux 7.1 (OV5647, 2 lanes, MIPI0): no frames yet** (state 2026-12-27; continue on the other PC)
+  - **Status: no camera frames on the A5E with 7.1 or with Nick's series on 7.4.** Both fail the same way, so treat it as one problem: find the cause on 7.1, then apply the fix to 7.4. The cause is not known.
+  - **Fixes we have (none of them brings frames yet):**
+
+    | Fix | Where | Tested |
+    | :--- | :--- | :--- |
+    | Port voltage modes were reversed on 7.1 (Andre Przywara's patch; 7.4 already has it) | `c447549916c6` on `cubie-linux-7.1` and `a5e-camera-7.1` | compiled, not booted |
+    | CLDO1 back to 1.8 V in the three flight-stack overlays | `cubie-a5e` `f689b63` | checked in the merged device trees, not booted |
+    | A7A camera drivers and A5E camera device tree on 7.1 | `a5e-camera-7.1` | on the board: sensor detected and streams, no frames |
+    | AIC8800 Wi-Fi driver builds on 7.4 | `cubie-a5e` `c629e7b` | see the commit |
+    | Nick's series + A5E OV5647 overlay on 7.4 | `a5e-camera-preview`, local commit `03aa6a815363`, **first PC only, not on GitHub** | on the board: no frames |
+
+    Still to fix: the lane table and the pinout document (below).
   - **Direction (owner, 2026-12-27):** stay on 7.1, use the A7A camera code, one SD card, one change at a time. Nick's 7.4 series comes after 7.1 works. "Receiver damaged" is unproven: do not treat it as the cause.
   - **Known:** the camera driver files on the A5E tree are identical to the A7A ones (`a7a_remoteproc_camera_usb`, works on A733 on receivers 0 and 1). Only the device tree, clocks, power and pins differ. On the A5E the sensor answers and streams (LED on only while streaming), the lanes idle high and toggle, CSI clock and VI power are on, but there are 0 interrupts and 0 frames, and the receiver status `0x058101f0` stays `0x00010033`.
   - **Already tried, no effect:** receiver re-init, deskew, forced termination/HS/S2P, CSI clock 100/300/400 MHz, master clocks, ISP reset/clock, port K set to 1.8 V (`0x02000380` bit 10 cleared).
