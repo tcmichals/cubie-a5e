@@ -1967,13 +1967,33 @@ static int rwnx_cfg80211_scan(struct wiphy *wiphy,
 }
 
 static bool key_flag;
+
+/* The key callbacks take the nl80211 key type instead of a bool since v7.4 */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0)
+typedef enum nl80211_key_type rwnx_key_type_t;
+#define RWNX_KEY_GROUP NL80211_KEYTYPE_GROUP
+
+static inline bool rwnx_key_is_pairwise(rwnx_key_type_t key_type)
+{
+	return key_type == NL80211_KEYTYPE_PAIRWISE;
+}
+#else
+typedef bool rwnx_key_type_t;
+#define RWNX_KEY_GROUP false
+
+static inline bool rwnx_key_is_pairwise(rwnx_key_type_t key_type)
+{
+	return key_type;
+}
+#endif
+
 /*
  * @add_key: add a key with the given parameters. @mac_addr will be %NULL
  *	when adding a group key.
  */
 static int rwnx_cfg80211_add_key(struct wiphy *wiphy, struct wireless_dev *wdev,
 				 int link_id,
-				 u8 key_index, bool pairwise,
+				 u8 key_index, rwnx_key_type_t key_type,
 				 const u8 *mac_addr, struct key_params *params)
 {
 	struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
@@ -2043,7 +2063,8 @@ static int rwnx_cfg80211_add_key(struct wiphy *wiphy, struct wireless_dev *wdev,
 
 	key_flag = false;
 	error = rwnx_send_key_add(rwnx_hw, vif->vif_index,
-				  (sta ? sta->sta_idx : 0xFF), pairwise,
+				  (sta ? sta->sta_idx : 0xFF),
+				  rwnx_key_is_pairwise(key_type),
 				  (u8 *)params->key, params->key_len,
 				  key_index, cipher, &key_add_cfm);
 	if (error)
@@ -2070,7 +2091,7 @@ static int rwnx_cfg80211_add_key(struct wiphy *wiphy, struct wireless_dev *wdev,
  */
 static int rwnx_cfg80211_get_key(struct wiphy *wiphy, struct wireless_dev *wdev,
 				 int link_id,
-				 u8 key_index, bool pairwise,
+				 u8 key_index, rwnx_key_type_t key_type,
 				 const u8 *mac_addr, void *cookie,
 				 void (*callback)(void *cookie, struct key_params *))
 {
@@ -2084,7 +2105,7 @@ static int rwnx_cfg80211_get_key(struct wiphy *wiphy, struct wireless_dev *wdev,
  */
 static int rwnx_cfg80211_del_key(struct wiphy *wiphy, struct wireless_dev *wdev,
 				 int link_id,
-				 u8 key_index, bool pairwise,
+				 u8 key_index, rwnx_key_type_t key_type,
 				 const u8 *mac_addr)
 {
 	struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
@@ -2227,7 +2248,7 @@ static int rwnx_cfg80211_connect(struct wiphy *wiphy, struct net_device *dev,
 		key_params.seq_len = 0;
 		key_params.cipher = sme->crypto.cipher_group;
 		rwnx_cfg80211_add_key(wiphy, &rwnx_vif->wdev, 0,
-				      sme->key_idx, false, NULL, &key_params);
+				      sme->key_idx, RWNX_KEY_GROUP, NULL, &key_params);
 	} else if (sme->auth_type == NL80211_AUTHTYPE_SAE &&
 		 !(sme->flags & CONNECT_REQ_EXTERNAL_AUTH_SUPPORT)) {
 		netdev_err(dev,
@@ -2807,7 +2828,15 @@ void apm_probe_sta_work_process(struct work_struct *work)
 
 	AICWFDBG(LOGDEBUG, "AICWF sta %pM found = %d\n", mac, found);
 	if (found)
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 0, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0)
+		cfg80211_probe_status(rwnx_vif->ndev, mac,
+				      (u64)rwnx_vif->sta_probe.probe_id, -1,
+				      true, 0, false, GFP_ATOMIC);
+	else
+		cfg80211_probe_status(rwnx_vif->ndev, mac,
+				      (u64)rwnx_vif->sta_probe.probe_id, -1,
+				      false, 0, false, GFP_ATOMIC);
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(6, 0, 0)
 		cfg80211_probe_status(rwnx_vif->ndev, mac,
 				      (u64)rwnx_vif->sta_probe.probe_id,
 				      true, 0, false, GFP_ATOMIC);
@@ -3423,6 +3452,11 @@ static int rwnx_cfg80211_remain_on_channel_(struct wiphy *wiphy,
 	roc_elem->duration = duration;
 	roc_elem->mgmt_roc = mgmt_roc_flag;
 	roc_elem->on_chan = false;
+	/* cfg80211 allocates the cookie since v7.4 */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 4, 0)
+	*cookie = (u64)(rwnx_hw->roc_cookie_cnt);
+#endif
+	roc_elem->cookie = *cookie;
 
 	/* Initialize the OFFCHAN TX queue to allow off-channel transmissions */
 	rwnx_txq_offchan_init(rwnx_vif);
@@ -3433,8 +3467,6 @@ static int rwnx_cfg80211_remain_on_channel_(struct wiphy *wiphy,
 
 	/* If no error, keep all the information for handling of end of procedure */
 	if (error == 0) {
-		/* Set the cookie value */
-		*cookie = (u64)(rwnx_hw->roc_cookie_cnt);
 		if (roc_cfm.status) {
 			// failed to roc
 			rwnx_hw->roc_elem = NULL;
@@ -3452,7 +3484,17 @@ static int rwnx_cfg80211_remain_on_channel_(struct wiphy *wiphy,
 	return error;
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 5, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0)
+static int rwnx_cfg80211_remain_on_channel(struct wiphy *wiphy,
+					   struct wireless_dev *wdev,
+					   struct ieee80211_channel *chan,
+					   unsigned int duration, u64 cookie,
+					   const u8 *rx_addr)
+{
+	return rwnx_cfg80211_remain_on_channel_(wiphy, wdev, chan,
+						duration, &cookie, false);
+}
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(6, 5, 0)
 static int rwnx_cfg80211_remain_on_channel(struct wiphy *wiphy,
 					   struct wireless_dev *wdev,
 					   struct ieee80211_channel *chan,
@@ -3610,9 +3652,9 @@ static int rwnx_cfg80211_get_channel(struct wiphy *wiphy,
  * @mgmt_tx: Transmit a management frame.
  */
 
-static int rwnx_cfg80211_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
-				 struct cfg80211_mgmt_tx_params *params,
-				 u64 *cookie)
+static int rwnx_cfg80211_mgmt_tx_(struct wiphy *wiphy, struct wireless_dev *wdev,
+				  struct cfg80211_mgmt_tx_params *params,
+				  u64 *cookie)
 {
 	struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
 	struct rwnx_vif *rwnx_vif =
@@ -3679,7 +3721,7 @@ static int rwnx_cfg80211_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
 			return -EINVAL;
 		}
 	} else {
-		u64 cookie;
+		u64 cookie = 0;
 		int error;
 
 		AICWFDBG(LOGDEBUG, "AICWF mgmt rx remain on chan\n");
@@ -3697,6 +3739,22 @@ static int rwnx_cfg80211_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
 send_frame:
 	return rwnx_start_mgmt_xmit(rwnx_vif, rwnx_sta, params, offchan, cookie);
 }
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0)
+static int rwnx_cfg80211_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
+				 struct cfg80211_mgmt_tx_params *params,
+				 u64 cookie)
+{
+	return rwnx_cfg80211_mgmt_tx_(wiphy, wdev, params, &cookie);
+}
+#else
+static int rwnx_cfg80211_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
+				 struct cfg80211_mgmt_tx_params *params,
+				 u64 *cookie)
+{
+	return rwnx_cfg80211_mgmt_tx_(wiphy, wdev, params, cookie);
+}
+#endif
 
 /*
  * @start_radar_detection: Start radar detection in the driver.

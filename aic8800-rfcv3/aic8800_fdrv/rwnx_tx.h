@@ -121,6 +121,7 @@ struct rwnx_sw_txhdr {
 #endif
 	u32 need_cfm;
 	struct sk_buff *skb;
+	u64 cookie; /* Identifies a management frame to cfg80211 */
 
 	size_t map_len;
 	dma_addr_t dma_addr;
