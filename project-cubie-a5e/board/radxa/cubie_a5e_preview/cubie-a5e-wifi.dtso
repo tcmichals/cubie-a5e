@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: (GPL-2.0-only OR MIT)
+/*
+ * Onboard AIC8800 Wi-Fi (SDIO, mmc1) of the Radxa Cubie A5E.
+ *
+ * Taken from cubie-a5e-flight-stack-linux.dtso without its 40-pin header
+ * set-up. In particular CLDO1 stays at 1.8 V here: it also supplies the
+ * MIPI camera receiver (VCC-MCSI). Do not use the two overlays together.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&{/} {
+	/* PL7: 3.3 V power switch of the module */
+	reg_3v3_wifi: 3v3-wifi {
+		compatible = "regulator-fixed";
+		regulator-name = "3v3-wifi";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpio = <&r_pio 0 7 0>;
+		enable-active-high;
+		regulator-always-on;
+	};
+
+	/* PM1: WL_REG_ON */
+	reg_wifi_en: wifi-en {
+		compatible = "regulator-fixed";
+		regulator-name = "wifi-en";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpio = <&r_pio 1 1 0>;
+		enable-active-high;
+		regulator-always-on;
+		startup-delay-us = <100000>;
+	};
+};
+
+&reg_bldo1 {
+	regulator-always-on;
+};
+
+&mmc1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	bus-width = <4>;
+	max-frequency = <25000000>;
+	non-removable;
+	keep-power-in-suspend;
+	pinctrl-names = "default";
+	pinctrl-0 = <&mmc1_pins>;
+	vmmc-supply = <&reg_3v3_wifi>;
+	vqmmc-supply = <&reg_bldo1>;
+	status = "okay";
+
+	wifi@1 {
+		reg = <1>;
+		compatible = "aic,aic8800";
+	};
+};

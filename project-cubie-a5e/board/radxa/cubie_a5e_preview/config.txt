@@ -4,6 +4,6 @@
 # camera use: base_dtb=sun55i-a527-cubie-a5e.dtb
 base_dtb=sun55i-a527-cubie-a5e-ov5647.dtb
 
-# No overlays: the flight-stack ones need the 7.1 kernel.
-overlays=
+# Onboard Wi-Fi. Do not add the flight-stack overlays: they need the 7.1 kernel.
+overlays=cubie-a5e-wifi
 cmdline=
