@@ -81,3 +81,11 @@ the board LED is off (seen by the owner on the earlier boot).
   register 0x22 bit 3: power off when an LDO is over current (AXP717 datasheet: typical 500 mA for ALDO/BLDO/CLDO).
 - Suspected, not proven: an LDO is overloaded, so the chip switches the board off. CLDO1 would fit the damage theory.
 - Test: `pmic_fault.sh` on the 7.1 card reads the over-current flag (register 0x4A bit 6). Read only.
+
+### Result on 7.1: no LDO over current
+- `pmic_fault.sh`: flag not set, but this proves nothing. The chip records it only while its interrupt enable is on (datasheet
+  6.14), and that is off (0x42 = 0x00). `ldo_oc_flag.sh` turns the bit on for about a second: the flag stays 0. Setting restored.
+- So no LDO is over its limit while 7.1 runs idle. The overload idea is weaker; an overload only under Radxa's kernel is not ruled out.
+- 7.1 idles at 31 °C and CLDO1 is set to 1.8 V. The chip already powers off on DCDC under/over voltage (0x23 = 0x17).
+- Power-off settings under 7.1: 0x22 = 0x16 (over-current power-off is off), 0x27 = 0x04 (restart on PWROK low is off).
+  Radxa's driver turns both on. Not tested: which of them, if either, stops the board.
