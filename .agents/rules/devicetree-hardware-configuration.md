@@ -72,7 +72,7 @@ receiver of that board no longer works, and CLDO1 is now over current (measured 
   commit message and ask the owner first. A pin port name (`vcc-pc`, `vcc-pk`) does not show what else is on the rail.
 * **A5E 1.8 V rails that stay at 1.8 V:** CLDO1 (VCC-MCSI, VCC18-PCIE, VCC18-HDMI, VCC-LVDS0/1, VCC-EFUSE, CPVIN,
   VCC-PC, VCC-PK; schematic v1.2 page 17) and ALDO4 (PLL, crystal, AVCC).
-* **Over-current protection stays on (owner, 2026-12-29):** every AXP717 ALDO/BLDO/CLDO the A5E uses has
+* **Over-current protection stays on, also in flight (owner, 2026-12-29):** every AXP717 ALDO/BLDO/CLDO the A5E uses has
   `regulator-over-current-protection`, so the PMIC powers the board off on an overload. If a board switches off,
   find the overloaded rail. Do not remove the property to make it run. The A7A and A7Z (AXP8191) have it on CLDO3
   (one bit covers all LDOs) and on every other LDO that their device trees describe.

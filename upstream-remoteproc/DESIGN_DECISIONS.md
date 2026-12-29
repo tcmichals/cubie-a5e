@@ -535,3 +535,9 @@ remoteproc start/stop, RPMsg ping. This is also the central claim of the E902 ar
     deterministic sensor/FPGA I/O; the Tang FPGA drives hard real-time motor DShot/PWM and RC timing;
     camera + ISP 602 + zero-copy Cedrus H.264/H.265 + 3.0 TOPS NPU run on the remaining cores with a
     passive heatsink and no fan.
+
+## Power chips: LDO over-current power-off is on, also in flight (owner, 2026-12-29)
+- The A5E (AXP717), A7A and A7Z (AXP8191) power off when an LDO is over current, as Allwinner's kernel does. Mainline leaves this
+  off, and that hid the damaged CLDO1 rail of the A5E (`logs/a5e-camera-20261229/`).
+- The owner knows that on the A7Z a trip in flight switches off the flight computer, and keeps it on.
+- It is set with `regulator-over-current-protection` in the board device tree. `tools/check_rails.py` stops an image without it.
