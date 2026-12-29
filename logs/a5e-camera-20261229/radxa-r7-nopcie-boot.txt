@@ -1,0 +1,280 @@
+ELLO! BOOT0 is starting!
+[184]BOOT0 commit : 33d8db429a-dirty
+[188]periph0 has been enabled
+[191]set pll end
+[193]PL gpio voltage : 3.3V 
+[198]PMU: AXP2202
+[203]PMU: AXP1530
+[208]power mode:33, sys_vol:920
+[212]vaild para:1  select dram para0
+[216]dram_para[0]:0x4b0
+[219]dram_para[1]:0x8
+[221]dram_para[2]:0x7070707
+[224]dram_para[3]:0xd0d0d0d
+[227]dram_para[4]:0xe0e
+[230]dram_para[5]:0x84848484
+[233]dram_para[6]:0x310a
+[236]dram_para[7]:0x10001000
+[239]dram_para[8]:0x0
+[241]dram_para[9]:0x34
+[243]dram_para[10]:0x1b
+[246]dram_para[11]:0x33
+[249]dram_para[12]:0x3
+[251]dram_para[13]:0x0
+[253]dram_para[14]:0x0
+[256]dram_para[15]:0x4
+[258]dram_para[16]:0x72
+[261]dram_para[17]:0x0
+[263]dram_para[18]:0xe
+[266]dram_para[19]:0x0
+[268]dram_para[20]:0x0
+[271]dram_para[21]:0x26
+[273]dram_para[22]:0x80808080
+[277]dram_para[23]:0x6060606
+[280]dram_para[24]:0x1f0b0503
+[283]dram_para[25]:0x0
+[285]dram_para[26]:0x3a000000
+[289]dram_para[27]:0x802f3333
+[292]dram_para[28]:0xc0c0bbbf
+[295]dram_para[29]:0x35352f31
+[299]dram_para[30]:0xc64
+[301]dram_para[31]:0x48484848
+[304]board init ok
+[327]enable_jtag
+[329]card no is 0
+[331]sdcard 0 line count 4
+[334][mmc]: mmc driver ver 2023-03-24 16:23
+[344][mmc]: Wrong media type 0x0
+[348][mmc]: ***Try SD card 0***
+[369][mmc]: HSSDR52/SDR25 4 bit
+[373][mmc]: 50000000 Hz
+[375][mmc]: 30436 MB
+[378][mmc]: ***SD/MMC 0 init OK!!!***
+[392]DRAM BOOT DRIVE INFO: V0.67
+[396]DRAM_VCC set to 1100 mv
+[523]DRAM retraining ten 
+[540][AUTO DEBUG]32bit,2 ranks training success!
+[570]Soft Training Version: T2.0
+[7421][SOFT TRAINING] CLK=1200M Stable memtest pass
+[7426]DRAM CLK =1200 MHZ
+[7429]DRAM Type =8 (3:DDR3,4:DDR4,7:LPDDR3,8:LPDDR4)
+[7440]phy_dfs_clk1 = 800M
+[7846]phy_dfs_clk2 = 400M
+[7937]phy_dfs_clk3 = 150M
+[8054]phy_dfs_clk0 = 1200M
+[8057]DRAM MDFS VERSION INFO: V0.660
+[8061]DRAM MDFS time =38892 ns
+[8065]DRAM SIZE =4096 MBytes, para1 = 310a, para2 = 10001000, tpr13 = 6465
+[8093]DRAM simple test OK.
+[8096]dram size =4096
+[8103]nsi init 2023-2-23
+[8109]error:bad magic.
+[8229]Loading boot-pkg Succeed(index=1).
+[8233]Entry_name        = u-boot
+[8243]Entry_name        = monitor
+[8246]Entry_name        = scp
+[8250]Entry_name        = dtb
+[8253]mmc not para
+[8255]Jump to second Boot.
+NOTICE:  BL31: OP-TEE 32bit detected
+NOTICE:  BL31: U-BOOT 32bit detected
+NOTICE:  BL31: v2.5(debug):a6e1826c1
+NOTICE:  BL31: Built : 10:10:43, Mar 28 2025
+NOTICE:  BL31: No DTB found.
+nsi init ok 2022-11-08
+ERROR:   Error initializing runtime service opteed_fast
+
+
+U-Boot 2018.07-17-boot-aw2501-g4c7078cfdf7-dirty (Apr 29 2026 - 10:03:59 +0000) Allwinner Technology
+
+[08.407]CPU:   Allwinner Family
+[08.410]Model: Radxa Cubie A5E
+I2C:   ready
+[08.421]DRAM:  4 GiB
+[08.425]Relocation Offset is: 75e60000
+[08.487]secure enable bit: 0
+[08.491]PMU: AXP2202
+[08.520][AXP2202] comm status : 0x0 = 0x20, 0x1 = 0x90
+[08.525][AXP2202] onoff status: 0x20 = 0x4, 0x21 = 0x0
+[08.529][AXP2202] reboot/charge status: 0xf0 = 0x0
+[08.534]PMU: AXP1530
+[08.537]CPU=1008 MHz,PLL6=600 Mhz,AHB=200 Mhz, APB1=100Mhz  MBus=600Mhz
+[08.543]gic: sec monitor mode
+SPI ALL:   ready
+[08.549]flash init start
+[08.551]workmode = 0,storage type = 1
+[08.554][mmc]: mmc driver ver uboot2018:2024-10-18 9:01:00 -- uboot2018:2025-03-28 10:03:00
+[08.562][mmc]: get sdc_type fail and use default host:tm1.
+[08.568][mmc]: can't find node "mmc0",will add new node
+[08.573][mmc]: fdt err returned <no error>
+[08.577][mmc]: Using default timing para
+[08.581][mmc]: SUNXI SDMMC Controller Version:0x50500
+[08.607][mmc]: card_caps:0x3000000a
+[08.610][mmc]: host_caps:0x3000003f
+[08.615]sunxi flash init ok
+get value error
+[08.625]Loading Environment from SUNXI_FLASH... OK
+[08.632]No ethernet found.
+[08.642]Fail to get de's irq!
+[08.680]NOT support bridge yet
+[08.683]Warn: no find panel or bridge
+[08.687]hdmi@5520000 disconnected
+[08.689]drm hdmi get mode: 1920x1080@60Hz
+hdmi@5520000: use force output detailed mode clock 148500 kHz, flags[5]
+    H: 1920 2008 2052 2200
+    V: 1080 1084 1089 1125
+bus_format: 0
+partno erro : can't find partition bootloader
+[08.720]bootloader is not found!
+partno erro : can't find partition boot-resource
+[08.730]boot-resource is not found!
+[08.733]Can not load logo.bmp file!
+[08.737]load logo fail
+[08.750]the secure storage item0 copy0 magic is bad
+[08.766]the secure storage item0 copy1 magic is bad
+[08.771]usb burn from boot
+delay time 0
+weak:otg_phy_config
+[08.781]usb prepare ok
+[09.084]overtime
+[09.089]do_burn_from_boot usb : no usb exist
+cann't get the boot_base from the env
+[09.128]update part info
+[09.133]update bootcmd
+[09.137]change working_fdt 0xbbe0fe18 to 0xbbddfe18
+get value error
+[09.143][mmc]: get sunxi-mmc0 string failed
+[09.147]The storage not support sample function
+[09.153]## error: update_fdt_dram_para_from_bootpara : FDT_ERR_NOTFOUND
+[09.160]chip id : 0x00005f10 0x00004824 0x00005724 0x00001ed9
+[09.165]chip id : 0x00005f10 0x00004824 0x00005724 0x00001ed9
+[09.171]Could not find nodeoffset for used ext pmu:reg-axp1530
+[09.176]update dts
+curr_device:0
+Device: SUNXI SD/MMC
+Manufacturer ID: 3
+OEM: 5344
+Name: SB32G 
+Bus Speed: 50000000
+Mode : SD High Speed (50MHz)
+Rd Block Len: 512
+SD version 3.0
+High Capacity: Yes
+Capacity: 29.7 GiB
+Bus Width: 4-bit
+Erase Group Size: 512 Bytes
+Hit any key to stop autoboot:  0 
+starting USB...
+USB0:   start sunxi  USB-DRD...
+config usb clk ok
+sunxi USB-DRD init ok...
+USB EHCI 1.00
+scanning bus 0 for devices... 1 USB Device(s) found
+USB1:   start sunxi  USB1-Host...
+config usb clk ok
+sunxi USB1-Host init ok...
+USB EHCI 1.00
+scanning bus 1 for devices... 1 USB Device(s) found
+       scanning usb for storage devices... 0 Storage Device(s) found
+
+Device 0: device type unknown
+... is now current device
+** Bad device usb 0 **
+** Bad device usb 0 **
+mmc0 is current device
+Scanning mmc 0:2...
+Scanning mmc 0:3...
+Found /boot/extlinux/extlinux.conf
+Retrieving file: /boot/extlinux/extlinux.conf
+1376 bytes read in 1 ms (1.3 MiB/s)
+U-Boot menu
+1:	Debian GNU/Linux 11 (bullseye) 5.15.147-20-aw2501
+2:	Debian GNU/Linux 11 (bullseye) 5.15.147-20-aw2501 (rescue target)
+Enter choice: 1:	Debian GNU/Linux 11 (bullseye) 5.15.147-20-aw2501
+Retrieving file: /boot/initrd.img-5.15.147-20-aw2501
+8623149 bytes read in 359 ms (22.9 MiB/s)
+Retrieving file: /boot/vmlinuz-5.15.147-20-aw2501
+25369088 bytes read in 1052 ms (23 MiB/s)
+append: root=UUID=7cf9f135-82db-4514-af4e-5817cb922fec console=ttyAS0,115200n8 earlyprintk=sunxi-uart,0x2500000 rootwait clk_ignore_unused mac_addr=08:4f:6c:73:c7:f5 mac1_addr=08:4f:6c:73:c7:f4 loglevel=7 rw earlycon consoleblank=0 console=tty1 coherent_pool=2M irqchip.gicv3_pseudo_nmi=0 cgroup_enable=cpuset cgroup_memory=1 cgroup_enable=memory swapaccount=1 kasan=off
+Retrieving file: /usr/lib/linux-image-5.15.147-20-aw2501/allwinner/sun55i-a527-cubie-a5e.dtb
+161179 bytes read in 13 ms (11.8 MiB/s)
+get value error
+[15.902]The storage not support sample function
+[15.998]update dts
+stop sunxi USB-DRD ok...
+stop sunxi USB1-Host ok...
+[16.012]Starting kernel ...
+
+[16.015]total: 16015 ms
+
+[16.017][mmc]: MMC Device 2 not found
+[16.021][mmc]: mmc 2 not find, so not exit
+NOTICE:  [SCP] :wait arisc ready....
+NOTICE:  [SCP] :arisc version: [364dad9bcd34230512f015ab5c6cefa12bd238d0]
+NOTICE:  [SCP] :arisc startup ready
+NOTICE:  [SCP] :arisc startup notify message feedback
+NOTICE:  [SCP] :sunxi-arisc driver is starting
+NOTICE:  BL3-1: Next image address = 0x40200000
+NOTICE:  BL3-1: Next image spsr = 0x3c5
+[    0.000000] Booting Linux on physical CPU 0x0000000000 [0x412fd050]
+[    0.000000] Linux version 5.15.147-20-aw2501 (vscode@8e71368a2f06) (aarch64-linux-gnu-gcc (Debian 10.2.1-6) 10.2.1 20210110, GNU ld (GNU Binutils for Debian) 2.35.2) #20 SMP PREEMPT Thu Apr 30 12:21:27 UTC 2026
+[    0.000000] Machine model: sun55iw3
+[    0.000000] printk: bootconsole [earlycon0] enabled
+[    0.000000] efi: UEFI not found.
+[    0.000000] Reserved memory: created DMA memory pool at 0x000000004ae00000, size 0 MiB
+[    0.000000] OF: reserved mem: initialized node vdev0buffer@4ae00000, compatible id shared-dma-pool
+[    0.000000] Zone ranges:
+[    0.000000]   DMA      [mem 0x0000000040000000-0x00000000ffffffff]
+[    0.000000]   DMA32    empty
+[    0.000000]   Normal   [mem 0x0000000100000000-0x000000013fffffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000040000000-0x000000004adfffff]
+[    0.000000]   node   0: [mem 0x000000004ae00000-0x000000004ae43fff]
+[    0.000000]   node   0: [mem 0x000000004ae44000-0x000000005fffffff]
+[    0.000000]   node   0: [mem 0x0000000060000000-0x00000000609fffff]
+[    0.000000]   node   0: [mem 0x0000000060a00000-0x000000013fffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000040000000-0x000000013fffffff]
+[    0.000000] cma: Reserved 16 MiB at 0x00000000ff000000
+[    0.000000] psci: probing for conduit method from DT.
+[    0.000000] psci: PSCIv1.1 detected in firmware.
+[    0.000000] psci: Using standard PSCI v0.2 function IDs
+[    0.000000] psci: MIGRATE_INFO_TYPE not supported.
+[    0.000000] psci: SMC Calling Convention v1.2
+[    0.000000] percpu: Embedded 29 pages/cpu s78424 r8192 d32168 u118784
+[    0.000000] Detected VIPT I-cache on CPU0
+[    0.000000] CPU features: detected: GIC system register CPU interface
+[    0.000000] CPU features: detected: Qualcomm erratum 1009, or ARM erratum 1286807, 2441009
+[    0.000000] CPU features: detected: ARM errata 1165522, 1319367, or 1530923
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 1032192
+[    0.000000] Kernel command line: root=UUID=7cf9f135-82db-4514-af4e-5817cb922fec console=ttyAS0,115200n8 earlyprintk=sunxi-uart,0x2500000 rootwait clk_ignore_unused mac_addr=08:4f:6c:73:c7:f5 mac1_addr=08:4f:6c:73:c7:f4 loglevel=7 rw earlycon consoleblank=0 console=tty1 coherent_pool=2M irqchip.gicv3_pseudo_nmi=0 cgroup_enable=cpuset cgroup_memory=1 cgroup_enable=memory swapaccount=1 kasan=off
+[    0.000000] Unknown kernel command line parameters "earlycon mac_addr=08:4f:6c:73:c7:f5 mac1_addr=08:4f:6c:73:c7:f4 cgroup_enable=memory cgroup_memory=1", will be passed to user space.
+[    0.000000] Dentry cache hash table entries: 524288 (order: 10, 4194304 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off
+[    0.000000] software IO TLB: mapped [mem 0x00000000fb000000-0x00000000ff000000] (64MB)
+[    0.000000] Memory: 3950748K/4194304K available (13568K kernel code, 3014K rwdata, 3952K rodata, 4096K init, 533K bss, 227172K reserved, 16384K cma-reserved)
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=8, Nodes=1
+[    0.000000] ftrace: allocating 43916 entries in 172 pages
+[    0.000000] ftrace: allocated 172 pages with 4 groups
+[    0.000000] trace event string verifier disabled
+[    0.000000] rcu: Preemptible hierarchical RCU implementation.
+[    0.000000] rcu: 	RCU event tracing is enabled.
+[    0.000000] 	Trampoline variant of Tasks RCU enabled.
+[    0.000000] 	Rude variant of Tasks RCU enabled.
+[    0.000000] 	Tracing variant of Tasks RCU enabled.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+[    0.000000] GICv3: 256 SPIs implemented
+[    0.000000] GICv3: 0 Extended SPIs implemented
+[    0.000000] GICv3: Distributor has no Range Selector support
+[    0.000000] Root IRQ handler: gic_handle_irq
+[    0.000000] GICv3: 16 PPIs implemented
+[    0.000000] GICv3: CPU0: found redistributor 0 region 0:0x0000000003460000
+[    0.000000] ITS: No ITS available, not enabling LPIs
+[    0.000000] arch_timer: cp15 timer(s) running at 24.00MHz (virt).
+[    0.000000] clocksource: arch_sys_counter: mask: 0xffffffffffffff max_cycles: 0x588fe9dc0, max_idle_ns: 440795202592 ns
+[    0.000000] sched_clock: 56 bits at 24MHz, resolution 41ns, wraps every 4398046511097ns
+[    0.009730] Console: colour dummy device 80x25
+[    0.012393] printk: console [tty1] enabled
+[    0.016472] printk: bootconsole [earlycon0] disabled

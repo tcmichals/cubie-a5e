@@ -59,3 +59,14 @@ Both stop in Radxa's U-Boot, before Linux. The camera test was not reached.
 - So the hang on 2026-12-27 was not caused by our changes to the image. The cause of the hang is not known.
 - The images carry drivers and A5E overlays for IMX214, IMX219 and IMX415, not OV5647.
 - `cap.py LOG` records one boot and reports a hang (`/dev/ttyUSB0`, nothing else may use the port).
+
+## The hang is PCIe (same day)
+Test: the r7 image with only `pcie@4800000` and `phy@4f00000` disabled, in U-Boot's and the kernel's device tree
+(`radxa_nopcie_patch.py`), and kernel messages on. Log: `radxa-r7-nopcie-boot.txt`.
+
+- U-Boot passes `update bootcmd` and starts Linux 5.15.147. With PCIe enabled it stops there. U-Boot calls `pci_init()` at that point.
+- Our 7.1 device tree has no PCIe node, so 7.1 never touches that block.
+- Not known: why PCIe hangs. Its 1.8 V supply is on CLDO1, like the camera receiver. A missing reference clock is not ruled out.
+- The chip ID (eFuse, also on CLDO1) reads normally.
+- The serial console turns to garbage at 17.0 s, right after `bootconsole [earlycon0] disabled`, when `ttyAS0` takes over.
+  Not readable at 21 speeds from 9600 to 3000000. Cause unknown.
