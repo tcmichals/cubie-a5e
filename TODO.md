@@ -28,7 +28,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
 
     | Fix | Where | Tested |
     | :--- | :--- | :--- |
-    | Port voltage modes were reversed on 7.1 (Andre Przywara's patch; 7.4 already has it) | `c447549916c6` on `cubie-linux-7.1` and `a5e-camera-7.1` | compiled, not booted |
+    | Port voltage modes were reversed on 7.1 (Andre Przywara's patch; 7.4 already has it) | `c447549916c6` on `cubie-linux-7.1` and `a5e-camera-7.1` | on the board 2026-12-29: port K is in 1.8 V mode; no frames |
     | CLDO1 back to 1.8 V in the three flight-stack overlays | `cubie-a5e` `f689b63` | checked in the merged device trees, not booted |
     | A7A camera drivers and A5E camera device tree on 7.1 | `a5e-camera-7.1` | on the board: sensor detected and streams, no frames |
     | AIC8800 Wi-Fi driver builds on 7.4 | `cubie-a5e` `c629e7b` | see the commit |
@@ -63,10 +63,11 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
     - Bring: the A5E, camera, SD card, wall supply and USB serial adapter. The card still holds the Radxa system that did not boot.
     - Before the next A7A build: `make -C bld.a7a cubie_a7a_defconfig` (two A7Z overlays moved to `dts-overlay-a733`).
   - [ ] **Step 1. Stable base:** full clean build with `tools/build_a5e_clean.sh` (`a5e-camera-7.1`), with the pin voltage fix and the overlays at 1.8 V; boot; Wi-Fi and SSH work; `uname -r` matches `/lib/modules`; 10 minutes of full CPU and memory load on the wall supply (over 3 minutes passed on 2026-12-27; PC USB power is too weak).
+  - **Result 2026-12-29 (`logs/a5e-camera-20261229/`): step 2 done, no frames.** All four receivers show fixed values whatever their pins do, and the shared PHY calibration does not behave as the manual says. The digital part of the shared PHY block responds, the analog part does not. Its supply VCC-MCSI is wired directly to CLDO1 (1.8 V according to the PMIC driver), which the flight-stack overlays set to 3.3 V from 2026-08-25 to 2026-12-27. Damage fits but is not proven. Next is step 3, or the same readings on another T527 board.
   - [ ] **Step 2. Raw frames.** Each boot, first disable the ISP link (`media-ctl -d /dev/media0 -l '"sun6i-csi-bridge":1->"sun60i-isp":0[0]'`) and set 1920x1080 `GB10`. Read receiver registers only while streaming. One test at a time:
-    - [ ] 2a. Pin voltage self-adaption: the vendor T527 pin driver sets the port bit in `0x02000384`, ours leaves it 0. Set bit 10 (port K), then stream.
-    - [ ] 2b. Receiver calibration: the vendor also writes `0xa` to `0x05810004` bits 20:16 (`CMB_PHYA_TRESCAL_RESULT`). Ours does not; the A733 works without it.
-    - [ ] 2c. CSI clock at 600 MHz, as on the A7A (only 100 to 400 MHz tried).
+    - [x] 2a. Pin voltage self-adaption (`0x02000384` bit 10): no change.
+    - [x] 2b. Not a valid test: `0x05810004` bits 20:16 are a read-only result (T527 manual 7.1.8.2).
+    - [x] 2c. CSI clock at 480 and 594 MHz: no change (the T527 has no 600 MHz source for this clock).
     - Pass: at least 300 frames at 30 fps, no CSI error counters, and a saved image that looks right. Then put the fix in the driver or device tree and repeat after a cold boot.
   - [ ] **Step 3. As soon as 2a to 2c fail (no more register guessing):** Radxa's 5.15 system **unmodified** on the same card, then the camera driver on top. Our modified image reached U-Boot only (cause unknown). Frames there: compare its registers with ours. No frames there: stop camera work until another A5E can be tried.
   - [ ] **Step 4. ISP:** RAW10 in, NV12 out, using the A7A ISP work (T527 ISP is revision 601, A733 is 602; guide section 6). Then the video encoder.

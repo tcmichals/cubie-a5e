@@ -1,0 +1,30 @@
+# A5E camera, 2026-12-29: step 2 results
+
+Clean `bld.a5e` image, Linux 7.1.0 built 2026-12-28 from `a5e-camera-7.1` (`0199d981a840`), OV5647 on MIPI0.
+Run over the serial console. **Still no frames.** All four receivers show fixed values whatever their pins do.
+
+| Test | Result |
+| :--- | :--- |
+| Boot, modules | OK, 7.1.0 matches `/lib/modules`. Wi-Fi has no credentials on this card. Load test not run |
+| Voltage fix `c447549916c6` | Works: `0x02000380` = `0x13AF`, port K bit 10 clear without a manual write |
+| Raw 1080p GB10, ISP link off | 0 interrupts, 0 bytes |
+| 2a `0x02000384` bit 10 | No change, also after a PHY restart |
+| 2b `0x05810004` bits 20:16 | Not a valid test: read-only result field (T527 UM 7.1.8.2). The write is ignored |
+| 2c CSI clock | 480 and 594 MHz: no change. The T527 `csi-top` clock has no 600 MHz parent |
+| Clock counter `0x05810134` | 0 counts: no high-speed clock seen, also with the sensor clock continuous |
+| Lane state `0x058101f0` | Fixed `0x00010033`, also in sensor standby |
+| All four receivers, pulls up/down | Fixed: `0x00010033` `0x22` `0x31` `0x31`; all four counters 0 |
+| Calibration `0x05810004` | Software mode must give result = set value and flag (bit 3) = 1. Reads result `0x1a`, flag 0, for set `0xa` and `0x15` |
+| Shared top block | Outputs 0 when off or in reset; the same fixed values appear when reset is released |
+
+## Reading
+- The digital part of the shared PHY block responds, its analog part does not. This is common to all four receivers.
+- VCC-MCSI is wired directly to CLDO1 (schematic v1.2 page 17). CLDO1 reads enabled, 1.8 V, in the PMIC driver.
+  The voltage at the chip was not measured.
+- The flight-stack overlays set CLDO1 to 3.3 V from `6409b9b` (2026-08-25) to `f689b63` (2026-12-27). Limit: 2.16 V.
+  Damage fits these readings but is **not proven**: no readings from a working T527 exist to compare with.
+- Not checked: that the pin pulls act while the pins are in receiver mode.
+
+## Scripts
+`push.py FILE` copies a script to `/tmp` on the board, `ser.py SECONDS 'command'` runs a command (`/dev/ttyUSB0`, port must be free).
+`base.sh` (run first, sets the format and ISP link), `step2abc.sh`, `rxstate.sh`, `all4pull.sh`, `calib.sh`.
