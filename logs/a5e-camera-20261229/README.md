@@ -121,3 +121,11 @@ BLDO3 does switch on when the driver powers the sensor.
 - Result: `AXP20X driver loaded`, and Linux runs past 25 s (before: power lost at that step). The rail settings were not changed.
 - So the AXP717 reports an LDO over current under Radxa's setup. Not known: which LDO. BLDO3 with no camera is fine on 7.1.
 - Log: `radxa-r7-no-overcurrent-boot.txt`. Pieces are missing because minicom had the port open too.
+
+### After the shutdown was turned off: Radxa's Linux still does not reach a login
+- `mmc0: error -110 whilst initialising SD card`: Linux 5.15 cannot read the card that U-Boot reads. It waits for its root file system.
+  Cause unknown. No power trip: messages at 37 s, and the serial line stays quiet instead of noisy.
+- `rescue_shell.py` boots the same files to an initramfs shell. The prompt appears, but the shell receives no typing. In Radxa's
+  device tree the `uart0` pin list is empty; whether that is why is not known.
+- 7.1 against Radxa: 7.1's AXP717 driver never writes 0x22 (the register reads 0x16 on the board, bit 3 off). So 7.1 cannot trip,
+  over current or not. Whether 7.1 would trip with the bit on is not tested.
