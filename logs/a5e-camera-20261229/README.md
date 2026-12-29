@@ -68,5 +68,6 @@ Test: the r7 image with only `pcie@4800000` and `phy@4f00000` disabled, in U-Boo
 - Our 7.1 device tree has no PCIe node, so 7.1 never touches that block.
 - Not known: why PCIe hangs. Its 1.8 V supply is on CLDO1, like the camera receiver. A missing reference clock is not ruled out.
 - The chip ID (eFuse, also on CLDO1) reads normally.
-- The serial console turns to garbage at 17.0 s, right after `bootconsole [earlycon0] disabled`, when `ttyAS0` takes over.
-  Not readable at 21 speeds from 9600 to 3000000. Cause unknown.
+- The serial line turns to noise at 17.0 s, right after `bootconsole [earlycon0] disabled`. The early console was switched off
+  because the screen console (`tty1`) started, not by the serial driver. Not readable at 21 speeds from 9600 to 3000000.
+  The board LED is off and Ethernet has no link, so Linux may have stopped there. Not proven.
