@@ -73,6 +73,15 @@ class CheckRails(unittest.TestCase):
             parts = good.split(ocp)
             self.unsafe(base=ocp.join(parts[:n + 1]) + parts[n + 1] + "".join(ocp + p for p in parts[n + 2:]))
 
+    def test_a733_boards_need_over_current_protection(self):
+        for board in ("a7a", "a7z"):
+            src = ('/dts-v1/; / { compatible = "radxa,cubie-%s", "allwinner,sun60i-a733"; i2c { pmic@36 { '
+                   'compatible = "x-powers,axp8191"; regulators { dcdc2 ' % board + SET % (960000, 960000) + " %s }; }; }; };")
+            ldo = "cldo3 { regulator-min-microvolt = <1800000>; regulator-max-microvolt = <1800000>; %s };"
+            self.safe(base=src % (ldo % "regulator-over-current-protection;"))
+            self.unsafe(base=src % (ldo % ""))
+            self.unsafe(base=src % "")
+
     def test_safe_overlays(self):
         self.safe()
         self.safe("&reg_cldo1 { regulator-always-on; };")

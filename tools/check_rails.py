@@ -17,8 +17,11 @@ LIMITS = {"radxa,cubie-a5e": {
     ("x-powers,axp717", "cldo1"): (1890000, "camera receiver, PCIe, HDMI, LVDS, eFuse (schematic v1.2 p17; A527 datasheet 6-1: damage above 2.16 V)"),
     ("x-powers,axp717", "aldo4"): (1890000, "PLL, crystal, AVCC (A527 datasheet 6-1: damage above 2.16 V)"),
 }}
-# compatible of the PMIC -> outputs with an over-current power-off (AXP717 datasheet REG 22H bit 3)
-OCP = {"radxa,cubie-a5e": {"x-powers,axp717": ("aldo", "bldo", "cldo")}}
+# compatible of the PMIC -> outputs with an over-current power-off
+# (AXP717 datasheet REG 22H bit 3, AXP8191 datasheet REG 53H bit 2; one bit for all outputs of the PMIC)
+A733 = {"x-powers,axp8191": ("aldo", "bldo", "cldo", "dldo", "eldo")}
+OCP = {"radxa,cubie-a5e": {"x-powers,axp717": ("aldo", "bldo", "cldo")},
+       "radxa,cubie-a7a": A733, "radxa,cubie-a7z": A733}
 VOLT = ("regulator-min-microvolt", "regulator-max-microvolt")
 
 
@@ -70,11 +73,16 @@ def check_base(name, base):
                 bad += [f"{name}: {out} set to {v/1e6} V, limit {limit/1e6} V. On this rail: {what}"
                         for v in volts(base[p]) if v > limit]
         for pmic, outs in OCP.get(board, {}).items():
+            used = []
             for p, props in base.items():
                 parent, _, out = p.rpartition("/regulators/")
-                if (out.startswith(outs) and volts(props) and "regulator-over-current-protection" not in props
+                if (out.startswith(outs) and volts(props)
                         and pmic in text(base.get(parent, {}).get("compatible", b""))):
-                    bad.append(f"{name}: {out} has no regulator-over-current-protection")
+                    used.append(out)
+                    if "regulator-over-current-protection" not in props:
+                        bad.append(f"{name}: {out} has no regulator-over-current-protection")
+            if not used:
+                bad.append(f"{name}: no {pmic} LDO with regulator-over-current-protection")
     return bad
 
 

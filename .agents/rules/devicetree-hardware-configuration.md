@@ -74,7 +74,8 @@ receiver of that board no longer works, and CLDO1 is now over current (measured 
   VCC-PC, VCC-PK; schematic v1.2 page 17) and ALDO4 (PLL, crystal, AVCC).
 * **Over-current protection stays on (owner, 2026-12-29):** every AXP717 ALDO/BLDO/CLDO the A5E uses has
   `regulator-over-current-protection`, so the PMIC powers the board off on an overload. If a board switches off,
-  find the overloaded rail. Do not remove the property to make it run.
+  find the overloaded rail. Do not remove the property to make it run. The A7A and A7Z (AXP8191) have it on CLDO3
+  (one bit covers all LDOs) and on every other LDO that their device trees describe.
 * **The build checks it:** `tools/check_rails.py` runs in `post-image.sh` and stops the image. Never remove or
   bypass it. A new board or rail limit goes into its `LIMITS` table with the source. Tests:
   `python3 -m unittest testing/test_check_rails.py`.
