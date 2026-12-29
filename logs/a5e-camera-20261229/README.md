@@ -28,3 +28,20 @@ Run over the serial console. **Still no frames.** All four receivers show fixed 
 ## Scripts
 `push.py FILE` copies a script to `/tmp` on the board, `ser.py SECONDS 'command'` runs a command (`/dev/ttyUSB0`, port must be free).
 `base.sh` (run first, sets the format and ISP link), `step2abc.sh`, `rxstate.sh`, `all4pull.sh`, `calib.sh`.
+
+## Reference: working A7Z (A733, same receiver design), same day
+Two IMX214, 4 lanes, raw 1080p, 48.65 fps on both receivers, 400 frames each. Script: `a7z_reference.sh` (registers read only).
+
+| Register (while streaming) | A7Z, both receivers | A5E |
+| :--- | :--- | :--- |
+| Top `0x05810000` | `0x00360B0F` | `0x00360B0F` (same settings) |
+| Calibration `0x05810004` | `0x000A00AF`: result = set value, flag 1 | `0x001A00A7`: result wrong, flag 0 |
+| PHY `+0x08` | `0x10101000` | `0x00101000`: bit 28 missing |
+| Lane state `+0xf0` | changes: `0x33333`, `0x53333`, `0x55555` | fixed `0x00010033` |
+| Clock counter `+0x34` | `0x0F9F0001` | `0x00000001` (0 counts) |
+| Packet header (port `+0x11c`) | changes, RAW10 `0x2B` | 0 |
+
+- So these registers are a valid health check, and the manual describes them correctly.
+- The shared settings are identical, so the A5E's analog part does not respond to correct settings.
+- This makes a hardware fault on this A5E the most likely cause. The A733 is another chip: proof needs a second A5E/T527, or
+  Radxa's own system on this A5E.
