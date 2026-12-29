@@ -106,3 +106,11 @@ These are settings, not measured voltages. No difference found on the rails of t
 `write sensor_oe_enable_regs error` and 0 of 5 retries (`sensor_probe.sh`) are expected: the owner had no camera connected.
 Not a fault. It was connected for the capture tests earlier that day (the driver was bound, which needs an I2C answer).
 BLDO3 does switch on when the driver powers the sensor.
+
+### Why Radxa's Linux switches the board off: what is known
+- The kernel on the card (disassembled) does the same power chip writes as the source: 0x27 bit 3, 0x27 bit 2, 0x25 bit 5, then 0x22 bit 3
+  (over-current power-off on). `AXP20X driver loaded` is never printed, so the board dies between `found` and that line.
+- The text stops 2 characters before its end. The UART FIFO holds 64 characters, so power was lost about 5 ms after the print.
+- No BOOT0 text follows. A PWROK fault would restart the board; over current switches it off. Over current fits best. Not proven.
+- `bldo3_oc.sh` on 7.1, no camera plugged in: BLDO3 on 5 times, no over current.
+- Not tested: ALDO1 (on in Radxa's U-Boot, off in 7.1), and 0x22 bit 3 / 0x27 bit 3 themselves.
