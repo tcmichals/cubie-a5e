@@ -129,3 +129,14 @@ BLDO3 does switch on when the driver powers the sensor.
   device tree the `uart0` pin list is empty; whether that is why is not known.
 - 7.1 against Radxa: 7.1's AXP717 driver never writes 0x22 (the register reads 0x16 on the board, bit 3 off). So 7.1 cannot trip,
   over current or not. Whether 7.1 would trip with the bit on is not tested.
+
+## Result: this A5E has a power fault, 7.1 was hiding it
+`oc_shutdown.sh` on 7.1.0, 27 s after boot, idle, no camera: turning on the AXP717 over-current shutdown (0x22 bit 3, the only change)
+switched the board off at once. Seen on the serial line and by the owner.
+
+- So an LDO is over current all the time, also without Radxa's software. 7.1 never enables this shutdown, so it kept running.
+- LDOs on at that moment (0x90 = 0x3e, 0x91 = 0xdd): ALDO2-4, BLDO1-2, CLDO1, CLDO3, CLDO4, CPUSLDO. The fault is on one or more of
+  these. ALDO1 and BLDO3 were off, so they are not needed for the trip.
+- CLDO1 is the first suspect (3.3 V from 2026-08-25 to 2026-12-27; camera receiver and PCIe are on it). Not proven.
+- The flag 0x4A bit 6 stayed 0 in `ldo_oc_flag.sh`. That test was not reliable; the shutdown is the valid one.
+- Assumption: a healthy A5E does not trip. Radxa's image enables this on every A5E; not checked on a second board.
