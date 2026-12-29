@@ -89,3 +89,19 @@ the board LED is off (seen by the owner on the earlier boot).
 - 7.1 idles at 31 °C and CLDO1 is set to 1.8 V. The chip already powers off on DCDC under/over voltage (0x23 = 0x17).
 - Power-off settings under 7.1: 0x22 = 0x16 (over-current power-off is off), 0x27 = 0x04 (restart on PWROK low is off).
   Radxa's driver turns both on. Not tested: which of them, if either, stops the board.
+
+### Power rails: Radxa's U-Boot against 7.1 (chip registers read on the board)
+| Rail | Feeds | Radxa | 7.1 |
+|---|---|---|---|
+| CLDO1 | camera receiver, PCIe | 1.8 V on | 1.8 V on |
+| BLDO3 | camera connector | 3.3 V on | 3.3 V, on only while the sensor is powered (0x90 = 0x7e) |
+| ALDO1 | not connected (base device tree) | 1.8 V on | off |
+| AXP323 ALDO1 | display connector (MIPI DSI) | 1.8 V on | off |
+| CLDO3, CLDO4, ALDO3 | IO, Ethernet PHY, USB | 3.3 V on | 3.3 V on |
+| BLDO2 | LPDDR4 | 1.8 V on | 1.8 V on |
+
+These are settings, not measured voltages. No difference found on the rails of the camera receiver.
+
+### The sensor stopped answering
+Earlier the same day the OV5647 was bound and streaming was started. On the next 7.1 boot (after several card swaps) it does not
+answer: `write sensor_oe_enable_regs error`, 0 of 5 retries (`sensor_probe.sh`), although BLDO3 switches on. Check the ribbon cable first.
