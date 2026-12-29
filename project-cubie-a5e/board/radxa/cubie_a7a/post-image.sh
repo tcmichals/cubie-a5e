@@ -44,6 +44,11 @@ cp -f "${BL_ORIG}" "${BINARIES_DIR}/radxa_a733_bootloader.bin"
 #     (owner, 2026-11-14, DESIGN_DECISIONS.md "A7A: drop the BL31 binary patch").
 python3 "${BOARD_DIR}/patch_fit_no_scp.py" "${BINARIES_DIR}/radxa_a733_bootloader.bin" || exit 1
 
+# Stop the build if a device tree puts too much voltage on a PMIC rail (devicetree rule, section 5)
+for b in a7a a7z; do
+    python3 "${BOARD_DIR}/../../../../tools/check_rails.py" "${BINARIES_DIR}/sun60i-a733-cubie-${b}.dtb" "${BINARIES_DIR}"/cubie-${b}-*.dtbo || exit 1
+done
+
 # 4. Run genimage packaging pipeline
 rm -rf "${GENIMAGE_TMP}"
 PATH="${HOST_DIR}/bin:$PATH" ${HOST_DIR}/bin/genimage --config "${GENIMAGE_CFG}" --rootpath "${TARGET_DIR}" --tmppath "${GENIMAGE_TMP}" --inputpath "${BINARIES_DIR}" --outputpath "${BINARIES_DIR}" || exit 1

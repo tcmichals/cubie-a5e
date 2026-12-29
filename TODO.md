@@ -75,6 +75,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
   - [ ] **Step 5. Compare with Nick's series** on 7.4. Nothing is sent without the owner's go-ahead.
   - [ ] Fix the lane table: `sun55i_a523_mipi_csi2_lane_map` holds the A733 values. The T527 needs `{0,1,4,5} {4,5} {8,9,12,13} {12,13}` and has 4 receivers (vendor `combo_csi_reg.c:25-29`). Receiver 0 with 2 lanes is not affected.
   - [ ] Fix `docs/platforms/RISCV_HARDWARE_PINOUT_AND_INTERFACES.md`: header pins 19/21/23/24 are SPI1 on port B, not SPI0 on port C.
+- [x] **Rail voltage check (2026-12-29):** `tools/check_rails.py` stops the A5E and A7A/A7Z image builds if an overlay raises a PMIC output; rule in `devicetree-hardware-configuration.md` section 5.
 - [ ] **A5E 3.3 V on the CLDO1 rail:** the three flight-stack overlays set CLDO1 to 3.3 V, but it also feeds the camera receiver (maximum 2.16 V, A527 datasheet table 6-1). They now keep 1.8 V. Do not boot older images with those overlays; boot-test the new ones.
 
 ## 2. Other A5E Tasks

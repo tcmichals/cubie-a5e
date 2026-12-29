@@ -17,6 +17,11 @@ cp -f "${BOARD_DIR}/uEnv.txt" "${BINARIES_DIR}/uEnv.txt"
 # BR2_LINUX_KERNEL_INTREE_DTS_NAME: two parallel jobs would write the base DTB.
 cp -f "${BUILD_DIR}/linux-custom/arch/arm64/boot/dts/allwinner/sun55i-a527-cubie-a5e.dtb" "${BINARIES_DIR}/" || exit 1
 
+# Stop the build if a device tree puts too much voltage on a PMIC rail (devicetree rule, section 5)
+for base in sun55i-a527-cubie-a5e sun55i-a527-cubie-a5e-ov5647 sun55i-a527-cubie-a5e-uio; do
+	python3 "${BOARD_DIR}/../../../../tools/check_rails.py" "${BINARIES_DIR}/${base}.dtb" "${BINARIES_DIR}"/cubie-a5e-*.dtbo || exit 1
+done
+
 # Run genimage packaging pipeline
 rm -rf "${GENIMAGE_TMP}"
 genimage --config "${GENIMAGE_CFG}" --rootpath "${TARGET_DIR}" --tmppath "${GENIMAGE_TMP}" --inputpath "${BINARIES_DIR}" --outputpath "${BINARIES_DIR}" || exit 1

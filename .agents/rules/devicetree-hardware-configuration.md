@@ -1,6 +1,6 @@
 ---
 trigger: glob
-description: "Device tree and binding rules: hardware described in DT, test parity with the bindings."
+description: "Device tree and binding rules: supply rail voltage limits, hardware described in DT, test parity with the bindings."
 globs: "*.dts, *.dtsi, *.dtso, **/bindings/**/*.yaml"
 paths:
   - "*.dts"
@@ -59,3 +59,22 @@ This rule strictly governs all Linux kernel driver development, Devicetree bindi
   (`cubie-a5e-uio.dtso`) never worked and was removed on 2026-10-16; Profile 3 uses
   `base_dtb=sun55i-a527-cubie-a5e-uio.dtb` plus the `cubie-a5e-testPing` overlay
   (`upstream-remoteproc/DESIGN_DECISIONS.md`).
+
+## 5. Never Raise a Supply Rail (owner, 2026-12-29)
+Our A5E flight-stack overlays set CLDO1 to 3.3 V from 2026-08-25 to 2026-12-27. That rail also feeds the
+camera receiver, PCIe, HDMI, LVDS and eFuse supplies of the chip, which are damaged above 2.16 V. The camera
+receiver of that board no longer works (cause not proven, `logs/a5e-camera-20261229/`).
+
+* **An overlay never raises the voltage of a PMIC output.** The board device tree sets it. If a device needs
+  3.3 V, connect it to a rail that is already 3.3 V. Do not change the rail to suit the device.
+* **Before changing any regulator voltage**, list everything on that rail from the board schematic and take the
+  lowest limit from the chip datasheet (recommended range, not the absolute maximum). Put both sources in the
+  commit message and ask the owner first. A pin port name (`vcc-pc`, `vcc-pk`) does not show what else is on the rail.
+* **A5E 1.8 V rails that stay at 1.8 V:** CLDO1 (VCC-MCSI, VCC18-PCIE, VCC18-HDMI, VCC-LVDS0/1, VCC-EFUSE, CPVIN,
+  VCC-PC, VCC-PK; schematic v1.2 page 17) and ALDO4 (PLL, crystal, AVCC).
+* **The build checks it:** `tools/check_rails.py` runs in `post-image.sh` and stops the image. Never remove or
+  bypass it. A new board or rail limit goes into its `LIMITS` table with the source. Tests:
+  `python3 -m unittest testing/test_check_rails.py`.
+* The check does not see `devmem`/`i2cset` writes to the PMIC or files copied to a card by hand. The same rule
+  applies: never write PMIC voltage registers, and run the check on a `.dtbo` before copying it to a board.
+* **Do not boot A5E images or overlays made before `f689b63` (2026-12-27).** Old cards and backups still hold them.
