@@ -63,7 +63,7 @@ This rule strictly governs all Linux kernel driver development, Devicetree bindi
 ## 5. Never Raise a Supply Rail (owner, 2026-12-29)
 Our A5E flight-stack overlays set CLDO1 to 3.3 V from 2026-08-25 to 2026-12-27. That rail also feeds the
 camera receiver, PCIe, HDMI, LVDS and eFuse supplies of the chip, which are damaged above 2.16 V. The camera
-receiver of that board no longer works (cause not proven, `logs/a5e-camera-20261229/`).
+receiver of that board no longer works, and CLDO1 is now over current (measured 2026-12-29, `logs/a5e-camera-20261229/`).
 
 * **An overlay never raises the voltage of a PMIC output.** The board device tree sets it. If a device needs
   3.3 V, connect it to a rail that is already 3.3 V. Do not change the rail to suit the device.
@@ -72,6 +72,9 @@ receiver of that board no longer works (cause not proven, `logs/a5e-camera-20261
   commit message and ask the owner first. A pin port name (`vcc-pc`, `vcc-pk`) does not show what else is on the rail.
 * **A5E 1.8 V rails that stay at 1.8 V:** CLDO1 (VCC-MCSI, VCC18-PCIE, VCC18-HDMI, VCC-LVDS0/1, VCC-EFUSE, CPVIN,
   VCC-PC, VCC-PK; schematic v1.2 page 17) and ALDO4 (PLL, crystal, AVCC).
+* **Over-current protection stays on (owner, 2026-12-29):** every AXP717 ALDO/BLDO/CLDO the A5E uses has
+  `regulator-over-current-protection`, so the PMIC powers the board off on an overload. If a board switches off,
+  find the overloaded rail. Do not remove the property to make it run.
 * **The build checks it:** `tools/check_rails.py` runs in `post-image.sh` and stops the image. Never remove or
   bypass it. A new board or rail limit goes into its `LIMITS` table with the source. Tests:
   `python3 -m unittest testing/test_check_rails.py`.

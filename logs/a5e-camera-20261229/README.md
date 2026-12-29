@@ -140,3 +140,15 @@ switched the board off at once. Seen on the serial line and by the owner.
 - CLDO1 is the first suspect (3.3 V from 2026-08-25 to 2026-12-27; camera receiver and PCIe are on it). Not proven.
 - The flag 0x4A bit 6 stayed 0 in `ldo_oc_flag.sh`. That test was not reliable; the shutdown is the valid one.
 - Assumption: a healthy A5E does not trip. Radxa's image enables this on every A5E; not checked on a second board.
+
+## The overloaded LDO is CLDO1
+`cldo1_oc.sh` on 7.1.0, idle, no camera: CLDO1 switched off (0x91 = 0xdc), then the over-current shutdown on (0x22 = 0x1e):
+the board ran the full 10 s. The same shutdown with CLDO1 on (`oc_shutdown.sh`) switched it off at once. One run of each.
+
+- CLDO1 is the rail our overlays set to 3.3 V from 2026-08-25 to 2026-12-27. That this caused the damage is likely, not proven.
+- What on the rail draws the current (A527 or another part) is not known.
+
+## Protection added to the 7.1 tree
+Kernel branch `a5e-camera-7.1`: AXP717 driver support for `regulator-over-current-protection`, set on the 9 LDOs the A5E uses.
+`tools/check_rails.py` stops an A5E image without it. Compiled and schema-checked; not yet run on a board.
+**An image with this will switch the damaged board off during boot. Use it on a healthy A5E.**

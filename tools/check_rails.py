@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Refuse device trees that put too much voltage on a PMIC rail.
+"""Refuse device trees that put too much voltage on a PMIC rail or lack over-current protection.
 
   tools/check_rails.py BASE.dtb OVERLAY.dtbo [OVERLAY.dtbo ...]
 
 - An overlay must not set a regulator of the base device tree above the base's maximum.
 - The base device tree must respect LIMITS (datasheet).
+- Every output in OCP that the base uses must have regulator-over-current-protection.
 Runs in post-image.sh, so the image build stops. Rule and rail table:
 .agents/rules/devicetree-hardware-configuration.md section 5. Exit code: 0 safe, 1 not safe.
 """
@@ -16,6 +17,8 @@ LIMITS = {"radxa,cubie-a5e": {
     ("x-powers,axp717", "cldo1"): (1890000, "camera receiver, PCIe, HDMI, LVDS, eFuse (schematic v1.2 p17; A527 datasheet 6-1: damage above 2.16 V)"),
     ("x-powers,axp717", "aldo4"): (1890000, "PLL, crystal, AVCC (A527 datasheet 6-1: damage above 2.16 V)"),
 }}
+# compatible of the PMIC -> outputs with an over-current power-off (AXP717 datasheet REG 22H bit 3)
+OCP = {"radxa,cubie-a5e": {"x-powers,axp717": ("aldo", "bldo", "cldo")}}
 VOLT = ("regulator-min-microvolt", "regulator-max-microvolt")
 
 
@@ -66,6 +69,12 @@ def check_base(name, base):
                     bad.append(f"{name}: {out} has no voltage limits. On this rail: {what}")
                 bad += [f"{name}: {out} set to {v/1e6} V, limit {limit/1e6} V. On this rail: {what}"
                         for v in volts(base[p]) if v > limit]
+        for pmic, outs in OCP.get(board, {}).items():
+            for p, props in base.items():
+                parent, _, out = p.rpartition("/regulators/")
+                if (out.startswith(outs) and volts(props) and "regulator-over-current-protection" not in props
+                        and pmic in text(base.get(parent, {}).get("compatible", b""))):
+                    bad.append(f"{name}: {out} has no regulator-over-current-protection")
     return bad
 
 
@@ -107,7 +116,7 @@ def main(argv):
     for f in argv[2:]:
         bad += check_overlay(f.rsplit("/", 1)[-1], parse(f), base)
     for line in dict.fromkeys(bad):
-        print("UNSAFE VOLTAGE:", line, file=sys.stderr)
+        print("UNSAFE RAIL:", line, file=sys.stderr)
     if not bad:
         print(f"check_rails: {len(argv) - 1} device trees OK")
     return 1 if bad else 0

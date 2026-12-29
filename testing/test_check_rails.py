@@ -13,9 +13,9 @@ TOOL = os.path.join(REPO, "tools", "check_rails.py")
 DTC = shutil.which("dtc") or next(iter(glob.glob(os.path.join(REPO, "..", "bld.*", "host", "bin", "dtc"))), None)
 
 BASE = """/dts-v1/; / { compatible = "radxa,cubie-a5e"; i2c { pmic@34 { compatible = "x-powers,axp717"; regulators {
- reg_cldo1: cldo1 { regulator-min-microvolt = <%d>; regulator-max-microvolt = <%d>; };
- reg_aldo4: aldo4 { regulator-min-microvolt = <1800000>; regulator-max-microvolt = <1800000>; };
- reg_cldo3: cldo3 { regulator-min-microvolt = <3300000>; regulator-max-microvolt = <3300000>; };
+ reg_cldo1: cldo1 { regulator-min-microvolt = <%d>; regulator-max-microvolt = <%d>; regulator-over-current-protection; };
+ reg_aldo4: aldo4 { regulator-min-microvolt = <1800000>; regulator-max-microvolt = <1800000>; regulator-over-current-protection; };
+ reg_cldo3: cldo3 { regulator-min-microvolt = <3300000>; regulator-max-microvolt = <3300000>; regulator-over-current-protection; };
  reg_cldo2: cldo2 { }; }; }; }; };"""
 SET = "{ regulator-min-microvolt = <%d>; regulator-max-microvolt = <%d>; };"
 
@@ -44,7 +44,7 @@ class CheckRails(unittest.TestCase):
     def unsafe(self, *a, **k):
         r = self.run_tool(*a, **k)
         self.assertEqual(r.returncode, 1, r.stdout)
-        self.assertIn("UNSAFE VOLTAGE", r.stderr)
+        self.assertIn("UNSAFE RAIL", r.stderr)
 
     def test_the_2026_overlay_is_refused(self):
         self.unsafe("&reg_cldo1 " + SET % (3300000, 3300000))
@@ -64,6 +64,14 @@ class CheckRails(unittest.TestCase):
     def test_base_above_limit_or_without_limit(self):
         self.unsafe(base=BASE % (1800000, 3300000))
         self.unsafe(base=BASE.replace("regulator-min-microvolt = <%d>; regulator-max-microvolt = <%d>;", ""))
+
+    def test_missing_over_current_protection(self):
+        ocp = " regulator-over-current-protection;"
+        good = BASE % (1800000, 1800000)
+        self.assertEqual(good.count(ocp), 3)
+        for n in range(3):
+            parts = good.split(ocp)
+            self.unsafe(base=ocp.join(parts[:n + 1]) + parts[n + 1] + "".join(ocp + p for p in parts[n + 2:]))
 
     def test_safe_overlays(self):
         self.safe()
