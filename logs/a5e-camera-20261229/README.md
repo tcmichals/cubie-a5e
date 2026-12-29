@@ -102,6 +102,7 @@ the board LED is off (seen by the owner on the earlier boot).
 
 These are settings, not measured voltages. No difference found on the rails of the camera receiver.
 
-### The sensor stopped answering
-Earlier the same day the OV5647 was bound and streaming was started. On the next 7.1 boot (after several card swaps) it does not
-answer: `write sensor_oe_enable_regs error`, 0 of 5 retries (`sensor_probe.sh`), although BLDO3 switches on. Check the ribbon cable first.
+### Sensor error on the later 7.1 boot: no camera was plugged in
+`write sensor_oe_enable_regs error` and 0 of 5 retries (`sensor_probe.sh`) are expected: the owner had no camera connected.
+Not a fault. It was connected for the capture tests earlier that day (the driver was bound, which needs an I2C answer).
+BLDO3 does switch on when the driver powers the sensor.
