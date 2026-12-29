@@ -70,6 +70,7 @@ For historical bring-up details and deep-dive logs, see git history, [`docs/plat
     - [x] 2c. CSI clock at 480 and 594 MHz: no change (the T527 has no 600 MHz source for this clock).
     - Pass: at least 300 frames at 30 fps, no CSI error counters, and a saved image that looks right. Then put the fix in the driver or device tree and repeat after a cold boot.
   - [ ] **Step 3. As soon as 2a to 2c fail (no more register guessing):** Radxa's 5.15 system **unmodified** on the same card, then the camera driver on top. Our modified image reached U-Boot only (cause unknown). Frames there: compare its registers with ours. No frames there: stop camera work until another A5E can be tried.
+    - **Result 2026-12-29:** blocked. Two unmodified Radxa images (r7, b1) hang in Radxa's U-Boot after `update bootcmd`, before Linux; the 7.1 card boots on the same board. Cause unknown. Next: the 7.1 card and `logs/a5e-camera-20261229/calib.sh` on another A5E.
   - [ ] **Step 4. ISP:** RAW10 in, NV12 out, using the A7A ISP work (T527 ISP is revision 601, A733 is 602; guide section 6). Then the video encoder.
   - [ ] **Step 5. Compare with Nick's series** on 7.4. Nothing is sent without the owner's go-ahead.
   - [ ] Fix the lane table: `sun55i_a523_mipi_csi2_lane_map` holds the A733 values. The T527 needs `{0,1,4,5} {4,5} {8,9,12,13} {12,13}` and has 4 receivers (vendor `combo_csi_reg.c:25-29`). Receiver 0 with 2 lanes is not affected.

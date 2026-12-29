@@ -45,3 +45,17 @@ Two IMX214, 4 lanes, raw 1080p, 48.65 fps on both receivers, 400 frames each. Sc
 - The shared settings are identical, so the A5E's analog part does not respond to correct settings.
 - This makes a hardware fault on this A5E the most likely cause. The A733 is another chip: proof needs a second A5E/T527, or
   Radxa's own system on this A5E.
+
+## Step 3: Radxa 5.15, unmodified images
+Both stop in Radxa's U-Boot, before Linux. The camera test was not reached.
+
+| Image | U-Boot | Result |
+| :--- | :--- | :--- |
+| r7 bullseye CLI (5.15.147-20) | 2018.07-17, Apr 29 2026 | last line `update bootcmd`; log split between two readers |
+| b1 bullseye KDE (5.15.147-10) | 2018.07-8, Aug 24 2025 | last line `update bootcmd` at 9.034 s, then 45 s silent, Enter ignored. Clean log: `radxa-b1-boot.txt` |
+
+- b1 clean run: the owner was asked to remove the camera, 40-pin wiring, HDMI, USB, Ethernet and NVMe first.
+- Both downloads match Radxa's published checksums. The 7.1 card boots on this board the same day.
+- So the hang on 2026-12-27 was not caused by our changes to the image. The cause of the hang is not known.
+- The images carry drivers and A5E overlays for IMX214, IMX219 and IMX415, not OV5647.
+- `cap.py LOG` records one boot and reports a hang (`/dev/ttyUSB0`, nothing else may use the port).

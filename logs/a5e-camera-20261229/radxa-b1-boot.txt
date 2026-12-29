@@ -1,0 +1,474 @@
+[180]HELLO! BOOT0 is starting!
+[183]BOOT0 commit : 33d8db429a-dirty
+[188]periph0 has been enabled
+[191]set pll end
+[193]PL gpio voltage : 3.3V 
+[197]PMU: AXP2202
+[202]PMU: AXP1530
+[208]power mode:33, sys_vol:920
+[212]vaild para:1  select dram para0
+[216]dram_para[0]:0x4b0
+[218]dram_para[1]:0x8
+[221]dram_para[2]:0x7070707
+[224]dram_para[3]:0xd0d0d0d
+[227]dram_para[4]:0xe0e
+[229]dram_para[5]:0x84848484
+[232]dram_para[6]:0x310a
+[235]dram_para[7]:0x10001000
+[238]dram_para[8]:0x0
+[240]dram_para[9]:0x34
+[243]dram_para[10]:0x1b
+[245]dram_para[11]:0x33
+[248]dram_para[12]:0x3
+[250]dram_para[13]:0x0
+[253]dram_para[14]:0x0
+[255]dram_para[15]:0x4
+[258]dram_para[16]:0x72
+[260]dram_para[17]:0x0
+[263]dram_para[18]:0xe
+[265]dram_para[19]:0x0
+[268]dram_para[20]:0x0
+[270]dram_para[21]:0x26
+[273]dram_para[22]:0x80808080
+[276]dram_para[23]:0x6060606
+[279]dram_para[24]:0x1f0b0503
+[282]dram_para[25]:0x0
+[285]dram_para[26]:0x3a000000
+[288]dram_para[27]:0x802f3333
+[291]dram_para[28]:0xc0c0bbbf
+[295]dram_para[29]:0x35352f31
+[298]dram_para[30]:0xc64
+[301]dram_para[31]:0x48484848
+[304]board init ok
+[326]enable_jtag
+[328]card no is 0
+[330]sdcard 0 line count 4
+[333][mmc]: mmc driver ver 2023-03-24 16:23
+[344][mmc]: Wrong media type 0x0
+[347][mmc]: ***Try SD card 0***
+[369][mmc]: HSSDR52/SDR25 4 bit
+[372][mmc]: 50000000 Hz
+[375][mmc]: 30436 MB
+[377][mmc]: ***SD/MMC 0 init OK!!!***
+[391]DRAM BOOT DRIVE INFO: V0.67
+[395]DRAM_VCC set to 1100 mv
+[522]DRAM retraining ten 
+[540][AUTO DEBUG]32bit,2 ranks training success!
+[569]Soft Training Version: T2.0
+[7359][SOFT TRAINING] CLK=1200M Stable memtest pass
+[7364]DRAM CLK =1200 MHZ
+[7367]DRAM Type =8 (3:DDR3,4:DDR4,7:LPDDR3,8:LPDDR4)
+[7378]phy_dfs_clk1 = 800M
+[7783]phy_dfs_clk2 = 400M
+[7874]phy_dfs_clk3 = 150M
+[7991]phy_dfs_clk0 = 1200M
+[7994]DRAM MDFS VERSION INFO: V0.660
+[7999]DRAM MDFS time =38934 ns
+[8002]DRAM SIZE =4096 MBytes, para1 = 310a, para2 = 10001000, tpr13 = 6465
+[8030]DRAM simple test OK.
+[8033]dram size =4096
+[8040]nsi init 2023-2-23
+[8046]error:bad magic.
+[8166]Loading boot-pkg Succeed(index=1).
+[8170]Entry_name        = u-boot
+[8180]Entry_name        = monitor
+[8183]Entry_name        = scp
+[8187]Entry_name        = dtb
+[8191]mmc not para
+[8193]Jump to second Boot.
+NOTICE:  BL31: OP-TEE 32bit detected
+NOTICE:  BL31: U-BOOT 32bit detected
+NOTICE:  BL31: v2.5(debug):a6e1826c1
+NOTICE:  BL31: Built : 10:10:43, Mar 28 2025
+NOTICE:  BL31: No DTB found.
+nsi init ok 2022-11-08
+ERROR:   Error initializing runtime service opteed_fast
+
+
+U-Boot 2018.07-8-boot-aw2501-gfd430ae172b-dirty (Aug 24 2025 - 06:57:09 +0000) Allwinner Technology
+
+[08.344]CPU:   Allwinner Family
+[08.347]Model: Radxa Cubie A5E
+I2C:   ready
+[08.358]DRAM:  4 GiB
+[08.363]Relocation Offset is: 75e60000
+[08.424]secure enable bit: 0
+[08.428]PMU: AXP2202
+[08.457][AXP2202] comm status : 0x0 = 0x20, 0x1 = 0x90
+[08.461][AXP2202] onoff status: 0x20 = 0x4, 0x21 = 0x0
+[08.466][AXP2202] reboot/charge status: 0xf0 = 0x0
+[08.471]PMU: AXP1530
+[08.474]CPU=1008 MHz,PLL6=600 Mhz,AHB=200 Mhz, APB1=100Mhz  MBus=600Mhz
+[08.480]gic: sec monitor mode
+SPI ALL:   ready
+[08.486]flash init start
+[08.488]workmode = 0,storage type = 1
+[08.491][mmc]: mmc driver ver uboot2018:2024-10-18 9:01:00 -- uboot2018:2025-03-28 10:03:00
+[08.499][mmc]: get sdc_type fail and use default host:tm1.
+[08.505][mmc]: can't find node "mmc0",will add new node
+[08.510][mmc]: fdt err returned <no error>
+[08.514][mmc]: Using default timing para
+[08.517][mmc]: SUNXI SDMMC Controller Version:0x50500
+[08.544][mmc]: card_caps:0x3000000a
+[08.547][mmc]: host_caps:0x3000003f
+[08.552]sunxi flash init ok
+get value error
+[08.562]Loading Environment from SUNXI_FLASH... OK
+[08.568]No ethernet found.
+[08.571]Failed to found available display route
+[08.575]Get sunxi drm device fail!
+[08.581]the secure storage item0 copy0 magic is bad
+[08.586]the secure storage item0 copy1 magic is bad
+[08.590]usb burn from boot
+delay time 0
+weak:otg_phy_config
+[08.600]usb prepare ok
+[08.903]overtime
+[08.908]do_burn_from_boot usb : no usb exist
+cann't get the boot_base from the env
+[08.946]update part info
+[08.952]update bootcmd
+ gpio voltage : 3.3V 
+[197]PMU: AXP2202
+[202]PMU: AXP1530
+[208]power mode:33, sys_vol:920
+[212]vaild para:1  select dram para0
+[216]dram_para[0]:0x4b0
+[218]dram_para[1]:0x8
+[221]dram_para[2]:0x7070707
+[224]dram_para[3]:0xd0d0d0d
+[227]dram_para[4]:0xe0e
+[229]dram_para[5]:0x84848484
+[232]dram_para[6]:0x310a
+[235]dram_para[7]:0x10001000
+[238]dram_para[8]:0x0
+[240]dram_para[9]:0x34
+[243]dram_para[10]:0x1b
+[245]dram_para[11]:0x33
+[248]dram_para[12]:0x3
+[250]dram_para[13]:0x0
+[253]dram_para[14]:0x0
+[255]dram_para[15]:0x4
+[258]dram_para[16]:0x72
+[260]dram_para[17]:0x0
+[263]dram_para[18]:0xe
+[265]dram_para[19]:0x0
+[268]dram_para[20]:0x0
+[270]dram_para[21]:0x26
+[273]dram_para[22]:0x80808080
+[276]dram_para[23]:0x6060606
+[279]dram_para[24]:0x1f0b0503
+[282]dram_para[25]:0x0
+[285]dram_para[26]:0x3a000000
+[288]dram_para[27]:0x802f3333ard init ok
+3
+[346][mmc]: Wrong media type 0x0
+[349][mmc]: ***Try SD card 0***
+[524]DRAM retraining ten 
+[7316][SOFT TRAINING] CLK=1200M Stable me= 6465
+        = scp
+[8144]Entry_name        = dtb
+[8147]mmc not para
+[8149]Jump to second Boot.
+NOTICE:  BL31: OP-TEE 32bit detected
+NOTICE:  BL31: U-BOOT 32bit detected
+NOTICE:  BL31: v2.5(debug):a6e1826c1
+NOTICE:  BL31: Built : 10:10:43, Mar 28 2025
+NOTICE:  BL31: No DTB found.
+nsi init ok 2022-11-08
+ERROR:   Error initializing runtime service opteed_fast
+nner Family
+[08.303]Model: Radxa Cubie A5E
+I2C:   ready
+[08.314]DRAM:  4 GiB
+[08.319]Relocation Offset is: 75e60000
+[08.413][AXP2202] comm status : 0x0 = 0x20, 0x1 = 0x90
+[08.418][AXP2202] onoff status: 0x20 = 0x4, 0x21 = 0x0
+[08.423][AXP2202] reboot/charge status: 0xf0 = 0x0
+[08.427]PMU: AXP1530
+[08.430]CPU=1008 MHz,PLL6=600 Mhz,AHB=200 Mhz, APB1=100Mhz  MBus=600Mhz
+[08.437]gic: sec monitor mode
+SPI ALL:   ready
+[08.442]flash init start
+[08.444]workmode = 0,storage type = 1
+[08.447][mmc]: mmc driver ver uboot2018:2024-10-18 9:01:00 -- uboot2018:2025-03-28 10:03:00
+[08.456][mmc]: get sdc_type fail and use default host:tm1.
+[08.462][mmc]: can't fi][mmc]: SUNXI SDMMC Controller Version:0x50500
+[08.500][mmc]: card_caps:0x3000000a
+[08.503][mmc]: host_caps:0x3000003f
+[08.508]sunxi flash init ok
+get value error
+[08.518]Loading Environment from SUNXI_FLASH... OK
+[08.525]No ethernet found.
+[08.527]Failed to found available display route
+[08.531]Get sunxi drm device fail!
+[08.537]the secure storage item0 copy0 magic is bad
+[08.542]the secure storage item0 copy1 magic is bad
+[08.546]usb burn from boot
+delay time 0
+weak:otg_phy_config
+[08.557]usb prepare ok
+[180]HELLO! BOOT0 is starting!
+[183]BOOT0 commit : 33d8db429a-dirty
+[188]periph0 has been enabled
+[191]set pll end
+[193]PL gpio voltage : 3.3V 
+[197]PMU: AXP2202
+[202]PMU: AXP1530
+[208]power mode:33, sys_vol:920
+[212]vaild para:1  select dram para0
+[216]dram_para[0]:0x4b0
+[218]dram_para[1]:0x8
+[221]dram_para[2]:0x7070707
+[224]dram_para[3]:0xd0d0d0d
+[227]dram_para[4]:0xe0e
+[229]dram_para[5]:0x84848484
+[232]dram_para[6]:0x310a
+[235]dram_para[7]:0x10001000
+[238]dram_para[8]:0x0
+[240]dram_para[9]:0x34
+[243]dram_para[10]:0x1b
+[245]dram_para[11]:0x33
+[248]dram_para[12]:0x3
+[250]dram_para[13]:0x0
+[253]dram_para[14]:0x0
+[255]dram_para[15]:0x4
+[258]dram_para[16]:0x72
+[260]dram_para[17]:0x0
+[263]dram_para[18]:0xe
+[265]dram_para[19]:0x0
+[268]dram_para[20]:0x0
+[270]dram_para[21]:0x26
+[273]dram_para[22]:0x80808080
+[276]dram_para[23]:0x6060606
+[279]dram_para[24]:0x1f0b0503
+[282]dram_para[25]:0x0
+[285]dram_para[26]:0x3a000000
+[288]dram_para[27]:0x802f3333
+[291]dram_para[28]:0xc0c0bbbf
+[295]dram_para[29]:0x35352f31
+[298]dram_para[30]:0xc64
+[301]dram_para[31]:0x48484848
+[304]board init ok
+[326]enable_jtag
+[328]key press : 
+[330]card no is 0
+[332]sdcard 0 line count 4
+[335][mmc]: mmc driver ver 2023-03-24 16:23
+[346][mmc]: Wrong media type 0x0
+[349][mmc]: ***Try SD card 0***
+[371][mmc]: HSSDR52/SDR25 4 bit
+[374][mmc]: 50000000 Hz
+[377][mmc]: 30436 MB
+[379][mmc]: ***SD/MMC 0 init OK!!!***
+[393]DRAM BOOT DRIVE INFO: V0.67
+[397]DRAM_VCC set to 1100 mv
+[524]DRAM retraining ten 
+[542][AUTO DEBUG]32bit,2 ranks training success!
+[571]Soft Training Version: T2.0
+[7367][SOFT TRAINING] CLK=1200M Stable memtest pass
+[7372]DRAM CLK =1200 MHZ
+[7375]DRAM Type =8 (3:DDR3,4:DDR4,7:LPDDR3,8:LPDDR4)
+[7386]phy_dfs_clk1 = 800M
+[7791]phy_dfs_clk2 = 400M
+[7882]phy_dfs_clk3 = 150M
+[7999]phy_dfs_clk0 = 1200M
+[8002]DRAM MDFS VERSION INFO: V0.660
+[8006]DRAM MDFS time =38892 ns
+[8010]DRAM SIZE =4096 MBytes, para1 = 310a, para2 = 10001000, tpr13 = 6465
+[8038]DRAM simple test OK.
+[8040]dram size =4096
+[8043]key press : 
+[8050]nsi init 2023-2-23
+[8056]error:bad magic.
+[8176]Loading boot-pkg Succeed(index=1).
+[8180]Entry_name        = u-boot
+[8190]Entry_name        = monitor
+[8193]Entry_name        = scp
+[8197]Entry_name        = dtb
+[8201]mmc not para
+[8203]Jump to second Boot.
+NOTICE:  BL31: OP-TEE 32bit detected
+NOTICE:  BL31: U-BOOT 32bit detected
+NOTICE:  BL31: v2.5(debug):a6e1826c1
+NOTICE:  BL31: Built : 10:10:43, Mar 28 2025
+NOTICE:  BL31: No DTB found.
+nsi init ok 2022-11-08
+ERROR:   Error initializing runtime service opteed_fast
+
+
+U-Boot 2018.07-8-boot-aw2501-gfd430ae172b-dirty (Aug 24 2025 - 06:57:09 +0000) Allwinner Technology
+
+[08.354]CPU:   Allwinner Family
+[08.357]Model: Radxa Cubie A5E
+I2C:   ready
+[08.368]DRAM:  4 GiB
+[08.373]Relocation Offset is: 75e60000
+[08.434]secure enable bit: 0
+[08.438]PMU: AXP2202
+[08.466][AXP2202] comm status : 0x0 = 0x20, 0x1 = 0x90
+[08.471][AXP2202] onoff status: 0x20 = 0x4, 0x21 = 0x0
+[08.476][AXP2202] reboot/charge status: 0xf0 = 0x0
+[08.481]PMU: AXP1530
+[08.484]CPU=1008 MHz,PLL6=600 Mhz,AHB=200 Mhz, APB1=100Mhz  MBus=600Mhz
+[08.490]gic: sec monitor mode
+SPI ALL:   ready
+[08.495]flash init start
+[08.498]workmode = 0,storage type = 1
+[08.501][mmc]: mmc driver ver uboot2018:2024-10-18 9:01:00 -- uboot2018:2025-03-28 10:03:00
+[08.509][mmc]: get sdc_type fail and use default host:tm1.
+[08.515][mmc]: can't find node "mmc0",will add new node
+[08.520][mmc]: fdt err returned <no error>
+[08.524][mmc]: Using default timing para
+[08.527][mmc]: SUNXI SDMMC Controller Version:0x50500
+[08.554][mmc]: card_caps:0x3000000a
+[08.557][mmc]: host_caps:0x3000003f
+[08.562]sunxi flash init ok
+get value error
+[08.572]Loading Environment from SUNXI_FLASH... OK
+[08.578]No ethernet found.
+[08.581]Failed to found available display route
+[08.585]Get sunxi drm device fail!
+[08.591]the secure storage item0 copy0 magic is bad
+[08.596]the secure storage item0 copy1 magic is bad
+[08.600]usb burn from boot
+delay time 0
+weak:otg_phy_config
+[08.610]usb prepare ok
+[08.913]overtime
+[08.918]do_burn_from_boot usb : no usb exist
+cann't get the boot_base from the env
+[08.956]update part info
+[08.961]update bootcmd
+[180]HELLO! BOOT0 is starting!
+[183]BOOT0 commit : 33d8db429a-dirty
+[188]periph0 has been enabled
+[191]set pll end
+[193]PL gpio voltage : 3.3V 
+[197]PMU: AXP2202
+[202]PMU: AXP1530
+[208]power mode:33, sys_vol:920
+[212]vaild para:1  select dram para0
+[216]dram_para[0]:0x4b0
+[218]dram_para[1]:0x8
+[221]dram_para[2]:0x7070707
+[224]dram_para[3]:0xd0d0d0d
+[227]dram_para[4]:0xe0e
+[229]dram_para[5]:0x84848484
+[232]dram_para[6]:0x310a
+[235]dram_para[7]:0x10001000
+[238]dram_para[8]:0x0
+[240]dram_para[9]:0x34
+[243]dram_para[10]:0x1b
+[245]dram_para[11]:0x33
+[248]dram_para[12]:0x3
+[251]dram_para[13]:0x0
+[253]dram_para[14]:0x0
+[255]dram_para[15]:0x4
+[258]dram_para[16]:0x72
+[260]dram_para[17]:0x0
+[263]dram_para[18]:0xe
+[265]dram_para[19]:0x0
+[268]dram_para[20]:0x0
+[270]dram_para[21]:0x26
+[273]dram_para[22]:0x80808080
+[276]dram_para[23]:0x6060606
+[279]dram_para[24]:0x1f0b0503
+[282]dram_para[25]:0x0
+[285]dram_para[26]:0x3a000000
+[288]dram_para[27]:0x802f3333
+[291]dram_para[28]:0xc0c0bbbf
+[295]dram_para[29]:0x35352f31
+[298]dram_para[30]:0xc64
+[301]dram_para[31]:0x48484848
+[304]board init ok
+[326]enable_jtag
+[328]key press : 
+[331]card no is 0
+[332]sdcard 0 line count 4
+[335][mmc]: mmc driver ver 2023-03-24 16:23
+[346][mmc]: Wrong media type 0x0
+[349][mmc]: ***Try SD card 0***
+[371][mmc]: HSSDR52/SDR25 4 bit
+[374][mmc]: 50000000 Hz
+[377][mmc]: 30436 MB
+[379][mmc]: ***SD/MMC 0 init OK!!!***
+[393]DRAM BOOT DRIVE INFO: V0.67
+[397]DRAM_VCC set to 1100 mv
+[524]DRAM retraining ten 
+[542][AUTO DEBUG]32bit,2 ranks training success!
+[571]Soft Training Version: T2.0
+[7442][SOFT TRAINING] CLK=1200M Stable memtest pass
+[7448]DRAM CLK =1200 MHZ
+[7451]DRAM Type =8 (3:DDR3,4:DDR4,7:LPDDR3,8:LPDDR4)
+[7462]phy_dfs_clk1 = 800M
+[7866]phy_dfs_clk2 = 400M
+[7955]phy_dfs_clk3 = 150M
+[8072]phy_dfs_clk0 = 1200M
+[8075]DRAM MDFS VERSION INFO: V0.660
+[8079]DRAM MDFS time =37842 ns
+[8083]DRAM SIZE =4096 MBytes, para1 = 310a, para2 = 10001000, tpr13 = 6465
+[8111]DRAM simple test OK.
+[8113]dram size =4096
+[8116]key press : 
+[8123]nsi init 2023-2-23
+[8129]error:bad magic.
+[8249]Loading boot-pkg Succeed(index=1).
+[8253]Entry_name        = u-boot
+[8263]Entry_name        = monitor
+[8266]Entry_name        = scp
+[8270]Entry_name        = dtb
+[8274]mmc not para
+[8276]Jump to second Boot.
+NOTICE:  BL31: OP-TEE 32bit detected
+NOTICE:  BL31: U-BOOT 32bit detected
+NOTICE:  BL31: v2.5(debug):a6e1826c1
+NOTICE:  BL31: Built : 10:10:43, Mar 28 2025
+NOTICE:  BL31: No DTB found.
+nsi init ok 2022-11-08
+ERROR:   Error initializing runtime service opteed_fast
+
+
+U-Boot 2018.07-8-boot-aw2501-gfd430ae172b-dirty (Aug 24 2025 - 06:57:09 +0000) Allwinner Technology
+
+[08.427]CPU:   Allwinner Family
+[08.430]Model: Radxa Cubie A5E
+I2C:   ready
+[08.441]DRAM:  4 GiB
+[08.445]Relocation Offset is: 75e60000
+[08.507]secure enable bit: 0
+[08.511]PMU: AXP2202
+[08.539][AXP2202] comm status : 0x0 = 0x20, 0x1 = 0x90
+[08.544][AXP2202] onoff status: 0x20 = 0x4, 0x21 = 0x0
+[08.549][AXP2202] reboot/charge status: 0xf0 = 0x0
+[08.554]PMU: AXP1530
+[08.557]CPU=1008 MHz,PLL6=600 Mhz,AHB=200 Mhz, APB1=100Mhz  MBus=600Mhz
+[08.563]gic: sec monitor mode
+SPI ALL:   ready
+[08.568]flash init start
+[08.570]workmode = 0,storage type = 1
+[08.574][mmc]: mmc driver ver uboot2018:2024-10-18 9:01:00 -- uboot2018:2025-03-28 10:03:00
+[08.582][mmc]: get sdc_type fail and use default host:tm1.
+[08.588][mmc]: can't find node "mmc0",will add new node
+[08.593][mmc]: fdt err returned <no error>
+[08.597][mmc]: Using default timing para
+[08.600][mmc]: SUNXI SDMMC Controller Version:0x50500
+[08.627][mmc]: card_caps:0x3000000a
+[08.630][mmc]: host_caps:0x3000003f
+[08.635]sunxi flash init ok
+get value error
+[08.645]Loading Environment from SUNXI_FLASH... OK
+[08.651]No ethernet found.
+[08.654]Failed to found available display route
+[08.658]Get sunxi drm device fail!
+[08.664]the secure storage item0 copy0 magic is bad
+[08.668]the secure storage item0 copy1 magic is bad
+[08.673]usb burn from boot
+delay time 0
+weak:otg_phy_config
+[08.683]usb prepare ok
+[08.986]overtime
+[08.991]do_burn_from_boot usb : no usb exist
+cann't get the boot_base from the env
+[09.029]update part info
+[09.034]update bootcmd
