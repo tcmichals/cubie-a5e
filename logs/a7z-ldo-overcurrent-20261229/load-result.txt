@@ -1,0 +1,14 @@
+5s trip=0xaf load=3.37 maxtemp=48050
+10s trip=0xaf load=4.38 maxtemp=49104
+15s trip=0xaf load=4.75 maxtemp=48236
+20s trip=0xaf load=5.01 maxtemp=49600
+25s trip=0xaf load=5.25 maxtemp=51150
+30s trip=0xaf load=5.47 maxtemp=53072
+35s trip=0xaf load=6.31 maxtemp=53072
+40s trip=0xaf load=6.45 maxtemp=53320
+45s trip=0xaf load=6.57 maxtemp=55986
+50s trip=0xaf load=6.69 maxtemp=55304
+55s trip=0xaf load=7.43 maxtemp=57474
+60s trip=0xaf load=7.56 maxtemp=57412
+irqs in 60 s: npu=11549 csi=11738 encoder=5874
+PASS: stayed on with the trip enabled
