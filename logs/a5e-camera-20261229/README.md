@@ -114,3 +114,10 @@ BLDO3 does switch on when the driver powers the sensor.
 - No BOOT0 text follows. A PWROK fault would restart the board; over current switches it off. Over current fits best. Not proven.
 - `bldo3_oc.sh` on 7.1, no camera plugged in: BLDO3 on 5 times, no over current.
 - Not tested: ALDO1 (on in Radxa's U-Boot, off in 7.1), and 0x22 bit 3 / 0x27 bit 3 themselves.
+
+### Found: the LDO over-current shutdown switches the board off
+- Same card, one change: `pmu_over_current = <0>` in the power chip node of Radxa's kernel device tree (`no_overcurrent_install.sh`).
+  Radxa's driver then leaves 0x22 bit 3 off, as in 7.1.
+- Result: `AXP20X driver loaded`, and Linux runs past 25 s (before: power lost at that step). The rail settings were not changed.
+- So the AXP717 reports an LDO over current under Radxa's setup. Not known: which LDO. BLDO3 with no camera is fine on 7.1.
+- Log: `radxa-r7-no-overcurrent-boot.txt`. Pieces are missing because minicom had the port open too.

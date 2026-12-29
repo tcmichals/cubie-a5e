@@ -1,0 +1,845 @@
+[179]HELLO! BOOT0 is starting!
+[182]BOOT0 commit : 33d8db429a-dirty
+[187]periph0 has been enabled
+[190]set pll end
+[192]PL gpio voltage : 3.3V 
+[196]PMU: AXP2202
+[201]PMU: AXP1530
+[207]power mode:33, sys_vol:920
+[211]vaild para:1  select dram para0
+[215]dram_para[0]:0x4b0
+[217]dram_para[1]:0x8
+[220]dram_para[2]:0x7070707
+[223]dram_para[3]:0xd0d0d0d
+[226]dram_para[4]:0xe0e
+[228]dram_para[5]:0x84848484
+[231]dram_para[6]:0x310a
+[234]dram_para[7]:0x10001000
+[237]dram_para[8]:0x0
+[240]dram_para[9]:0x34
+[242]dram_para[10]:0x1b
+[245]dram_para[11]:0x33
+[247]dram_para[12]:0x3
+[250]dram_para[13]:0x0
+[252]dram_para[14]:0x0
+[254]dram_para[15]:0x4
+[257]dram_para[16]:0x72
+[260]dram_para[17]:0x0
+[262]dram_para[18]:0xe
+[264]dram_para[19]:0x0
+[267]dram_para[20]:0x0
+[269]dram_para[21]:0x26
+[272]dram_para[22]:0x80808080
+[275]dram_para[23]:0x6060606
+[278]dram_para[24]:0x1f0b0503
+[282]dram_para[25]:0x0
+[284]dram_para[26]:0x3a000000
+[287]dram_para[27]:0x802f3333
+[290]dram_para[28]:0xc0c0bbbf
+[294]dram_para[29]:0x35352f31
+[297]dram_para[30]:0xc64
+[300]dram_para[31]:0x48484848
+[303]board init ok
+[326]enable_jtag
+[327]card no is 0
+[329]sdcard 0 line count 4
+[332][mmc]: mmc driver ver 2023-03-24 16:23
+[343][mmc]: Wrong media type 0x0
+[346][mmc]: ***Try SD card 0***
+[368][mmc]: HSSDR52/SDR25 4 bit
+[371][mmc]: 50000000 Hz
+[373][mmc]: 30436 MB
+[376][mmc]: ***SD/MMC 0 init OK!!!***
+[390]DRAM BOOT DRIVE INFO: V0.67
+[394]DRAM_VCC set to 1100 mv
+[521]DRAM retraining ten 
+[538][AUTO DEBUG]32bit,2 ranks training success!
+[568]Soft Training Version: T2.0
+[7446][SOFT TRAINING] CLK=1200M Stable memtest pass
+[7451]DRAM CLK =1200 MHZ
+[7454]DRAM Type =8 (3:DDR3,4:DDR4,7:LPDDR3,8:LPDDR4)
+[7465]phy_dfs_clk1 = 800M
+ 6465
+[8125]nsi init 2023-2-23
+[8131]error:bad magic.
+2]Entry_name        = dtb
+[8276]mmc not para
+[8278]Jump to second Boot.
+NOTICE:  BL31: OP-TEE 32bit detected
+NOTICE:  BL31: U-BOOT 32bit detected
+NOTICE:  BL31: v2.5(debug):a6e1826c1
+NOTICE:  BL31: Built : 10:10:43, Mar 28 2025
+NOTICE:  BL31: No DTB found.
+nsi init ok 2022-11-08
+ERROR:   Error initializing runtime service opteed_fast
+
+
+U-Boot 2018.07-17-boot-aw2501-g4c7078cfdf7-dirty (Apr 29 2026 - 10:03:59 +0000) Allwinner Technology
+
+[08.429]CPU:   Allwinner Family
+[08.432]Model: Radxa Cubie A5E
+I2C:   ready
+[08.443]DRAM:  4 GiB
+[08.448]Relocation Offset is: 75e60000
+1530
+[08.559]CPU=1008 MHz,PLL6=600 Mhz,AHB=200 Mhz, APB1=100Mhz  MBus=600Mhz
+[08.566]gic: sec monitor mode
+SPI ALL:   ready
+[08.571]flash init start
+[08.573]workmode = 0,storage type = 1
+[08.576][mmc]: mmc driver ver uboot2018:2024-10-18 9:01:00 -- uboot2018:2025-03-28 10:03:00
+[08.585][mmc]: get sdc_type fail and use default host:tm1.
+[08.591][mmc]: can't fi][mmc]: SUNXI SDMMC Controller Version:0x50500
+[08.629][mmc]: card_caps:0x3000000a
+[08.632][mmc]: host_caernet found.
+[08.664]Fail to get de's irq!
+1920x1080@60Hz
+hdmi@5520000: use force output detailed mode clock 148500 kHz, flags[5]
+    H: 1920 2008 2052 2200
+    V: 1080 1084 1089 1125
+bus_format: 0
+partno erro : canresource is not found!
+[08.756]Can not load logo.bmp file!
+[08.759]load logo fail
+[08.773]the secure storcann't get the boot_base from the env
+[09.159]update part info
+[09.164]update bootcmd
+[09.168]change working_fdt 0xbbe0fe18 to 0xbbddfe18
+get value error
+[09.174][mmc]: get sunxi-mmc0 string failed
+[09.178]The storage not support sample function
+[09.184]## error: update_fdt_dram_para_from_bootpara : FDT_ERR_NOTFOUND
+[09.191]chip id : 0x00005f10 0x00004824 0x00005724 0x00001ed9
+[09.196]chip id : 0x00005f10 0x00004824 0x00005724 0x00001ed9
+[09.202]Could not find nodeoffset for used epeed: 50000000
+Mode : SD High Speed (50MHz)
+Rd Block Len: 512
+SD version 3.0
+High Capacity: Yes
+Capacity: 29.7 GiB
+Bus Width: 4-bit
+Erase Group Size: 512 Bytes
+Hit any key to stop autoboot:  0 
+starting USB...
+USB0:   start sunxi  USB-DRD...
+config usb clk ok
+sunxi USB1-Host init ok...
+USB EHCI 1.00
+scanning bus 1 for devices... ice(s) found
+       scanning usb for storage devices... 0 Storage Device(s) found
+
+Device 0: device type unknown
+... is now current device
+** Bad device usb 0 **
+** Bad device usb 0 **
+mmc0 is current device
+Scanning mmc 0:2...
+Scanning mmc 
+U-Boot menu
+1:	Debian GNU/Linux 11 (bullseye) 5.15.147-20-aw2501
+2:	Debian GNU/Linux 11 (bullseye) 5.15.147-20-aw2501 (rescue target)
+Enter choice: 8623149 bytes read in 359 ms (22.9 MiB/s)
+Retrieving file: /boot/vmlinuz-5.15.147-20-aw2501
+printk=sunxi-uart,0x2500000 rootwait clk_ignore_unused mac_addr=08:4f:6c:73:c7:f5 mac1_addr=08:4f:6c:73:c7:f4 loglevel=7 rw earlycon consoleblank=0 console=tty1 coherent_pool=2M irqchip.gicv3_pseudo_nmi=0 cgroup_enable=cpuset cgroup_memory=1 cgroup_enable=memory swapaccount=1 kasan=off
+Retrieving file: /usr/lib/linux-image-5.15.147-20-aw2501/allwinner/sun55i-a527-cutes read in 10 ms (15.4 MiB/s)
+ not found
+[16.050][mmc]: mmc 2 not find, so not exit
+sc version: [364dad9bcd34230512f015ab5c6cefa12bd238d0]
+NOTICE:  [SCP] :arisc startup ready
+NOTICE:  [SCP] :arisc startup notify message feedback
+NOTICE:  [SCP] :sunxi-arisc driver is starting
+NOTICE:  BL3-1: Next image address = 0x40200000
+NOTICE:  BL3-1: Next image spsr = 0x3c5
+368a2f06) (aarch64-linux-gnu-gcc (Debian 10.2.1-6) 10.2.1 20210110, GNU ld (GNU Binutils for Debian) 2.35.2) #20 SMP PREEMPT Thu Apr 30 12:21:27 UTC 2026
+[    0.000000] Machine model: sun55iw3
+[    0.000000] printk: bootconsole [earlycon0] enabled
+[    0.000000] efi: UEFI not found.
+[    0.000000] Reserved memory: created DMA memory pool at 0x000000004ae00000, simpty
+[    0.000000]   Normal   [mem 0x0000000100000000-0x000000013fffffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000040000000-0x000000004adfffff]
+[    0.000000]   node   0: [mem 0x000000004ae00000-0x000000004ae43fff]
+[    0.000000]   node   0: [mem 0x000000004ae44000-0x00000060a00000-0x000000013fffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000040000000-0x000000013fffffff]
+ma: Reserved 16 MiB at 0x00000000ff000000
+[    0.000000] psci: probing for conduit method from DT.
+[    0.000000] psci: PSCIv1.1 detected in firmware.
+[    0.000000] psci: Using standard PSCI v0.2 function IDs
+[    0.000000] psci: MIGRATE_INFO_TYPE not supported.
+[    0.000000] psci: SMC Calling Convention v1.2
+[    0.000000] percpu: Embedded 29 pages/cpu s78424 r8192 d32168 u118784
+[    0.000000] Detected VIPT I-cache on CPU0
+[    0.000000] CPU features: detected: GIC system registeCPU features: detected: ARM errata 1165522, 1319367, or 1530923
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 1032192
+[    0.000000] Kernel command line: root=UUID=7cf9f135-82db-4514-af4e-5817cb922fec console=ttyAS0,115200n8 earlyprintk=sunxi-uart,0x2500000 rootwait clk_ignore_unused mac_addr=08:4f:6c:73:c7:f5 mac1_addr=08:4f:6c:73:c7:f4 log1 cgroup_enable=memory swapaccount=1 kasan=off
+[    0.000000] Unknown kernel command line parameters "earlycon mac_addr=08:4f:6c:73:c7:f5 mac1_addr=08:4f:6c:73:c7:f4 cgroup_enable=memory cgroup_memory=1", will be passed to user space.
+[    0.000000] Dentry cache hash table entries: 524288 (order: 10, 4194304 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off
+2K reserved, 16384K cma-reserved)
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=8, Nodes=1
+[    0.000000] ftrace: allocating 43916 entries in 172 pages
+cu: Preemptible hierarchical RCU implementation.
+[    0.000000] rcu: 	RCU event tracing is enabled.
+[    0.000000] 	Trampoline variant of Tasks RCU enabled.
+[    0.000000] 	Rude variant of Tasks RCU enabled.
+[    0.000000] 	Tracing variant of Tasks RCU enabled.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+[    0.000000] Is implemented
+[    0.000000] GICv3: Distributor has no Range Selector support
+[    0.000000] Root IRQ handler: gic_handle_irq
+[    0.000000] GICv3: 16 PPIs implemented
+[    0.000000] GICv3: CPU0: found redistributor 0 region 0:0x0000000003460000
+[    0.000000] ITS: No ITS available, not enabling LPIs
+[    0.000000] arch_timer: cp15 timer(s) running at 24.00MHz92 ns
+[    0.000000] sched_clock: 56 bits at 24MHz, resolution 41ns, wraps every 4398046511097ns
+[    0.009730] Console: colour dummy device 80x25
+[    0.012393] printk: console [tty1] enabled
+[    0.016472] printk: bootconsole [earlycon0] disabled
+@8e71368a2f06) (aarch64-linux-gnu-gcc (Debian 10.2.1-6) 10.2.1 20210110, GNU ld (GNU Binutils for Debian) 2.35.2) #20 SMP PREEMPT Thu Apr 30 12:21:27 UTC 2026
+[    0.000000] Machine model: sun55iw3
+[    0.000000] printk: bootconsole [earlycon0] enabled
+[    0.000000] efi: UEFI not found.
+[    0.000000] Reserved memory: created DMA memory pool at 0x000000004ae00000000] Zone ranges:
+[    0.000000]   DMA      [mem 0x0000000040000000-0x00000000ffffffff]
+[    0.000000]   DMA32    empty
+[    0.000000]   Normal   [mem 0x0000000100000000-0x000000013fffffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000040000000-0x000000004adfffff]
+[    0.00000ff]
+[    0.000000]   node   0: [mem 0x0000000060000000-0x00000000609fffff]
+[    0.000000]   node   0: [mem 0x0000000060a00000-0x000000013fffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000040000000-0x000000013fffffff]
+[    0.000000] cma: Reserved 16 MiB at 0x00000000ff000000
+[    0.000000] psci: probing for conduit method from DT.
+[    0.000000] psci: PPE not supported.
+[    0.000000] psci: SMC Calling Convention v1.2
+[    0.000000] percpu: Embedded 29 pages/cpu s78424 r8192 d32168 u118784
+[    0.000000] Detected VIPT I-cache on CPU0
+[    0.000000] CPU features: detected: GIC system register CPU interface
+[    0.000000] CPU features: detected: Qualcomm erratum 1009, or ARM erratum 1286807, 2441009
+[    0.0000otal pages: 1032192
+[    0.000000] Kernel command line: root=UUID=7cf9f135-82db-4514-af4e-5817cb922fec console=ttyAS0,115200n8 earlyprintk=sunxi-uart,0x2500000 rootwait clk_ignore_unused mac_addr=08:4f:6c:73:c7:f5 mac1_addr=08:4f:6c:73:c7:f4 loglevel=7 rw earlycon consoleblank=0 console=tty1 coherent_pool=2M irqchip.gicv3_pseudo_nmi=0 cgroup_enable=cpuset cgroup_mem:4f:6c:73:c7:f5 mac1_addr=08:4f:6c:73:c7:f4 cgroup_enable=memory cgroup_memory=1", will be passed to user space.
+[    0.000000] Dentry cache hash table entries: 524288 (order: 10, 4194304 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+[    0.000000] mem auto-init: stack:off, heap alloc:off, heap free:off
+[  K available (13568K kernel code, 3014K rwdata, 3952K rodata, 4096K init, 533K bss, 227172K reserved, 16384K cma-reserved)
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=8, Nodes=1
+[    0.000000] ftrace: allocating 43916 entries in 172 pages
+[    0.000000] ftrace: allocated 172 pages with 4 groups
+[    0.000000] trace event string verifier disabled000000] 	Trampoline variant of Tasks RCU enabled.
+[    0.000000] 	Rude variant of Tasks RCU enabled.
+[    0.000000] 	Tracing variant of Tasks RCU enabled.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+[    0.000000] GICv3: 256 SPIs implemented
+[    0.000000] GIler: gic_handle_irq
+[    0.000000] GICv3: 16 PPIs implemented
+[    0.000000] GICv3: CPU0: found redistributor 0 region 0:0x0000000003460000
+[    0.000000] ITS: No ITS available, not enabling LPIs
+[    0.000000] arch_timer: cp15 timer(s) running at 24.00MHz (virt).
+[    0.000000] clocksource: arch_sys_counter: mask: 0xffffffffffffff max_cycles: 0x588fe9dc0, max_i730] Console: colour dummy device 80x25
+[    0.012393] printk: console [tty1] enabled
+[    0.016472] printk: bootconsole [earlycon0] disabled
+[    0.021438] Calibrating delay loop (skipped), value calculated using timer frequency.. 48.00 BogoMIPS (lpj=96000)
+[    0.021463] pid_max: default: 32768 minimum: 301
+[    0.021523] LSM: Security Framework initializing
+[    0.021561] SELinux:  Initializing.
+[    0.021718] Mount-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.021750] Mountpoint-cache hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.023892] rcu: Hierarchical SRCU implementation.
+[    0.024929] EFI services will not be available.
+[    0.025341] smp: Bringing up secondary CPUs ...
+[    0.025948] Detected VIPT I-cache on CPU1
+[    0.025985] GICv3: CPU1: found redistributor 100 region 0:0x0000000003480    0.026648] GICv3: CPU2: found redistributor 200 region 0:0x00000000034a0000
+[    0.026678] CPU2: Booted secondary processor 0x0000000200 [0x412fd050]
+[    0.027253] Detected VIPT I-cache on CPU3
+[    0.027278] GICv3: CPU3: found redistributor 300 region 0:0x00000000034c0000
+[    0.027305] CPU3: Booted secondary processor 0x0000000300 [0x412fd050]
+[    0.027857] Detected VIPT I-cache on CPU4
+[    0.027882] GICv3: CPU4: found redistributor 400 region 0:0x00000000034e0000
+[    0.027909] CPU4: Booted secondary processor 0x0000000400 [0x412fd050]
+[    0.028479] Detected VIPT I-cache on CPU5
+[    0.028505] GICv3: CPU5: found redistributor 500 region 0:0x0000000003500000
+[    0.028532] CPU5: Booted secondary processor 0x0000000500 [0x412fd050]
+[    0.029080] Detected VIPT I-cache on CPU6
+[    0.029105] GICv3: CPU6: found redistributor 600 region 0:0x0000000003520000
+[    0.029131] CPU6: Booted secondary processor 0x0000000600 [0x412fd050]
+[    0.029730] Detected VIPT I-cache on CPU7
+[    0.029756] GICv3: CPU7: found redistributor 700 region 0:0x0000000003540000
+[    0.029782] CPU7: Booted secondary processor 0x0000000700 [0x412fd050]
+[    0.029864] smp: Brought up 1 node, 8 CPUs
+[    0.030050] SMP: Total of 8 processors activated.
+[    0.030063] CPU features: detected: 32-bit EL0 Support
+[    0.030074] CPU features: detecte0.030103] CPU features: detected: Common not Private translations
+[    0.030116] CPU features: detected: CRC32 instructions
+[    0.030128] CPU features: detected: RCpc load-acquire (LDAPR)
+[    0.030140] CPU features: detected: LSE atomic instructions
+[    0.030152] CPU features: detected: Privileged Access Never
+[    0.030163] CPU features: detected: RAS Extension Support
+[    0.030176] CPU features: detected: Speculative Store Bypassing Safe (SSBS)
+[    0.047543] CPU: All CPU(s) started at EL1
+[    0.047615] alternatives: patching kernel code
+[    0.049915] devtmpfs: initialized
+[    0.072018] KASLR disabled due to lack of seed
+[    0.072247] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+[    0.072279] futex hash table entries: 2048 (order: 5, 131072 bytes, linear)
+[    0.072924] pinctrl cUTE protocol family
+[    0.075399] DMA: preallocated 2048 KiB GFP_KERNEL pool for atomic allocations
+[    0.075693] DMA: preallocated 2048 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+[    0.076199] DMA: preallocated 2048 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+[    0.076267] audit: initializing netlink subsys (disabled)
+[    0.076429] audit: r_share'
+[    0.076899] thermal_sys: Registered thermal governor 'step_wise'
+[    0.076919] thermal_sys: Registered thermal governor 'user_space'
+[    0.076932] thermal_sys: Registered thermal governor 'power_allocator'
+[    0.077592] thermal thermal_zone3: power_allocator: sustainable_power will be estimated
+[    0.077696] thermal thermal_zone4: power_allocatorpoint and 4 watchpoint registers.
+[    0.078211] ASID allocator initialised with 65536 entries
+[    0.093662] AW BSP version: 765c8ae09d, 2026-04-30 12:20:37, RadxaOS SDK
+[    0.093745] sunxi:ccu-ng:[INFO]: rtc_ccu: sunxi ccu init OK
+[    0.093760] sunxi:ccu-ng:[INFO]: sunxi ccu common driver version: 1.2.4
+[    0.108730] sunxi:ccu-ng:[INFO]: clock: sunxi ccu in ccu: sunxi ccu init OK
+[    0.113793] sunxi:ccu-ng:[INFO]: r_ccu: sunxi ccu init OK
+[    0.116087] sunxi:ccu-ng:[INFO]: mcu_ccu: sunxi ccu init OK
+[    0.117183] platform 5503000.tcon2: Fixing up cyclic dependency with 5000000.de
+[    0.117511] platform 5520000.hdmi: Fixing up cyclic dependency with 5503000.tcon2
+[    0.120877] sunxi:pin-7022000.pinctrl:[INFO]:000.pinctrl:[INFO]: pinctrl withstand voltage config mode=auto_soft
+[    0.120940] sunxi:pin:[INFO]: sunxi pinctrl core driver version: 1.4.9
+[    0.125817] sunxi-msgbox 3003000.msgbox: sunxi:sunxi_msgboxsunxi_msgbox_probe(): sunxi msgbox start probe
+[    0.126039] sunxi-msgbox 3003000.msgbox: sunxi:sunxi_msgboxsunxi_msgbox_probe(): sunxi msgbox probe success
+[  ges
+[    0.144571] HugeTLB registered 32.0 MiB page size, pre-allocated 0 pages
+[    0.144587] HugeTLB registered 2.00 MiB page size, pre-allocated 0 pages
+[    0.144602] HugeTLB registered 64.0 KiB page size, pre-allocated 0 pages
+[    0.148272] fbcon: Taking over console
+[    0.149565] sun55iw3-r-pinctrl 7022000.pinctrl: supply vcc-pl not found, using dummy reu: Default domain type: Translated 
+[    0.158460] iommu: DMA domain TLB invalidation policy: strict mode 
+[    0.158605] vgaarb: loaded
+[    0.158898] SCSI subsystem initialized
+[    0.159086] usbcore: registered new interface driver usbfs
+[    0.159137] usbcore: registered new interface driver hub
+[    0.159178] usbcore: registered new device driver usb
+[   i-dma 3002000.dma-controller: sunxi dma probed, driver version: 1.2.6
+[    0.166773] sun6i-dma 7121000.dma1-controller: sunxi dma probed, driver version: 1.2.6
+[    0.167175] sunxi iommu: irq = 14
+[    0.168096] sunxi:twi_sunxi-2502000.twi0:[ERR]: pinctrl_get failed
+[    0.168114] sunxi:twi_sunxi-2502000.twi0:[ERR]: TWI failed to get resource
+[    0.168376] sunx probe success
+[    0.171753] sunxi:axp2101-6-0036:[ERR]: Unable to match OF ID
+[    0.172078] sunxi:axp2101-6-0034:[INFO]: AXP20x variant AXP2202 found
+[    0.177148] axp2202-gpio: Failed to locate of_node [id: 0]
+[    0.177454] axp2202-bat-power-supply: Failed to locate of_node [id: 0]
+[    0.177668] axp2202-acin-power-supply: Failed to locate of_node [id: 0] variant AXP1530 found
+[    0.182480] sunxi:pmu_ext_core-6-0036:[INFO]: pmu_ext:AXP1530 driver loaded
+[    0.183023] axp2202-dcdc1: supplied by regulator-dummy
+[    0.189715] axp2202-dcdc2: supplied by regulator-dummy
+[    0.197691] axp2202-dcdc3: supplied by regulator-dummy
+[    0.205822] axp2202-dcdc4: supplied by regulator-dummy
+[    0.206250] axp2202-aldo1: by regulator-dummy
+[    0.221735] axp2202-aldo4: supplied by regulator-dummy
+[    0.229758] axp2202-bldo1: supplied by regulator-dummy
+[    0.237766] axp2202-bldo2: supplied by regulator-dummy
+[    0.245784] axp2202-bldo3: supplied by regulator-dummy
+[    0.253908] axp2202-bldo4: supplied by regulator-dummy
+[    0.254353] axp2202-cldo1: supplied by regulator-dummy
+[    0.254794] axp2202-cldo2: supplied by regulator-dummy
+[    0.255117] axp2202-cldo3: supplied by regulator-dummy
+[    0.261830] axp2202-cldo4: supplied by regulator-dummy
+[    0.269683] axp2202-rtcldo: supplied by regulator-dummy
+[    0.270122] axp2202-cpusldo: supplied by regulator-dummy
+[    0.270345] sunxi:pin:[WARN]: bank[C] power mode not correct, power_val=1800000, power_sel=3300000
+[    0.270369] sunxi:pin:[WARN]: bank[E] power mode not correct, power_val=1800000, power405] sunxi:pin:[WARN]: bank[K] power mode not correct, power_val=1800000, power_sel=3300000
+[    0.270771] axp2202-vmid: supplied by regulator-dummy
+[    0.271101] axp2202-drivevbus: supplied by axp2202-vmid
+[    0.271651] axp1530-dcdc1: supplied by regulator-dummy
+[    0.272179] axp1530-dcdc2: supplied by regulator-dummy
+[    0.272570] axp1530-dcdc3: supplied by regulator-dummy
+[    0.272940] axp1530-aldo1: supplied by regulator-dummy
+[    0.273450] axp1530-dldo1: supplied by regulator-dummy
+[    0.273791] sunxi-rproc 7130000.e906_rproc: sunxi rproc driver 2.3.2
+[    0.274207] sunxi-rproc 7130000.e906_rproc: find rproc standby error
+[    0.274491] remoteproc remoteproc0: e906_rproc is available
+[    0.274555] sunxi-rproc 7130000.e906_rproc: sunxi rproc driver probe ok
+[    0.277079] sunxi:pwm-2000c00.pwm0:[INFO]: pwmchip probe success
+[   vices/platform/soc@3000000/2009800.lradc/input/input0
+[    0.278211] clocksource: Switched to clocksource arch_sys_counter
+[    0.324168] sunxi:pin-2000000.pinctrl:[INFO]: find i2s0 route contrl
+[    0.324213] sunxi:pin-2000000.pinctrl:[INFO]: find dmic route contrl
+[    0.324238] sunxi:pin-2000000.pinctrl:[INFO]: pinctrl withstand voltage config mode=auto_soft
+
+[    0.325598] NET: Registered PF_INET protocol family
+[    0.325844] IP idents hash table entries: 65536 (order: 7, 524288 bytes, linear)
+[    0.327883] tcp_listen_portaddr_hash hash table entries: 2048 (order: 3, 32768 bytes, linear)
+[    0.327975] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.328007] TCP established hash tablinear)
+[    0.328633] TCP: Hash tables configured (established 32768 bind 32768)
+[    0.328854] MPTCP token hash table entries: 4096 (order: 4, 98304 bytes, linear)
+[    0.328944] UDP hash table entries: 2048 (order: 4, 65536 bytes, linear)
+[    0.329022] UDP-Lite hash table entries: 2048 (order: 4, 65536 bytes, linear)
+[    0.329200] NET: Registered PF_UNIX/PF..
+[    0.330467] hw perfevents: enabled with armv8_pmuv3 PMU driver, 7 counters available
+[    0.331001] kvm [1]: HYP mode not available
+[    0.332250] Initialise system trusted keyrings
+[    0.332446] workingset: timestamp_bits=46 max_order=20 bucket_order=0
+[    0.338451] ntfs3: Max link count 4000
+[    0.381822] Key type asymmetric registered
+[    0.381857
+[    0.382172] io scheduler mq-deadline registered
+[    0.382195] io scheduler kyber registered
+[    0.385381] reg-virt-consumer reg-virt-consumer.0.auto: DMA mask not set
+[    0.385632] reg-virt-consumer reg-virt-consumer.1.auto: DMA mask not set
+[    0.385831] reg-virt-consumer reg-virt-consumer.2.auto: DMA mask not set
+[    0.386127] reg-virt-consumer reg-vi8] reg-virt-consumer reg-virt-consumer.5.auto: DMA mask not set
+[    0.386811] reg-virt-consumer reg-virt-consumer.6.auto: DMA mask not set
+[    0.386999] reg-virt-consumer reg-virt-consumer.7.auto: DMA mask not set
+[    0.387241] reg-virt-consumer reg-virt-consumer.8.auto: DMA mask not set
+[    0.387486] reg-virt-consumer reg-virt-consumer.9.auto: DMA mask not ssumer.11.auto: DMA mask not set
+[    0.388155] reg-virt-consumer reg-virt-consumer.12.auto: DMA mask not set
+[    0.388371] reg-virt-consumer reg-virt-consumer.13.auto: DMA mask not set
+[    0.388566] reg-virt-consumer reg-virt-consumer.14.auto: DMA mask not set
+[    0.388788] reg-virt-consumer reg-virt-consumer.15.auto: DMA mask not set
+[    0.388979] reg-virt-set
+[    0.389355] reg-virt-consumer reg-virt-consumer.18.auto: DMA mask not set
+[    0.389568] reg-virt-consumer reg-virt-consumer.19.auto: DMA mask not set
+[    0.389761] reg-virt-consumer reg-virt-consumer.20.auto: DMA mask not set
+[    0.389950] reg-virt-consumer reg-virt-consumer.21.auto: DMA mask not set
+[    0.390134] reg-virt-consumer reg-virt-consumer.2r interface
+[    0.395679] ehci_hcd: USB 2.0 'Enhanced' Host Controller (EHCI) Driver
+[    0.395699] ehci-pci: EHCI PCI platform driver
+[    0.395750] ehci-platform: EHCI generic platform driver
+[    0.395995] ohci_hcd: USB 1.1 'Open' Host Controller (OHCI) Driver
+[    0.396024] ohci-pci: OHCI PCI platform driver
+[    0.396912] i2c_dev: i2c /dev entries driver
+[    0.397043] IR NEC protocol handler initialized
+[    0.397061] IR RC5(x/sz) protocol handler initialized
+[    0.399654] ledtrig-cpu: registered to indicate activity on CPUs
+[    0.399800] SMCCC: SOC_ID: ARCH_SOC_ID not implemented, skipping ....
+[    0.400290] usbcore: registered new interface driver usbhid
+[    0.400307] usbhid: USB HID core driver
+[    0.400512] gnss: GNSS driver registered with major 239
+[    0.400626] sunxi:ccu_ddr:[ERR]: dram_clk:1200
+[    0.400649] sunxi:cc0.pinctrl:[ERR]: unknown pin 
+[    0.401314] uart 2500000.uart: there is not valid maps for state default
+[    0.401349] sunxi:pin-2000000.pinctrl:[ERR]: unknown pin 
+[    0.401356] sunxi:pin-2000000.pinctrl:[ERR]: unknown pin 
+[    0.401370] uart 2500000.uart: there is not valid maps for state sleep
+[    0.401943] sunxi:sunxi_uart-uart0:[ERR]: uart0 error to ge] sunxi:sunxi_uart-uart0:[INFO]: console setup baud 115200 parity n bits 8, flow n
+[    0.589783] Freeing initrd memory: 8420K
+[    0.595234] printk: console [ttyAS0] enabled
+[    2.422479] sunxi:pin-2000000.pinctrl:[WARN]: Dts property 'vcc-pg=*' takes no effect on gpio's withstand voltage settings
+[    2.422900] uart uart1: supply uart not found, using dummy re0000.nsi-controller: no topo process for clk path type:0
+[    2.461629] no topo process for topo type:0
+[    2.466343] NSI_PMU 2020000.nsi-controller: Get ra_pmu_data_unit failed
+[    2.473800] NSI_PMU 2020000.nsi-controller: Get ia_pmu_data_unit failed
+[    2.481250] NSI_PMU 2020000.nsi-controller: Get ta_pmu_data_unit failed
+[    2.488698] NSI_PMU 2020000.nsi- sunxi-wdt 2050000.watchdog: Watchdog enabled (timeout=16 sec, nowayout=0)
+[    2.514408] sunxi:pin-2000000.pinctrl:[WARN]: Dts property 'vcc-pc=*' takes no effect on gpio's withstand voltage settings
+[    2.514557] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: SD/MMC/SDIO Host Controller Driver(v5.59 2025-01-21 15:50  -- v5.66 2025-04-02 16:14)
+[    2.541502] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: ctl-spec-caps 328
+[    2.549410] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: No vdmmc regulator found
+[    2.557652] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: No vd33sw regulator found
+[    2.565981] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: No vd18sw regulator found
+[    2.574311] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: No vq33sw regulator found
+[    2.582638] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: No vq18sw regulator found
+[    2.590979] s0.sdmmc:[WARN]: Cann't get pin bias hs pinstate,check if needed
+[    2.611438] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: Could not get mbus clock
+[    2.619590] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: Could not get store clock
+[    2.627835] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: Could not get msi_lite clock
+[    2.638109] sunxi-mmc 4022000.sdmmc: sunxi:sunxriod=3600
+[    2.657052] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: cq_host:ffff0000c1a98080, mmc:ffff0000c1a90000, host:ffff0000c1a90580
+[    2.669705] mmc1: CQHCI version 0.00
+[    2.673857] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: sdc set ios:clk 0Hz bm PP pm UP vdd 23 width 1 timing LEGACY(SDR12) dt B
+[    2.699390] sunxi:s[    2.725467] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: sdc set ios:clk 400000Hz bm PP pm ON vdd 23 width 1 timing LEGACY(SDR12) dt B
+[    2.738900] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: detmode:alway in(non removable)
+[    2.748432] sunxi:pin-2000000.pinctrl:[WARN]: Dts property 'vcc-pf=*' takes no effect on gpio's withstand voltage settings
+[    2.748682] sunxi:sunxi_mmc_host-4020000.sdmmc:[INFO]: SD/MMC/SDIO Host Controller Driver(v5.59 2025-01-21 15:50  -- v5.66 2025-04-02 16:1mmc:[INFO]: sdc set ios:clk 400000Hz bm PP pm ON vdd 23 width 1 timing LEGACY(SDR12) dt B
+[    2.783654] sunxi:sunxi_mmc_host-4020000.sdmmc:[INFO]: No vqmmc regulator found
+[    2.797930] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: sdc set ios:clk 400000Hz bm OD pm ON vdd 23 width 1 timing LEGACY(SDR12) dt B
+[    2.804829] sunxi:sunxi_mmc_host-4020000.sdmmc:[INFO]: No vdmmc regulator found
+[    2.804925] sunxi:sunxi_mmc_host-4020000.sdmmc:[ERR]: Could not get mbus clock
+[    2.819149] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    2.826505] sunxi:sunxi_mmc_host-4020000.sdmmc:[ERR]: Could not get store clock
+[    2.834624] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    2.843048] sunxi:sunxi_mmc_host-4020000.sdmmc:[ERR]: Could not get msi_lite clock
+[    2.851295] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: [INFO]: REG_SD_NTSR: 0x81710000
+[    2.866782] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    2.874857] sunxi-mmc 4020000.sdmmc: sunxi:sunxi_mmc_hostcd-set-debounce is 0x1
+[    2.879994] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    2.913289] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    2.9FO]: REG_SD_NTSR: 0x81710000
+[    2.936459] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    2.944986] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    2.953420] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    2.960399] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00010000
+[    2.968437] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710000
+[    2.976585] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    2.985111] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    2.993545] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.000521] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00030000
+[    3.008558] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710110
+[    3.016709] susmc 1 p2 err, cmd 1, RTO !!
+[    3.033673] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.040654] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00030000
+[    3.048695] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710110
+[    3.056845] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    3.065372] suretry:start
+[    3.080784] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00030000
+[    3.088821] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710110
+[    3.096971] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    3.105498] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    3.113931] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.120906] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00000000
+[    3.128946] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710000
+[    3.137094] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    3.145621] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    3.154054] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.161029] sunxi:sunxi_mmc_hos00
+[    3.177222] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    3.185749] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    3.194183] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.201159] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00000000
+[    3.209195] sunxi:sunxi_mmc_host-402**
+[    3.225872] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    3.234306] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.241281] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00030000
+[    3.249318] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710000
+[    3.257467] sunxi:sunxi_mmc_host-4022000!
+[    3.274427] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.281400] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00030000
+[    3.289441] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710000
+[    3.297596] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    3.306123] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    3.314557] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.321531] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00030000
+[    3.329569] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710000
+[    3.337717] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    3.346242] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    3.354677] sunxi:sunxi_mmc_host-4022000.xi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710110
+[    3.377836] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    3.386363] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    3.394796] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.401770] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    3.426482] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    3.434926] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.441903] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00000000
+[    3.449940] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_unxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    3.475052] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.482029] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00030000
+[    3.490066] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710220
+[    3.498219] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:nxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.522153] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00030000
+[    3.530191] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710220
+[    3.538339] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    3.546866] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err2000.sdmmc:[INFO]: REG_DRV_DL: 0x00030000
+[    3.570313] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710220
+[    3.578463] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    3.586989] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    3.595424] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:startsdmmc:[INFO]: REG_SD_NTSR: 0x81710220
+[    3.618584] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: *****retry:re-send cmd*****
+[    3.627111] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    3.635545] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.642522] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00000000
+[   c:[INFO]: *****retry:re-send cmd*****
+[    3.667235] sunxi:sunxi_mmc_host-4022000.sdmmc:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    3.675669] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.682645] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00000000
+[    3.690682] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710220
+[    3.6c:[ERR]: smc 1 p2 err, cmd 1, RTO !!
+[    3.715792] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: retry:start
+[    3.722771] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_DRV_DL: 0x00000000
+[    3.730808] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: REG_SD_NTSR: 0x81710220
+[    3.738942] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: sunxi v5p3x retry give up
+[    3.7474022000.sdmmc:[ERR]: retry:give up
+[    3.764252] sunxi:sunxi_mmc_host-4022000.sdmmc:[INFO]: sdc set ios:clk 0Hz bm PP pm OFF vdd 0 width 1 timing LEGACY(SDR12) dt B
+[    3.764521] sunxi:sunxi_mmc_host-4020000.sdmmc:[INFO]: sdc set ios:clk 0Hz bm PP pm UP vdd 23 width 1 timing LEGACY(SDR12) dt B
+[    3.790172] sunxi:sunxi_mmc_host-4020000.sdmmc:[INFO]: no vqmmc,Chdt B
+[    3.838459] sunxiost Controller Driver(v5.59 2025-01-21 15:50  -- v5.66 2025-04-02 16:14)
+[    3.860605] sunxi:sunxi_mmc_host-4020000.sdmmc:[INFO]: sdc set ios:clk 400000Hz bm PP pm ON vdd 23 width 1 timing LEGACY(SDR12) dt B
+[    3.860922] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: ctl-spec-caps 428
+[    3.877086] sunxi:sunxi_mmc_host-4020000.sdmmc:[INFO]: sdc set ios:clk 400000Hlator found
+[    3.897540] sunxi:sunxi_mmc_host-4020000.sdmmc:[INFO]: sdc set ios:clk 400000Hz bm PP pm ON vdd 23 width 1 timing LEGACY(SDR12) dt B
+[    3.903234] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: No vd33sw regulator found
+[    3.903239] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: No vd18sw regulator found
+[    3.919705] sunxi:sunxi_mmc_host-4020000.sdmmc1000.sdmmc:[INFO]: No vq33sw regulator found
+[    3.955039] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: No vq18sw regulator found
+[    3.963378] sunxi:sunxi_mmc_host-4021000.sdmmc:[WARN]: Cann't get uart0 pinstate,check if needed
+[    3.973271] sunxi:sunxi_mmc_host-4021000.sdmmc:[WARN]: Cann't get pin bias hs pinstate,check if needed
+[    3.977176] sunxi:sunxi_mmci_mmc_host-4021000.sdmmc:[ERR]: Could not get mbus clock
+[    3.996693] sunxi:sunxi_mmc_host-4020000.sdmmc:[INFO]: no vqmmc,Check if there is regulator
+[    4.004827] sunxi:sunxi_mmc_host-4021000.sdmmc:[ERR]: Could not get store clock
+[    4.022456] sunxi:sunxi_mmc_host-4021000.sdmmc:[ERR]: Could not get msi_lite clock
+[    4.026775] sunxi:sunxi_mmc_host-4020000.dmmc: sunxi:sunxi_mmc_hostexecute tuning in kernel, retune_period=3600
+[    4.045731] sunxi:sunxi_mmc_host-4020000.sdmmc:[INFO]: sdc set ios:clk 0Hz bm PP pm OFF vdd 0 width 1 timing LEGACY(SDR12) dt B
+[    4.067971] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: sdc set ios:clk 0Hz bm PP pm UP vdd 23 width 1 timing LEGACY(SDR12) dt B
+[    4.070429] sunxi:sunxi_mmc_hoRN]: bank[G] over voltage, we will correct it
+[    4.101208] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: Switching to 3.3V signalling voltage ok
+[    4.101335] sunxi:sunxi_mmc_host-4020000.sdmmc:[INFO]: no vqmmc,Check if there is regulator
+[    4.123425] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: sdc set ios:clk 400000Hz bm PP pm ON vdd 23 width 1 timing LEGACY(SDRLEGACY(SDR12) dt B
+[    4.149485] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: detmode:manually by software
+[    4.150305] sunxi:sunxi_mmc_host-4021000.sdmmc:[ERR]: smc 2 p1 err, cmd 52, RTO !!
+[    4.162931] sunxi:sunxi_mmc_host-4020000.sdmmc:[INFO]: sdc set ios:clk 400000Hz bm PP pm ON vdd 23 width 1 timing LEGACY(SDR12) dt B
+[    4.168168] [drm] [DSI-PANEL] paneunxi_mmc_host-4020000.sdmmc:[INFO]: sdc set ios:clk 400000Hz bm PP pm ON vdd 23 width 1 timing LEGACY(SDR12) dt B
+[    4.186318] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: sdc set ios:clk 400000Hz bm PP pm ON vdd 23 width 1 timing LEGACY(SDR12) dt B
+[    4.195183] [drm] [DSI-PANEL] dsi driver regsiter finsh
+[    4.197002] sunxi:sunxi_mmc_host-4020000.sdmmc:[ERR]: 02] sunxi:sunxi_mmc_host-4020000.sdmmc:[ERR]: smc 0 p0 err, cmd 55, RTO !!
+[    4.199549] sunxi:sunxi_mmc_host-4020000.sdmmc:[ERR]: smc 0 p0 err, cmd 55, RTO !!
+[    4.200397] sunxi:sunxi_mmc_host-4020000.sdmmc:[ERR]: smc 0 p0 err, cmd 55, RTO !!
+[    4.200421] mmc0: error -110 whilst initialising SD card
+[    4.200429] sunxi:sunxi_mmc_host-4020000.sdmmc:[INFO]: FO]: sdc set ios:clk 400000Hz bm PP pm ON vdd 23 width 1 timing LEGACY(SDR12) dt B
+[    4.222097] [drm] [TCON_TOP]sunxi_tcon_top_probe start
+[    4.240347] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: sdc set ios:clk 400000Hz bm PP pm ON vdd 23 width 4 timing LEGACY(SDR12) dt B
+[    4.244592] [drm] [TCON_TOP]sunxi_tcon_top_probe start
+[    4.253801] sunxi:sunxi_mmcsplay-engine 5000000.de: Adding to iommu group 0
+[    4.270132] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: sdc set ios:clk 150000000Hz bm PP pm ON vdd 23 width 4 timing UHS-SDR104 dt B
+[    4.276836] [drm] de use no display sys
+[    4.289128] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: sdc set ios:clk 150000000Hz bm PP pm ON vdd 23 width 4 timing UHS-SDR104 dt B
+[    4.302948] sunxi-display-engine 5000000.de: register iommu fault callback for sunxi-drm, master=5
+[    4.308252] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: used kernel tuning, delay = 0
+[    4.323693] [drm] [TCON] sunxi_tcon_probe start
+[    4.327380] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: change sample method
+[    4.327385] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: start tuning, tuning clk = 150000000  opcode=19
+[    4.340509] [drm] [SUNXI-TCON] sunxi_tcon_of_get_id 2
+[    4.3  4.392629] sunxi:sunxi_mmc_host-4021000.sdmmc:[ERR]: wait dma hold bit clear timeout
+[    4.397966] [drm] sunxi_drm_platform_probe start
+[    4.421239] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: tuning section: 
+[    4.426661] [drm] sunxi_drm_match_add start
+[    4.428638] [drm] sunxi_drm_match_add finish
+[    4.434303] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: [0-8|9] 
+[    4.434310] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: [18-63|46] 
+[    4.434315] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: 
+[    4.439646] [drm] sunxi_drm_bind start
+[    4.448426] sunxi:sunxi_mmc_host-4021000.sdmmc:[INFO]: tuning result: 18 - 63,  best: 41
+[    4.453062] mmc2: new ultra high speed SDR104 SDIO card at address 390b
+[    4.453874] [drm] [TCON_TOP]sunxi_tcon_top_bind start
+[    4.516590] sunxi-drm soc@3000000:sunxi-drm: bound 5500000.vo0 (ops 0xffff8000080.vo1 (ops 0xffff800008e201f0)
+[    4.540388] [drm] [SUNXI-DE] sunxi_de_bind start
+[    4.545627] sunxi-drm soc@3000000:sunxi-drm: Adding to iommu group 0
+[    4.553145] [drm] sunxi_de_bind crtc init for de 0 ok
+[    4.558905] [drm] sunxi_de_bind crtc init for de 1 ok
+[    4.565066] sunxi-drm soc@3000000:sunxi-drm: bound 5000000.de (ops 0xffff800008e1d710)
+[   drm] sunxi-hdmi: hdmi drv enable resource done
+[    4.592490] [drm] sunxi-hdmi: hdmi drv init resource done
+[    4.598867] [drm] sunxi-hdmi: hdmi drv init i2c adapter finish
+[    4.605875] Registered IR keymap rc-cec
+[    4.610323] rc rc0: sunxi_cec as /devices/platform/soc@3000000/5520000.hdmi/rc/rc0
+[    4.619003] input: sunxi_cec as /devices/platform/soc@3000dmi: inno phy not get table from dts, use default
+[    4.644887] [drm] sunxi-hdmi: [warn] inno phy use default table!
+[    4.651654] [drm] sunxi-hdmi:  - [25200 - 160000]: 0x01000102, 0x1C1C1C1C, 0x00000000, 0x02020200
+[    4.661649] [drm] sunxi-hdmi:  - [160000 - 300000]: 0x01040506, 0x1C1C1C1C, 0x00000000, 0x03030300
+[    4.671740] [drm] sunxi-hdmi:  - [300000     4.689391] [drm] sunxi-hdmi: hdmi devices bind done <<<<<<<<<<
+[    4.689391] 
+[    4.697732] sunxi-drm soc@3000000:sunxi-drm: bound 5520000.hdmi (ops 0xffff800008e214c8)
+[    4.706858] sunxi-drm soc@3000000:sunxi-drm: bound 5503000.tcon2 (ops 0xffff800008e1fef8)
+[    4.716140] [drm] start HDMI-A-1 monitor monitoring, interval: 100ms
+[    4.723810] [drm] Initunxi:sunxi_sidefuse init success!
+[    4.744878] sun55iw3-pinctrl 2000000.pinctrl: supply vcc-ph not found, using dummy regulator
+[    4.754832] sunxi:gmac-4500000.gmac0:[INFO]: Dts tx-delay: 2
+[    4.761216] sunxi:gmac-4500000.gmac0:[INFO]: Dts rx-delay: 4
+[    4.767593] sunxi:gmac-4500000.gmac0:[INFO]: Not found delay-maps in dts
+[    4.776492] sunxi:gmac-4500000.gmac0:[WARN]: phy25M clk maybe not correct
+[    4.785857] sun55iw3-pinctrl 2000000.pinctrl: supply vcc-pj not found, using dummy regulator
+[    4.795621] dwmac-sunxi 4510000.ethernet: IRQ eth_wake_irq not found
+[    4.802788] dwmac-sunxi 4510000.ethernet: IRQ eth_lpi not found
+[    4.809727] dwmac-sunxi 4510000.ethernet: PTP uses main clock
+[    4.816254] sunxi:stmmac-4510000.ethernet:[INFO]: Phy use soc fanout
+[    4.823588] sunxi:stmmac-4510000.ethernet:[WARN]: Not found phy3v3-shernet:[INFO]: RGMII use internal transmit clock
+[    4.849156] dwmac-sunxi 4510000.ethernet: User ID: 0x20, Synopsys ID: 0x52
+[    4.856920] dwmac-sunxi 4510000.ethernet: 	DWMAC4/5
+[    4.862422] dwmac-sunxi 4510000.ethernet: DMA HW capability register supported
+[    4.870565] dwmac-sunxi 4510000.ethernet: RX Checksum Offload Engine supported
+[    4.878699] dwmia HW Watchdog Timer
+[    4.895067] dwmac-sunxi 4510000.ethernet: Enabled RFS Flow TC (entries=8)
+[    4.902713] dwmac-sunxi 4510000.ethernet: Using 32 bits DMA width
+    5.414022] Registered IR keymap rc_map_sunxi
+[    5.419060] rc rc1: sunxi_ir_recv as /devices/platform/soc@3000000/2005000.irrx/rc/rc1
+[    5.428225] rc rc1: lirc_dev: driver sunxi-rc-recv registered at minor = 0, raw IR receiver, no transmitter
+[    5.439350] input: sunxi_ir_recv as /devices/platform/soc@3000000/2005000.irrx/rc/rc1/s_cir_rx
+[    5.449737] sun input: axp2202-pek as /devices/platform/soc@3000000/7081400.s_twi0/i2c-6/6-0034/axp2101-pek.0/input/input3
+[    5.484101] axp2202-usb-power-supply axp2202-usb-power-supply.0: DMA mask not set
+[    5.492568] sunxi:axp2202_usb_power:[INFO]: battery device is not get
+[    5.502354] thermal thermal_zone5: power_allocator: sustainable_power will be estimated
+[    5.5ery:[ERR]: axp2202-battery device is not configed
+[    5.539254] core: _opp_supported_by_regulators: OPP minuV: 0 maxuV: 0, not supported by regulator
+[    5.549319] cpu cpu0: _opp_add: OPP not supported by regulators (720000000)
+[    5.558362] core: _opp_supported_by_regulators: OPP minuV: 0 maxuV: 0, not supported by regulator
+[    5.568361] cpu cpu0: _opp_add:pported by regulator
+[    5.586552] cpu cpu0: _opp_add: OPP not supported by regulators (1128000000)
+[    5.594733] core: _opp_supported_by_regulators: OPP minuV: 0 maxuV: 0, not supported by regulator
+[    5.604735] cpu cpu0: _opp_add: OPP not supported by regulators (1296000000)
+[    5.613453] core: _opp_supported_by_regulators: OPP minuV: 0 maxuV: 0, not supported by regulator
+[    5.623464] cpu cpu4: _opp_add: OPP not supported by regulators (720000000)
+[    5.631763] core: _opp_supported_by_regulators: OPP minuV: 0 maxuV: 0, not supported by regulator
+[    5.641765] cpu cpu4: _opp_add: OPP not supported by regulators (1248000000)
+[    5.650401] core: _opp_supported_by_regulators: OPP minuV: 0 maxuV: 0, not supported by regulator
+[    5.660401] cpu cpu4: _opp_add: OPP not supported by regulators (1992000000)
+[    5.668683] cpu cpu0: EM: cr0
+[    5.686944] core: _opp_supported_by_regulators: OPP minuV: 0 maxuV: 0, not supported by regulator
+[    5.696942] sunxi-dsufreq 8815000.dsufreq: _opp_add: OPP not supported by regulators (288000000)
+[    5.706950] core: _opp_supported_by_regulators: OPP minuV: 0 maxuV: 0, not supported by regulator
+[    5.716919] sunxi-dsufreq 8815000.dsufreq: _opp_add: OPP n by regulator
+[    5.737218] sunxi-dsufreq 8815000.dsufreq: _opp_add: OPP not supported by regulators (1008000000)
+[    5.747349] core: _opp_supported_by_regulators: OPP minuV: 0 maxuV: 0, not supported by regulator
+[    5.757323] sunxi-dsufreq 8815000.dsufreq: _opp_add: OPP not supported by regulators (1104000000)
+[    5.767368] core: _opp_supported_by_regulator by regulators (1128000000)
+[    5.787987] vipcore 7122000.npu: supply npu not found, using dummy regulator
+[    5.796608] NPU AXI RST NULL
+[    5.799874] NPU AHB RST NULL
+[    5.805062] sunxi-rfkill soc@3000000:rfkill: module version: v1.1.4
+[    5.812137] sunxi-rfkill soc@3000000:rfkill: pinctrl_lookup_state(default) failed! return ffffffffffffffed 
+[    5.8286 assert=1
+[    5.837870] sunxi-rfkill soc@3000000:rfkill: wlan_busnum (1)
+[    5.844331] sunxi-rfkill soc@3000000:rfkill: wlan power[0] (axp2202-bldo1) voltage: 3300mV
+[    5.853632] sunxi-rfkill soc@3000000:rfkill: wlan clock[0] (osc32k-out)
+[    5.861062] sunxi-rfkill soc@3000000:rfkill: get gpio wlan_regon failed
+[    5.868500] sunxi-rfkill soc@3000000:rfkill: get gpio wlan_hostwake failed
+[    5.876220] sunxi-rfkill soc@3000000:rfkill: wlan power boot-on: 0, always-on: 0
+[    5.885305] [NAND][NE] Not found valid nand node on dts
+[    5.891247] GACT probability NOT on
+[    5.895191] Mirror/redirect action on
+[    5.899339] netem: version 1.3
+[    5.902833] u32 classifier
+[    5.905863]     input device check on
+[    5.909981]     Actions configured
+[    5.913930] xt_time: kernel timezone is -0000
+[    5.919087] NET: Registered PF_INE Mobile IPv6
+[    5.937875] NET: Registered PF_PACKET protocol family
+[    5.943572] NET: Registered PF_KEY protocol family
+[    5.949002] can: controller area network core
+[    5.954975] NET: Registered PF_CAN protocol family
+[    5.960374] can: raw protocol
+[    5.963714] can: broadcast manager protocol
+[    5.968409] can: netlink gateway - max_hops=1
+[    5.973660] l2tp_core: L2TP core driver, V2.0
+[    5.978568] tipc: Activated (version 2.0.0)
+[    5.983341] NET: Registered PF_TIPC protocol family
+[    5.988866] tipc: Started in single node mode
+[    5.999069] NET: Registered PF_IEEE802154 protocol family
+[    6.005274] Key type dns_resolver registered
+[    6.011471] NET: Registered PF_VSOCK protocol family
+[    6.017330] registered taskstats version 1
+[    6.021959] Loading compiled-in X.509 certificates
+[    6.028068] Key type .fsSCI checker started using 8 CPUs
+[    6.069879] psci_checker: Starting hotplug tests
+[    6.075079] psci_checker: Trying to turn off and on again all CPUs
+[    6.083459] psci: CPU0 killed (polled 0 ms)
+[    6.089281] psci: CPU1 killed (polled 0 ms)
+[    6.097311] psci: CPU2 killed (polled 0 ms)
+[    6.103349] psci: CPU3 killed (polled 0 ms)
+[    6.109971] psci: CPU4 killed (polled 0 ms)
+[    6.116516] psci: CPU5 killed (polled 0 ms)
+[    6.122214] psci: CPU6 killed (polled 4 ms)
+[    6.127532] Detected VIPT I-cache on CPU0
+[    6.127574] GICv3: CPU0: found redistributor 0 region 0:0x0000000003460000
+[    6.127620] CPU0: Booted secondary processor 0x0000000000 [0x412fd050]
+[    6.148074] Detected VIPT I-cache on CPU1
+[    6.148099] GICv3: CPU1: found redistributor 100 region 0:0x0000000003480000
+[    6.148127] CPU1: Booted secondary proces0 region 0:0x00000000034a0000
+[    6.168576] CPU2: Booted secondary processor 0x0000000200 [0x412fd050]
+[    6.189101] Detected VIPT I-cache on CPU3
+[    6.189121] GICv3: CPU3: found redistributor 300 region 0:0x00000000034c0000
+[    6.189144] CPU3: Booted secondary processor 0x0000000300 [0x412fd050]
+[    6.209727] Detected VIPT I-cache on CPU4
+[    6.209778] [0x412fd050]
+[    6.230630] Detected VIPT I-cache on CPU5
+[    6.230649] GICv3: CPU5: found redistributor 500 region 0:0x0000000003500000
+[    6.230671] CPU5: Booted secondary processor 0x0000000500 [0x412fd050]
+[    6.250914] Detected VIPT I-cache on CPU6
+[    6.250933] GICv3: CPU6: found redistributor 600 region 0:0x0000000003520000
+[    6.250954] CPU6: Boote)
+[    6.279741] psci: CPU0 killed (polled 0 ms)
+[    6.286155] psci: CPU1 killed (polled 0 ms)
+[    6.291396] psci: CPU2 killed (polled 0 ms)
+[    6.296754] psci: CPU3 killed (polled 0 ms)
+[    6.301732] Detected VIPT I-cache on CPU0
+[    6.301756] GICv3: CPU0: found redistributor 0 region 0:0x0000000003460000
+[    6.301783] CPU0: Booted secondary processor 0ion 0:0x0000000003480000
+[    6.322256] CPU1: Booted secondary processor 0x0000000100 [0x412fd050]
+[    6.342747] Detected VIPT I-cache on CPU2
+[    6.342768] GICv3: CPU2: found redistributor 200 region 0:0x00000000034a0000
+[    6.342792] CPU2: Booted secondary processor 0x0000000200 [0x412fd050]
+[    6.363218] Detected VIPT I-cache on CPU3
+[    6.363237] GICv3: CPU3: found redistributor 300 region 0:0x00000000034c0000
+[    6.363260] CPU3: Booted secondary processor 0x0000000300 [0x412fd050]
+[    6.383551] psci_checker: Trying to turn off and on again group 1 (CPUs 4-7)
+[    6.392174] psci: CPU4 killed (polled 0 ms)
+[    6.398179] psci: CPU5 killed (polled 0 ms)
+[    6.404354] psci: CPU6 killed (polled 0 ms)
+[    6.410135] psci: CPU7 killed (polled 0 ms)
+[    6.416435] Detected VIPT I-cache on CPU4
+[    6.416464] GICv3: CPU4: found redistr1] Detected VIPT I-cache on CPU5
+[    6.438254] GICv3: CPU5: found redistributor 500 region 0:0x0000000003500000
+[    6.438277] CPU5: Booted secondary processor 0x0000000500 [0x412fd050]
+[    6.458746] Detected VIPT I-cache on CPU6
+[    6.458768] GICv3: CPU6: found redistributor 600 region 0:0x0000000003520000
+[    6.458791] CPU6: Booted secondary processor 0x00 0:0x0000000003540000
+[    6.479296] CPU7: Booted secondary processor 0x0000000700 [0x412fd050]
+[    6.499507] psci_checker: Hotplug tests passed OK
+[    6.504836] psci_checker: Starting suspend tests (10 cycles per state)
+[    6.513783] psci_checker: CPU 0 entering suspend cycles, states 1 through 2
+[    6.513783] psci_checker: CPU 3 entering suspend cycles, stCPU 4 entering suspend cycles, states 1 through 2
+[    6.513797] psci_checker: CPU 7 entering suspend cycles, states 1 through 2
+[    6.513803] psci_checker: CPU 1 entering suspend cycles, states 1 through 2
+[    6.513800] psci_checker: CPU 5 entering suspend cycles, states 1 through 2
+[    6.513809] psci_checker: CPU 6 entering suspend cycles, states 1 through 2st results: success 6, shallow states 14, errors 0
+[    6.673238] psci_checker: CPU 2 suspend test results: success 20, shallow states 0, errors 0
+[    6.682814] psci_checker: CPU 3 suspend test results: success 20, shallow states 0, errors 0
+[    6.692344] psci_checker: CPU 4 suspend test results: success 20, shallow states 0, errors 0
+[    6.702021] psci_checke success 20, shallow states 0, errors 0
+[    6.721072] psci_checker: CPU 7 suspend test results: success 20, shallow states 0, errors 0
+[    6.730559] psci_checker: Suspend tests passed OK
+[    6.735857] psci_checker: PSCI checker completed
+[    6.742529] panfrost 1800000.gpu: get gpu's volt is 920 mv
+[    6.750378] panfrost 1800000.gpu: mali get opp_table_name  panfrost 1800000.gpu: _opp_add: OPP not supported by regulators (648000000)
+[    6.776951] core: _opp_supported_by_regulators: OPP minuV: 0 maxuV: 0, not supported by regulator
+[    6.786914] panfrost 1800000.gpu: _opp_add: OPP not supported by regulators (744000000)
+[    6.795981] core: _opp_supported_by_regulators: OPP minuV: 0 maxuV: 0, not supported by regula0.gpu: mali-unknown id 0x9091 major 0x0 minor 0x1 status 0x0
+[    6.825514] panfrost 1800000.gpu: features: 00000000,00000000, issues: 00000000,00000400
+[    6.835662] panfrost 1800000.gpu: Features: L2:0x07110206 Shader:0x00000000 Tiler:0x00000809 Mem:0x1 MMU:0x00002830 AS:0xff JS:0x7
+[    6.849880] panfrost 1800000.gpu: shader_present=0x1 l2_present=0x1
+[    6.robe, pdev->name: 4101000.ehci0-controller, sunxi_ehci: 0xffff80000989b408, 0x:ffff800009bb5000, irq_no:80
+[    7.403831] sunxi:ehci_sunxi:[INFO]: [sunxi-ehci0]: Not init ehci0
+[    7.411067] sunxi:ehci_sunxi:[INFO]: [sunxi-ehci1]: probe, pdev->name: 4200000.ehci1-controller, sunxi_ehci: 0xffff80000989b838, 0x:ffff800009bc5000, irq_no:82
+[    7.427255] sunxi-ehci  Host Controller
+[    7.446286] sunxi-ehci 4200000.ehci1-controller: new USB bus registered, assigned bus number 1
+[    7.456077] sunxi-ehci 4200000.ehci1-controller: irq 130, io mem 0x04200000
+idVendor=1d6b, idProduct=0002, bcdDevice= 5.15
+[    7.496642] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    7.505814] usb usb1: Product: EHCI Host Controller
+[    7.511289] usb usb1: Manufacturer: Linux 5.15.147-20-aw2501 ehci_hcd
+[    7.518519] usb usb1: SerialNumber: sunxi-ehci
+[    7.523924] hub 1-0:1.0: USB hub found
+[    7.528149]_sunxi:[INFO]: [sunxi-ohci0]: probe, pdev->name: 4101400.ohci0-controller, sunxi_ohci: 0xffff80000989c098
+[    7.554756] sunxi:ohci_sunxi:[INFO]: [sunxi-ohci0]: Not init ohci0
+[    7.561989] sunxi:ohci_sunxi:[INFO]: [sunxi-ohci1]: probe, pdev->name: 4200400.ohci1-controller, sunxi_ohci: 0xffff80000989c4c8
+[    7.575010] sunxi-ohci 4200400.ohci1-controller: supply sunxi-ohci 4200400.ohci1-controller: new USB bus registered, assigned bus number 2
+[    7.601618] sunxi-ohci 4200400.ohci1-controller: irq 131, io mem 0x04200400
+ device strings: Mfr=3, Product=2, SerialNumber=1
+[    7.688192] usb usb2: Product: OHCI Host Controller
+[    7.693677] usb usb2: Manufacturer: Linux 5.15.147-20-aw2501 ohci_hcd
+[    7.700911] usb usb2: SerialNumber: sunxi-ohci
+[    7.706243] hub 2-0:1.0: USB hub found
+[    7.710467] hub 2-0:1.0: 1 port detected
+[    7.722711] sunxi:sunxi_usbc:[INFO]: OTG can'tbc:[INFO]: insmod_device_driver
+[    7.742620] 
+[    7.750466] sunxi_usb_udc 4100000.udc-controller: supply udc not found, using dummy regulator
+[    7.762319] clk: Not disabling unused clocks
+[    7.769621] Freeing unused kernel memory: 4096K
+[    7.782314] Run /init as init process
+aid6: .... xor() 2422 MB/s, rmw enabled
+[    9.346698] raid6: using neon recovery algorithm
+gs          :  4217 MB/sec
+[    9.388851]    arm64_neon      :  3740 MB/sec
+[    9.393745] xor: using function: 32regs (4217 MB/sec)
+[    9.526335] Btrfs loaded, crc32c=crc32c-generic, zoned=no, fsverity=no
+vi-test:[WARN]: runtime_suspend disable clock
+[   20.119855] sunxi:sunxi_pd_test-0.pd-vo0-test:[WARN]: runtime_suspend disable clock
+[   20.128601] sunxi:sunxi_pd_test-0.pd-vo1-test:[WARN]: runtime_suspend disable clock
+[   20.137360] sunxi:sunxi_pd_test-0.pd-de-test:[WARN]: runtime_suspend disable clock
+[   20.146023] sunxi:sunxi_pd_test-0.pd-nand-test:[WARN]: r63735] sunxi:sunxi_pd_test-0.pd-dsp-test:[WARN]: runtime_suspend disable clock
+[   20.172493] sunxi:sunxi_pd_test-0.pd-npu-test:[WARN]: runtime_suspend disable clock
+[   20.181244] sunxi:sunxi_pd_test-0.pd-sram-test:[WARN]: runtime_suspend disable clock
+[   20.190087] sunxi:sunxi_pd_test-0.pd-riscv-test:[WARN]: runtime_suspend disable clock
+[   25.574872] sunxi:axp2202_usb_power:[INFO]: current limit not set: usb adapter type
