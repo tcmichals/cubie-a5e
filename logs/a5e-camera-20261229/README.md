@@ -71,3 +71,13 @@ Test: the r7 image with only `pcie@4800000` and `phy@4f00000` disabled, in U-Boo
 - The serial line turns to noise at 17.0 s, right after `bootconsole [earlycon0] disabled`. The early console was switched off
   because the screen console (`tty1`) started, not by the serial driver. Not readable at 21 speeds from 9600 to 3000000.
   The board LED is off and Ethernet has no link, so Linux may have stopped there. Not proven.
+
+## Radxa's Linux stops at the power chip (same day)
+Boot with `keep_bootcon ignore_loglevel initcall_debug initcall_blacklist=sunxi_uart_init` (`trace2.py`, log
+`radxa-r7-nopcie-initcalls.txt`). The last readable line, at 3.77 s, is `AXP20x variant AXP2202 found`. Then only noise, and
+the board LED is off (seen by the owner on the earlier boot).
+
+- The next thing Radxa's driver does (`axp2202_dts_parse()`) is write the AXP717 power-off settings. One of them is
+  register 0x22 bit 3: power off when an LDO is over current (AXP717 datasheet: typical 500 mA for ALDO/BLDO/CLDO).
+- Suspected, not proven: an LDO is overloaded, so the chip switches the board off. CLDO1 would fit the damage theory.
+- Test: `pmic_fault.sh` on the 7.1 card reads the over-current flag (register 0x4A bit 6). Read only.
